@@ -47,7 +47,7 @@ pub fn scan<Tz: TimeZone>(
     for adapter in adapters {
         // One agent whose sources cannot be listed (e.g. its database is mid-write) does not stop the others.
         let files = match adapter.discover() {
-            Ok(files) => files,
+            Ok(files) => one_file_per_session(files),
             Err(e) => {
                 report
                     .failures
@@ -182,6 +182,28 @@ fn save_cursor(
 }
 
 /// Using the matching adapter, normalize a session's working directory.
+/// Keep one file per session ID: the most recently modified, then the larger, then the first
+/// listed. A session reachable through two folders (a synced copy, overlapping roots) would
+/// otherwise move its cursor between paths and be reparsed on every scan. Order is kept.
+pub fn one_file_per_session(files: Vec<SourceFile>) -> Vec<SourceFile> {
+    let mut out: Vec<SourceFile> = Vec::with_capacity(files.len());
+    let mut index: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for file in files {
+        match index.get(&file.source_session_id) {
+            Some(&i) => {
+                if (file.mtime, file.size) > (out[i].mtime, out[i].size) {
+                    out[i] = file;
+                }
+            }
+            None => {
+                index.insert(file.source_session_id.clone(), out.len());
+                out.push(file);
+            }
+        }
+    }
+    out
+}
+
 pub fn normalized_cwd(adapters: &[&dyn SourceAdapter], session: &SessionRow) -> Option<String> {
     let cwd = session.detected_cwd.as_deref()?;
     let adapter = adapters.iter().find(|a| a.agent() == session.agent)?;
@@ -235,6 +257,32 @@ mod tests {
                 ..Default::default()
             })
         }
+    }
+
+    fn file(path: &str, id: &str, mtime: i64, size: u64) -> SourceFile {
+        SourceFile {
+            path: path.into(),
+            source_session_id: id.into(),
+            size,
+            mtime,
+            revision: None,
+        }
+    }
+
+    #[test]
+    fn one_file_is_kept_per_session() {
+        let kept = one_file_per_session(vec![
+            file("/a/s1.jsonl", "s1", 100, 10),
+            file("/a/s2.jsonl", "s2", 100, 10),
+            file("/b/s1.jsonl", "s1", 200, 5),
+            file("/b/s2.jsonl", "s2", 100, 20),
+            file("/c/s2.jsonl", "s2", 100, 20),
+            file("/c/s3.jsonl", "s3", 1, 1),
+        ]);
+        let paths: Vec<_> = kept.iter().map(|f| f.path.to_str().unwrap()).collect();
+        // Newest wins; on equal times the larger; on a full tie the first listed. Order is kept.
+        assert_eq!(paths, ["/b/s1.jsonl", "/b/s2.jsonl", "/c/s3.jsonl"]);
+        assert!(one_file_per_session(Vec::new()).is_empty());
     }
 
     #[test]

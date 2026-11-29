@@ -22,13 +22,13 @@ const FILE_PREFIX: &str = "session.v";
 const FILE_SUFFIX: &str = ".jsonl.zstd";
 
 pub struct DshAdapter {
-    /// Session root, normally `~/.dsh/sessions`.
-    root: PathBuf,
+    /// Session roots, normally `~/.dsh/sessions`.
+    roots: Vec<PathBuf>,
 }
 
 impl DshAdapter {
-    pub fn new(root: PathBuf) -> Self {
-        Self { root }
+    pub fn new(roots: Vec<PathBuf>) -> Self {
+        Self { roots }
     }
 }
 
@@ -39,11 +39,9 @@ impl SourceAdapter for DshAdapter {
 
     fn discover(&self) -> Result<Vec<SourceFile>> {
         let mut out = Vec::new();
-        for project in subdirs(&self.root) {
-            for session in subdirs(&project) {
-                if let Some(file) = session_file(&session) {
-                    out.push(file);
-                }
+        for root in &self.roots {
+            for project in subdirs(root) {
+                out.extend(subdirs(&project).iter().filter_map(|s| session_file(s)));
             }
         }
         out.sort_by(|a, b| a.path.cmp(&b.path));
@@ -150,7 +148,7 @@ mod tests {
         ] {
             std::fs::write(p, b"").unwrap();
         }
-        let found = DshAdapter::new(dir.clone()).discover().unwrap();
+        let found = DshAdapter::new(vec![dir.clone()]).discover().unwrap();
         assert_eq!(
             found.len(),
             1,

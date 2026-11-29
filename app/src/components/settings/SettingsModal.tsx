@@ -80,6 +80,8 @@ interface SettingsModalProps {
   onModelsChanged: (settings: ModelSettings) => void;
   agentSources: AgentSource[];
   onUpdateAgent: (agent: string, enabled: boolean, preDigest: boolean) => void;
+  /** Saves an agent's added folders; the caller rescans. */
+  onSetAgentFolders: (agent: string, roots: string[], includeDefault: boolean) => void;
   idleStatus: string | null;
   /** Called after the day boundary changed and sessions were re-filed. */
   onDayBoundaryChanged: () => Promise<void>;
@@ -227,6 +229,7 @@ export function SettingsModal({
   onModelsChanged,
   agentSources,
   onUpdateAgent,
+  onSetAgentFolders,
   idleStatus,
   onDayBoundaryChanged,
   updates,
@@ -496,7 +499,11 @@ export function SettingsModal({
 
             {tab === "agents" && (
               <div className="settings-stack">
-                <AgentsView sources={agentSources} onUpdate={onUpdateAgent} />
+                <AgentsView
+                  sources={agentSources}
+                  onUpdate={onUpdateAgent}
+                  onSetFolders={onSetAgentFolders}
+                />
               </div>
             )}
 

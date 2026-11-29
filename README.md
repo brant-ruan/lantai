@@ -162,7 +162,7 @@ Active hours with parallel sessions counted once, streaks, the kinds of tools yo
 | <img src="website/assets/agents/workbuddy.svg" width="20" alt=""> | **WorkBuddy** | `~/.workbuddy/projects` |
 | <img src="website/assets/agents/opencode.svg" width="20" alt=""> | **OpenCode** | `~/.local/share/opencode/opencode.db` |
 
-Each agent's log format is handled by its own adapter and parsed into one versioned intermediate representation, so everything above it works the same whichever agent you used. Claude Code is enabled by default. Turn the others on in **Settings → Agents**, which also shows whether each agent was detected on your machine and whether its local data is in a version Lantai reads. OpenCode is read from its 1.x storage; sessions stored by OpenCode 2.x are not read yet. Lantai copies OpenCode's database into its own cache before reading it, so nothing in OpenCode's directory is touched.
+Each agent's log format is handled by its own adapter and parsed into one versioned intermediate representation, so everything above it works the same whichever agent you used. Claude Code is enabled by default. Turn the others on in **Settings → Agents**, which also shows whether each agent was detected on your machine and whether its local data is in a version Lantai reads. If an agent keeps its sessions somewhere else (a moved home folder, a synced drive, `CLAUDE_CONFIG_DIR` or `CODEX_HOME`), add that folder there: Lantai checks it with the agent's adapter and warns when it does not look like that agent's sessions. Added folders are read along with the defaults unless you turn the defaults off, and are read only, like the defaults. An `AJ_*_ROOT` environment variable, meant for debugging, overrides both. OpenCode is read from its 1.x storage; sessions stored by OpenCode 2.x are not read yet. Lantai copies OpenCode's database into its own cache before reading it, so nothing in OpenCode's directory is touched.
 
 ## Privacy
 
@@ -306,6 +306,8 @@ provider = "claude"
 
 [agents.codex]                     # which agents to scan (default: Claude Code only)
 enabled = true
+# roots = ["/Volumes/Work/codex/sessions"]  # optional; more session folders
+# include_default = false          # optional; read only `roots`, not ~/.codex
 
 [slicing]
 day_boundary_hour = 0              # 0–12; work before this hour counts towards the previous day

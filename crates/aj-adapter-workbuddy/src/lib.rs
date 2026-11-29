@@ -19,13 +19,13 @@ mod parse;
 use parse::Parser;
 
 pub struct WorkBuddyAdapter {
-    /// Session root, normally `~/.workbuddy/projects`.
-    root: PathBuf,
+    /// Session roots, normally `~/.workbuddy/projects`.
+    roots: Vec<PathBuf>,
 }
 
 impl WorkBuddyAdapter {
-    pub fn new(root: PathBuf) -> Self {
-        Self { root }
+    pub fn new(roots: Vec<PathBuf>) -> Self {
+        Self { roots }
     }
 }
 
@@ -36,19 +36,21 @@ impl SourceAdapter for WorkBuddyAdapter {
 
     fn discover(&self) -> Result<Vec<SourceFile>> {
         let mut out = Vec::new();
-        let Ok(projects) = std::fs::read_dir(&self.root) else {
-            return Ok(out);
-        };
-        for project in projects.flatten() {
-            if !project.file_type().is_ok_and(|t| t.is_dir()) {
-                continue;
-            }
-            // Only `<session id>.jsonl` directly under a project directory; subagent logs and
-            // rendered tool outputs live in a `<session id>/` directory next to it.
-            let Ok(files) = std::fs::read_dir(project.path()) else {
+        for root in &self.roots {
+            let Ok(projects) = std::fs::read_dir(root) else {
                 continue;
             };
-            out.extend(files.flatten().filter_map(|f| session_file(&f.path())));
+            for project in projects.flatten() {
+                if !project.file_type().is_ok_and(|t| t.is_dir()) {
+                    continue;
+                }
+                // Only `<session id>.jsonl` directly under a project directory; subagent logs and
+                // rendered tool outputs live in a `<session id>/` directory next to it.
+                let Ok(files) = std::fs::read_dir(project.path()) else {
+                    continue;
+                };
+                out.extend(files.flatten().filter_map(|f| session_file(&f.path())));
+            }
         }
         out.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(out)
@@ -109,7 +111,7 @@ mod tests {
         ] {
             std::fs::write(p, b"").unwrap();
         }
-        let found = WorkBuddyAdapter::new(dir.clone()).discover().unwrap();
+        let found = WorkBuddyAdapter::new(vec![dir.clone()]).discover().unwrap();
         let ids: Vec<_> = found.iter().map(|f| f.source_session_id.as_str()).collect();
         assert_eq!(ids, ["s1"]);
         std::fs::remove_dir_all(&dir).ok();

@@ -26,6 +26,9 @@
 //! [agents.claude]      # optional; which session sources to use
 //! enabled = true       # scan this agent's sessions (default: only Claude Code)
 //! pre_digest = false   # summarize its pending slices in the background
+//! roots = ["/Volumes/Work/claude/projects"]  # optional; more session folders (absolute or `~/`)
+//! include_default = true  # false: scan only `roots`, not the agent's default folders
+//!                         # (an `AJ_<NAME>_ROOT` environment variable overrides both)
 //!
 //! [slicing]            # optional
 //! day_boundary_hour = 0  # local hour a new day starts; earlier activity counts towards the previous day
@@ -60,7 +63,7 @@ mod providers;
 mod tests;
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -107,22 +110,50 @@ fn unset_keystore() -> KeyStore {
     KeyStore::File(std::path::PathBuf::new())
 }
 
-/// Whether an agent's sessions are scanned and pre-digested.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// Whether an agent's sessions are scanned and pre-digested, and where they are read from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AgentSettings {
     pub enabled: bool,
     #[serde(default)]
     pub pre_digest: bool,
+    /// Session folders added by the user (absolute, or starting with `~/`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roots: Vec<PathBuf>,
+    /// Whether the agent's default folders are scanned as well as `roots`.
+    #[serde(default = "yes", skip_serializing_if = "is_yes")]
+    pub include_default: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn is_yes(b: &bool) -> bool {
+    *b
 }
 
 impl AgentSettings {
-    /// Claude Code is on by default; other agents are opt-in.
+    /// Claude Code is on by default; other agents are opt-in. Default folders only.
     pub fn default_for(kind: &AgentId) -> Self {
         Self {
             enabled: *kind == AgentId::CLAUDE,
             pre_digest: false,
+            roots: Vec::new(),
+            include_default: true,
         }
+    }
+}
+
+/// A session folder must be absolute or start with `~/` (the home folder).
+fn validate_agent_root(root: &Path) -> Result<()> {
+    if root.is_absolute() || (root.starts_with("~") && root.components().count() > 1) {
+        Ok(())
+    } else {
+        bail!(
+            "a session folder must be an absolute path or start with ~/, got {}",
+            root.display()
+        )
     }
 }
 
@@ -240,6 +271,13 @@ impl AppConfig {
         if let Some(unknown) = cfg.agents.keys().find(|k| !registered(k)) {
             bail!("unknown agent [agents.{unknown}] in {}", path.display());
         }
+        for (key, a) in &cfg.agents {
+            for root in &a.roots {
+                validate_agent_root(root).with_context(|| {
+                    format!("invalid [agents.{key}] roots in {}", path.display())
+                })?;
+            }
+        }
         if let Some(d) = cfg
             .default_model
             .as_deref()
@@ -282,7 +320,7 @@ impl AppConfig {
     pub fn agent(&self, kind: &AgentId) -> AgentSettings {
         self.agents
             .get(kind.as_str())
-            .copied()
+            .cloned()
             .unwrap_or_else(|| AgentSettings::default_for(kind))
     }
 
@@ -351,8 +389,34 @@ impl AppConfig {
         self.ui.check_updates = on;
     }
 
-    pub fn set_agent(&mut self, kind: AgentId, settings: AgentSettings) {
+    /// Turn scanning and pre-digesting of an agent on or off; its folders are kept.
+    pub fn set_agent_enabled(&mut self, kind: &AgentId, enabled: bool, pre_digest: bool) {
+        let mut settings = self.agent(kind);
+        settings.enabled = enabled;
+        settings.pre_digest = pre_digest;
         self.agents.insert(kind.as_str().to_string(), settings);
+    }
+
+    /// Set the session folders of an agent: `roots` added by the user (duplicates dropped), and
+    /// whether its default folders are scanned too.
+    pub fn set_agent_roots(
+        &mut self,
+        kind: &AgentId,
+        roots: Vec<PathBuf>,
+        include_default: bool,
+    ) -> Result<()> {
+        let mut unique: Vec<PathBuf> = Vec::new();
+        for root in roots {
+            validate_agent_root(&root)?;
+            if !unique.contains(&root) {
+                unique.push(root);
+            }
+        }
+        let mut settings = self.agent(kind);
+        settings.roots = unique;
+        settings.include_default = include_default;
+        self.agents.insert(kind.as_str().to_string(), settings);
+        Ok(())
     }
 
     pub fn budgets(&self) -> Budgets {

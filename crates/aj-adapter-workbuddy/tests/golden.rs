@@ -27,7 +27,7 @@ fn sample() -> SourceFile {
 }
 
 fn parse(from: u64) -> ParseOutput {
-    WorkBuddyAdapter::new(fixtures())
+    WorkBuddyAdapter::new(vec![fixtures()])
         .parse(&sample(), from)
         .unwrap()
 }
@@ -98,7 +98,9 @@ fn resuming_at_an_offset_continues_where_the_last_parse_stopped() {
         mtime: 0,
         revision: None,
     };
-    let head = WorkBuddyAdapter::new(fixtures()).parse(&half, 0).unwrap();
+    let head = WorkBuddyAdapter::new(vec![fixtures()])
+        .parse(&half, 0)
+        .unwrap();
     std::fs::remove_dir_all(&dir).ok();
     assert_eq!(head.new_offset, split);
 

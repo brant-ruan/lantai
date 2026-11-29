@@ -243,6 +243,22 @@ export const en = {
     untestedVersions: (v: string) => `Sessions from untested versions: ${v}`,
     unrecognizedLayout: "Session data has an unexpected structure; nothing is read",
     probeFailed: (msg: string) => `Could not check the local data: ${msg}`,
+    originDefault: "default",
+    originConfig: "added",
+    originEnv: "environment",
+    notRead: "Not read",
+    addFolder: "Add Folder\u2026",
+    chooseFolderPrompt: (agent: string) => `Choose a folder with ${agent} sessions`,
+    removeFolder: "Remove this folder",
+    includeDefault: "Also read the default folders",
+    envOverride: (v: string) =>
+      `${v} is set, so only its folder is read; the other folders apply again once it is unset.`,
+    folderOk: (n: number) => `${n} session${n === 1 ? "" : "s"} found`,
+    folderMissing: "Folder not found",
+    folderNoSessions: "No sessions of this agent found here. Is this the right folder?",
+    folderUnrecognized:
+      "The files here do not read as this agent's sessions. Check that this is the right folder.",
+    folderUnsupported: "The data here is in a version Lantai cannot read",
   },
 
   appIcon: {

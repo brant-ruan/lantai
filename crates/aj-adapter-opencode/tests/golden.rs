@@ -30,7 +30,7 @@ fn data_dir(name: &str) -> PathBuf {
 }
 
 fn adapter(dir: &Path) -> OpenCodeAdapter {
-    OpenCodeAdapter::new(dir.join("src"), dir.join("cache"))
+    OpenCodeAdapter::new(vec![dir.join("src")], &dir.join("cache"))
 }
 
 fn parse_all(dir: &Path) -> Vec<(String, ParseOutput)> {
@@ -159,4 +159,25 @@ fn probe_reports_versions_and_never_claims_a_2x_store() {
     assert_eq!(a.probe().unwrap().compatibility, Compatibility::Unsupported);
     assert!(a.discover().unwrap().is_empty());
     std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn several_folders_each_keep_their_own_copy() {
+    let (a, b) = (data_dir("multi-a"), data_dir("multi-b"));
+    let cache = a.join("cache");
+    let adapter = OpenCodeAdapter::new(vec![a.join("src"), b.join("src"), a.join("none")], &cache);
+    let files = adapter.discover().unwrap();
+    assert_eq!(files.len(), 6);
+    // Sessions name the database they come from, and parse from it.
+    let from_b = files
+        .iter()
+        .find(|f| f.path.starts_with(b.join("src")))
+        .unwrap();
+    assert!(!adapter.parse(from_b, 0).unwrap().events.is_empty());
+    // Two copies, one per folder that has a database.
+    let copies = std::fs::read_dir(&cache).unwrap().count();
+    assert_eq!(copies, 2);
+    assert_eq!(adapter.probe().unwrap().versions, ["1.18.33", "1.18.35"]);
+    std::fs::remove_dir_all(&a).ok();
+    std::fs::remove_dir_all(&b).ok();
 }

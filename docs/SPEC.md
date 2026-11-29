@@ -64,8 +64,9 @@ crates/
                           json (string fields, edit line counts), limits (truncation lengths)
   aj-adapter-<agent>/     one adapter per agent: claude, codex, antigravity, dsh (DeepSeek
                           Harness), workbuddy, opencode
-  aj-sources/             per agent: session folders, detection, adapter construction; the only
-                          map from agent to adapter
+  aj-sources/             per agent: session folders (environment, configured, default) and
+                          checking a folder, detection, adapter construction; the only map from
+                          agent to adapter
   aj-store/               SQLite persistence, migrations, queries, statistics queries
   aj-core/                scanning, slicing, dehydration, redaction, statistics; projects split
                           into rule matching (pure), Git detection (read only) and assignment
@@ -264,6 +265,36 @@ which agents are scanned and pre-digested; by default only Claude Code is on. Se
 stored stay visible in lists, reports and statistics: assignments, notes, caches and report
 anchors point at them, and their source files may be gone. The settings page says how many
 sessions are kept and that they no longer update.
+
+**Session folders.** Each agent has default folders (`aj-sources` knows them, e.g.
+`~/.claude/projects`). People who keep sessions elsewhere (a moved home, a synced drive,
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME`) add folders in `config.toml`:
+
+```toml
+[agents.claude]
+enabled = true
+roots = ["/Volumes/Work/claude/projects"]  # optional; extra session folders
+include_default = true                     # optional; false scans only `roots`
+```
+
+- **Precedence:** an `AJ_<NAME>_ROOT` environment variable wins (it replaces everything, so
+  debugging stays isolated from the user's sessions); then the configured folders, added to the
+  defaults or replacing them when `include_default = false`; then the defaults. Each effective
+  folder carries its origin (`env`, `config`, `default`); the settings page and `aj doctor` show
+  it. The shells read the configuration and pass it to `aj-sources`, which never reads
+  `config.toml` itself.
+- **Every adapter takes several folders.** A folder listed twice is read once. Sources copied
+  before reading (OpenCode) keep one copy per folder, under `cache/<agent>/<folder hash>/`.
+- **One session through two folders** (a synced copy, a folder added that overlaps a default) is
+  stored once: before ingesting, the core keeps one `SourceFile` per session ID, the most recently
+  modified (then the larger), so the cursor's path does not flip between scans.
+- **Checking a folder:** the settings page checks each added folder with that agent's adapter
+  alone: whether it exists, how many sessions it holds, whether a sample of them parses into
+  events, and the adapter's `probe` (versions). A folder that does not look like that agent's
+  sessions is shown with a warning next to it; it stays in the list (it may fill later), and the
+  warning stays until it changes.
+- **Changing folders** saves the setting and rescans; sessions already stored stay, as when an
+  agent is turned off. Whatever folder the user picks is read only (hard constraint 1).
 
 **One failing source does not stop the others.** If an adapter's `discover` fails, one error is
 recorded and the scan continues.

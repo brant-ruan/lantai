@@ -70,7 +70,8 @@ decided by the owner.**
    `opencode.db` and `opencode.db-wal`. **Never open OpenCode's database directly, not even
    read-only**: SQLite creates or rewrites `-shm` / `-wal` in the source folder. Copy it into
    Lantai's data directory first (see [ADAPTERS.md](docs/ADAPTERS.md#opencode)), and when debugging
-   query the copy in `cache/opencode/`, never the original with `sqlite3`.
+   query the copy in `cache/opencode/<folder hash>/`, never the original with `sqlite3`. The same
+   holds for any folder a user adds in the settings.
 2. **Format knowledge stays in adapters.** No agent-specific field names in `aj-core` or above.
 3. **Adapters tolerate everything.** Unknown record types are counted and skipped; a line that
    fails to parse never aborts the file.
@@ -184,7 +185,11 @@ What the code does not make obvious. The design behind each is in the spec.
   registry, and unknown but well-formed identifiers are stored, counted and shown as is (never an
   error); only registered agents with an adapter are scanned.
   `[agents.<key>]` in `config.toml` decides which agents are scanned and pre-digested (only Claude
-  Code by default); re-evaluating assignments uses every supported adapter.
+  Code by default) and which extra folders are read (`roots`, `include_default`); shells pass
+  these to `aj_sources` as `FolderSettings` (it never reads the configuration). Re-evaluating
+  assignments uses every supported adapter. `aj_core::scan::one_file_per_session` keeps one
+  file per session ID before scanning, so a session seen through two folders is not reparsed on
+  every scan.
 - **Day boundary:** changing `[slicing] day_boundary_hour` calls `aj_core::slice::reslice_all`;
   slices moving to another date inherit ignore state and project override. The front end's
   `hooks/useDateRollover.ts` refreshes "today" on the hour (the app lives in the Dock and would
@@ -317,7 +322,9 @@ cargo build --release                  # target/release/aj
 UPDATE_GOLDEN=1 cargo test -p aj-adapter-claude --test golden   # rewrite expected output (review the diff first)
 ```
 
-Keep debugging data out of the real database with these variables:
+Keep debugging data out of the real database with these variables. An `AJ_*_ROOT` variable
+replaces every folder of that agent, including folders added in `config.toml` (`[agents.<key>]
+roots`, `include_default`), so debugging never reads the user's configured folders:
 
 - `AJ_DATA_DIR`: data directory (default: `lantai` in the system's application data directory)
 - `AJ_CLAUDE_ROOT`: Claude Code sessions (default `~/.claude/projects`)

@@ -171,6 +171,10 @@ export const api = {
   setDayBoundary: (hour: number) => invoke<DayBoundary>("set_day_boundary", { hour }),
   setAgentSettings: (agent: string, enabled: boolean, preDigest: boolean) =>
     invoke<AgentSource[]>("set_agent_settings", { agent, enabled, preDigest }),
+  setAgentFolders: (agent: string, roots: string[], includeDefault: boolean) =>
+    invoke<AgentSource[]>("set_agent_folders", { agent, roots, includeDefault }),
+  chooseAgentFolder: (prompt: string, start: string | null) =>
+    invoke<string | null>("choose_agent_folder", { prompt, start }),
   reorderProjects: (ids: number[]) => invoke<void>("reorder_projects", { ids }),
   describeProject: (id: number, description: string | null) =>
     invoke<void>("describe_project", { id, description }),

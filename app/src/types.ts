@@ -580,10 +580,34 @@ export interface DayBoundary {
   maxHour: number;
 }
 
+/** One folder an agent's sessions may be read from. */
+export interface AgentRoot {
+  path: string;
+  exists: boolean;
+  /** `env`: set by an `AJ_*_ROOT` variable; `config`: added by the user; `default`. */
+  origin: "env" | "config" | "default";
+  /** Whether sessions are read from it (defaults can be excluded; the variable replaces all). */
+  read: boolean;
+  /** What an added folder holds, read with this agent's adapter. */
+  check: FolderCheck | null;
+}
+
+export interface FolderCheck {
+  verdict: "ok" | "missing" | "noSessions" | "unrecognized" | "unsupported";
+  sessions: number;
+  versions: string[];
+  compatReason: CompatReason | null;
+}
+
 export interface AgentSource {
   agent: string;
   name: string;
-  roots: { path: string; exists: boolean }[];
+  /** The override first if set, then the defaults, then added folders. */
+  roots: AgentRoot[];
+  /** Whether the default folders are read as well as added ones. */
+  includeDefault: boolean;
+  /** The environment variable that replaces every folder, when it is set. */
+  envOverride: string | null;
   detected: boolean;
   enabled: boolean;
   preDigest: boolean;

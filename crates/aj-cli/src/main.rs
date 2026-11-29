@@ -135,7 +135,7 @@ enum Cmd {
     },
     /// List the configured model aliases and their providers; find and add local agent CLIs
     Models(ModelsArgs),
-    /// Show the parsing health of each source
+    /// Show the parsing health of each source and the folders it is read from
     Doctor,
     /// Back up a database left by an older Lantai, then upgrade it to this version
     Migrate {

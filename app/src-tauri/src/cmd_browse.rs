@@ -288,7 +288,10 @@ pub async fn scan_sessions(
     let app_cfg = state.load_config()?;
     let cfg = app_cfg.core_config();
     tauri::async_runtime::spawn_blocking(move || {
-        let adapters = aj_sources::build_adapters(&data_dir, |kind| app_cfg.agent(kind).enabled)?;
+        let adapters =
+            aj_sources::build_adapters(&data_dir, &crate::state::folders(&app_cfg), |kind| {
+                app_cfg.agent(kind).enabled
+            });
         let mut store = aj_store::Store::open(&data_dir.join(crate::state::DB_FILE))?;
         let refs: Vec<&dyn SourceAdapter> = adapters.iter().map(|a| a.as_ref()).collect();
         let r = scan(

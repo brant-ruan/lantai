@@ -8,12 +8,13 @@ use aj_core::dehydrate::dehydrate_slice;
 use aj_core::scan::{scan, ScanOptions};
 use aj_report::material::UNASSIGNED;
 use aj_report::StoredDigest;
+use aj_sources::RootOrigin;
 use aj_store::{SessionRow, SliceRow, TurnItem};
 use anyhow::{Context, Result};
 use chrono::Local;
 
 use crate::app::{
-    adapters, clip, enabled_adapters, find_session, find_slice, short_id, title, App,
+    adapters, clip, enabled_adapters, find_session, find_slice, folders, short_id, title, App,
 };
 
 pub(crate) fn cmd_scan(app: &mut App, since_days: Option<i64>) -> Result<()> {
@@ -291,7 +292,7 @@ pub(crate) fn cmd_export(app: &App, session_prefix: Option<&str>) -> Result<()> 
     let stdout = std::io::stdout();
     let mut out = std::io::BufWriter::new(stdout.lock());
     for adapter in adapters(app)? {
-        for file in adapter.discover()? {
+        for file in aj_core::scan::one_file_per_session(adapter.discover()?) {
             if session_prefix.is_some_and(|p| !file.source_session_id.starts_with(p)) {
                 continue;
             }
@@ -340,8 +341,38 @@ pub(crate) fn cmd_doctor(app: &App) -> Result<()> {
             println!("  latest error: {e}");
         }
     }
+    // Where each agent's sessions are read from, and why there.
+    let cfg = app.load_config()?;
+    let folders = folders(&cfg);
+    println!("\nSession folders:");
+    for src in aj_sources::all_sources(&folders) {
+        let off = if cfg.agent(&src.agent).enabled {
+            ""
+        } else {
+            " (not scanned)"
+        };
+        println!("{}{off}:", src.agent.product_name());
+        if src.roots.is_empty() {
+            println!("  none (include_default = false and no roots)");
+        }
+        for root in &src.roots {
+            let origin = match root.origin {
+                RootOrigin::Env => format!("from {}", src.env_var),
+                RootOrigin::Config => "from config.toml".into(),
+                RootOrigin::Default => "default".into(),
+            };
+            let missing = if root.path.is_dir() { "" } else { ", missing" };
+            println!("  {} ({origin}{missing})", root.path.display());
+        }
+        if src.env_override() && !cfg.agent(&src.agent).roots.is_empty() {
+            println!(
+                "  folders in config.toml are ignored while {} is set",
+                src.env_var
+            );
+        }
+    }
     // Whether the local data of each agent is in a format its adapter reads (only adapters that check).
-    for (kind, probe) in aj_sources::probe_all(&app.data_dir)? {
+    for (kind, probe) in aj_sources::probe_all(&app.data_dir, &folders) {
         let verdict = match probe.compatibility {
             Compatibility::Unchecked => continue,
             Compatibility::Supported => "supported",

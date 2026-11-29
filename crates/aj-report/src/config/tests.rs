@@ -417,3 +417,50 @@ fn languages_are_chosen_once_saved_and_validated() {
     assert!(AppConfig::load(&path, file_store(&dir)).is_err());
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn agent_folders_round_trip_and_survive_toggling() {
+    let dir = temp_dir("agent-roots");
+    let path = dir.join("config.toml");
+    let mut cfg = AppConfig::load(&path, file_store(&dir)).unwrap();
+    let claude = cfg.agent(&AgentId::CLAUDE);
+    assert!(claude.roots.is_empty() && claude.include_default);
+
+    let roots = vec![
+        PathBuf::from("/Volumes/Work/claude"),
+        PathBuf::from("~/synced/claude"),
+        PathBuf::from("/Volumes/Work/claude"),
+    ];
+    cfg.set_agent_roots(&AgentId::CLAUDE, roots, false).unwrap();
+    cfg.set_agent_enabled(&AgentId::CLAUDE, true, true);
+    cfg.save(&path).unwrap();
+    let loaded = AppConfig::load(&path, file_store(&dir))
+        .unwrap()
+        .agent(&AgentId::CLAUDE);
+    assert_eq!(
+        loaded.roots,
+        [
+            PathBuf::from("/Volumes/Work/claude"),
+            PathBuf::from("~/synced/claude")
+        ]
+    );
+    assert!(!loaded.include_default && loaded.pre_digest);
+
+    // Defaults are not written out, so a config without folders looks as before.
+    cfg.set_agent_roots(&AgentId::CLAUDE, Vec::new(), true)
+        .unwrap();
+    cfg.save(&path).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(!text.contains("roots") && !text.contains("include_default"));
+
+    // Relative folders are refused, when set and when loaded.
+    assert!(cfg
+        .set_agent_roots(&AgentId::CLAUDE, vec![PathBuf::from("sessions")], true)
+        .is_err());
+    assert!(cfg
+        .set_agent_roots(&AgentId::CLAUDE, vec![PathBuf::from("~")], true)
+        .is_err());
+    std::fs::write(&path, "[agents.claude]\nenabled = true\nroots = [\"x/y\"]").unwrap();
+    assert!(AppConfig::load(&path, file_store(&dir)).is_err());
+    std::fs::remove_dir_all(&dir).ok();
+}

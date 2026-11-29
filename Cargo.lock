@@ -47,7 +47,6 @@ dependencies = [
  "aj-ir",
  "anyhow",
  "chrono",
- "dirs",
  "serde",
  "serde_json",
 ]

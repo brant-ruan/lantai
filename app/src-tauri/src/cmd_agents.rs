@@ -1,21 +1,42 @@
-//! Agent source commands: which coding agents are known, whether their session
-//! directories exist on this machine, and the per-agent enable / pre-digest
-//! switches stored in `config.toml`.
+//! Agent source commands: which coding agents are known, which folders their sessions are read
+//! from (defaults, folders the user added, an environment override) and what each added folder
+//! holds, and the per-agent enable / pre-digest switches and folders stored in `config.toml`.
+
+use std::path::{Path, PathBuf};
 
 use aj_adapter::{CompatReason, Compatibility, SourceProbe};
 use aj_ir::AgentId;
-use aj_report::{AgentSettings, AppConfig};
+use aj_report::AppConfig;
+use aj_sources::{RootOrigin, SourceInfo};
 use anyhow::bail;
 use serde::Serialize;
 
 use crate::error::CmdResult;
-use crate::state::AppState;
+use crate::pickers;
+use crate::state::{folders, AppState};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SourceRootDto {
     pub path: String,
     pub exists: bool,
+    /// `env` | `config` | `default`.
+    pub origin: &'static str,
+    /// Whether sessions are read from it: defaults can be excluded, and an environment variable
+    /// replaces every other folder.
+    pub read: bool,
+    /// What an added folder holds, read with this agent's adapter.
+    pub check: Option<FolderCheckDto>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderCheckDto {
+    /// `ok` | `missing` | `noSessions` | `unrecognized` | `unsupported`.
+    pub verdict: &'static str,
+    pub sessions: usize,
+    pub versions: Vec<String>,
+    pub compat_reason: Option<CompatReasonDto>,
 }
 
 #[derive(Serialize)]
@@ -23,7 +44,12 @@ pub struct SourceRootDto {
 pub struct AgentSourceDto {
     pub agent: String,
     pub name: String,
+    /// Every folder, read or not: the override first if set, then defaults, then added ones.
     pub roots: Vec<SourceRootDto>,
+    /// Whether the default folders are read as well as added ones.
+    pub include_default: bool,
+    /// The environment variable that overrides the folders, when it is set.
+    pub env_override: Option<String>,
     pub detected: bool,
     pub enabled: bool,
     pub pre_digest: bool,
@@ -70,12 +96,68 @@ fn compatibility_str(c: Compatibility) -> &'static str {
     }
 }
 
+/// The folders shown for one agent. Added folders that are read are checked.
+fn roots_dto(src: &SourceInfo, cfg: &AppConfig, data_dir: &Path) -> Vec<SourceRootDto> {
+    let settings = cfg.agent(&src.agent);
+    let overridden = src.env_override();
+    let dto = |path: &Path, origin: RootOrigin, read: bool| {
+        let check =
+            (origin == RootOrigin::Config && read).then(|| {
+                match aj_sources::check_folder(&src.agent, path, data_dir) {
+                    Ok(c) => FolderCheckDto {
+                        verdict: c.verdict().as_str(),
+                        sessions: c.sessions,
+                        versions: c.probe.versions,
+                        compat_reason: c.probe.reason.map(Into::into),
+                    },
+                    Err(e) => FolderCheckDto {
+                        verdict: "unrecognized",
+                        sessions: 0,
+                        versions: Vec::new(),
+                        compat_reason: Some(CompatReasonDto::ProbeFailed {
+                            message: format!("{e:#}"),
+                        }),
+                    },
+                }
+            });
+        let shown = aj_sources::expand_home(path, &dirs::home_dir().unwrap_or_default());
+        SourceRootDto {
+            path: path.to_string_lossy().into_owned(),
+            exists: shown.is_dir(),
+            origin: origin.as_str(),
+            read,
+            check,
+        }
+    };
+    let mut out: Vec<SourceRootDto> = src
+        .roots
+        .iter()
+        .filter(|r| r.origin == RootOrigin::Env)
+        .map(|r| dto(&r.path, RootOrigin::Env, true))
+        .collect();
+    out.extend(src.default_roots.iter().map(|p| {
+        dto(
+            p,
+            RootOrigin::Default,
+            !overridden && settings.include_default,
+        )
+    }));
+    out.extend(
+        settings
+            .roots
+            .iter()
+            .map(|p| dto(p, RootOrigin::Config, !overridden)),
+    );
+    out
+}
+
 fn sources_dto(state: &AppState, cfg: &AppConfig) -> CmdResult<Vec<AgentSourceDto>> {
-    let probes = aj_sources::probe_all(&state.data_dir)?;
+    let folders = folders(cfg);
+    let probes = aj_sources::probe_all(&state.data_dir, &folders);
     let stored = state
         .open_store()
         .and_then(|s| s.session_counts_by_agent())?;
-    Ok(aj_sources::all_sources()
+    Ok(aj_sources::all_sources(&folders)
         .into_iter()
         .map(|src| {
             let settings = cfg.agent(&src.agent);
@@ -88,14 +170,9 @@ fn sources_dto(state: &AppState, cfg: &AppConfig) -> CmdResult<Vec<AgentSourceDt
                 agent: src.agent.as_str().to_string(),
                 name: src.agent.product_name().to_string(),
                 detected: src.detected(),
-                roots: src
-                    .roots
-                    .iter()
-                    .map(|r| SourceRootDto {
-                        path: r.to_string_lossy().into_owned(),
-                        exists: r.is_dir(),
-                    })
-                    .collect(),
+                roots: roots_dto(&src, cfg, &state.data_dir),
+                include_default: settings.include_default,
+                env_override: src.env_override().then(|| src.env_var.to_string()),
                 enabled: settings.enabled,
                 pre_digest: settings.enabled && settings.pre_digest,
                 compatibility: compatibility_str(probe.compatibility),
@@ -108,6 +185,14 @@ fn sources_dto(state: &AppState, cfg: &AppConfig) -> CmdResult<Vec<AgentSourceDt
             }
         })
         .collect())
+}
+
+fn supported(agent: &str) -> anyhow::Result<AgentId> {
+    let kind = AgentId::parse(agent)?;
+    if !aj_sources::is_supported(&kind) {
+        bail!("Lantai cannot read {} yet", kind.product_name());
+    }
+    Ok(kind)
 }
 
 // Probing reads (and for OpenCode copies) local data, so these run off the main thread.
@@ -125,18 +210,36 @@ pub fn set_agent_settings(
     pre_digest: bool,
 ) -> CmdResult<Vec<AgentSourceDto>> {
     let cfg = state.modify_config(|cfg| {
-        let kind = AgentId::parse(&agent)?;
-        if !aj_sources::is_supported(&kind) {
-            bail!("Lantai cannot read {} yet", kind.product_name());
-        }
-        cfg.set_agent(
-            kind,
-            AgentSettings {
-                enabled,
-                pre_digest,
-            },
-        );
+        cfg.set_agent_enabled(&supported(&agent)?, enabled, pre_digest);
         Ok(())
     })?;
     sources_dto(&state, &cfg)
+}
+
+/// Save an agent's added folders and whether its defaults are read too. The listing returned
+/// checks each added folder; the front end rescans afterwards.
+#[tauri::command(async)]
+pub fn set_agent_folders(
+    state: tauri::State<'_, AppState>,
+    agent: String,
+    roots: Vec<String>,
+    include_default: bool,
+) -> CmdResult<Vec<AgentSourceDto>> {
+    let cfg = state.modify_config(|cfg| {
+        let roots = roots.iter().map(|r| PathBuf::from(r.trim())).collect();
+        cfg.set_agent_roots(&supported(&agent)?, roots, include_default)
+    })?;
+    sources_dto(&state, &cfg)
+}
+
+/// Ask for a session folder to add; `None` when the user cancels.
+#[tauri::command]
+pub async fn choose_agent_folder(
+    prompt: String,
+    start: Option<String>,
+) -> CmdResult<Option<String>> {
+    let start = start.and_then(|s| pickers::existing_dir(&PathBuf::from(s)));
+    Ok(pickers::choose_folder(prompt, start)
+        .await?
+        .map(|p| p.to_string_lossy().into_owned()))
 }

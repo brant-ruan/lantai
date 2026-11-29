@@ -7,7 +7,9 @@ What Lantai does today, what comes next, and what was set aside. The design of w
 
 - **Sources:** Claude Code, Codex CLI, Antigravity, DeepSeek Harness, WorkBuddy and OpenCode 1.x,
   read into one versioned IR, with a compatibility check per source; agents are named by open
-  identifiers, and `aj export` writes the IR exchange format.
+  identifiers, and `aj export` writes the IR exchange format. Unreleased: extra session folders
+  per agent (Settings → Agents, `[agents.<key>] roots`), each checked with the agent's adapter; an
+  `AJ_*_ROOT` environment variable still wins over them, for debugging.
 - **Models:** any OpenAI-compatible endpoint (with presets, local servers included), or the Claude
   Code and Codex CLIs, found on request and run with the fewest tools each allows; no model is
   built in. Reasoning effort and temperature per alias; digests and reports record which model
@@ -25,22 +27,6 @@ What Lantai does today, what comes next, and what was set aside. The design of w
   migrating, a universal macOS app with the `aj` CLI inside, opt-in update checks.
 
 ## Next
-
-### Custom session folders per agent (first)
-
-Some people keep an agent's sessions somewhere other than the default (a moved home, a synced
-drive, `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and the like). Today the only way to point Lantai there
-is an `AJ_*_ROOT` environment variable, which the desktop app never sees.
-
-- Settings → Agents lets the user add one or more folders per agent, replacing or adding to the
-  defaults; stored as `[agents.<key>] roots = [...]` in `config.toml` (a new optional key).
-  `aj_sources` takes them in place of the environment variable when set.
-- Validate on save with the adapter's `probe` (folder exists, data in a version Lantai reads) and
-  show the result next to each folder; a folder that does not look like that agent's sessions is
-  warned about, not silently scanned.
-- Changing folders rescans that agent; sessions already stored stay. The same session reached
-  through two folders must not be stored twice (session IDs already deduplicate).
-- Agent folders stay read only (hard constraint 1), whatever path the user picks.
 
 ### Human journal, phase 3: notes as report material
 

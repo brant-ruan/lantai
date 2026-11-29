@@ -45,6 +45,17 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(s)
 }
 
+/// The cache subfolder for the database in `source_dir`: named by an FNV-1a hash of the folder's
+/// path, so each source folder keeps its own copy and finds it again on the next scan.
+pub(crate) fn cache_for(cache_dir: &Path, source_dir: &Path) -> PathBuf {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in source_dir.as_os_str().as_encoded_bytes() {
+        h ^= *b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    cache_dir.join(format!("{h:016x}"))
+}
+
 /// Copy `<source_dir>/opencode.db` (and its WAL) into `cache_dir` and return the copy's path.
 ///
 /// Returns `None` when there is no database. An unchanged source reuses the previous copy. When
@@ -101,6 +112,19 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn each_source_folder_has_its_own_stable_cache() {
+        let cache = Path::new("/data/cache/opencode");
+        let a = cache_for(cache, Path::new("/home/u/.local/share/opencode"));
+        let b = cache_for(cache, Path::new("/Volumes/Sync/opencode"));
+        assert_ne!(a, b);
+        assert_eq!(
+            a,
+            cache_for(cache, Path::new("/home/u/.local/share/opencode"))
+        );
+        assert_eq!(a.parent(), Some(cache));
     }
 
     #[test]

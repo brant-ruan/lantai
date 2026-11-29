@@ -25,7 +25,10 @@ change their formats without notice; the golden tests are meant to notice first.
    Use `aj_adapter`'s shared pieces rather than copies: `limits` for truncation lengths, `text`
    for tags and truncation, `json` for string fields and edit line counts.
 4. **Register it in `aj-sources`**: default session roots, an `AJ_<NAME>_ROOT` override, and one
-   arm that constructs the adapter. Nothing above `aj-sources` names a concrete adapter.
+   arm that constructs the adapter from a list of roots. Users can add folders in `config.toml`
+   (`[agents.<key>] roots`, see `docs/SPEC.md`, "Session folders"), so the adapter must read every
+   root it is given; `aj-sources` resolves them (environment variable, then configuration, then
+   defaults). Nothing above `aj-sources` names a concrete adapter.
 5. **Add fixtures and golden tests.** A redacted sample under `fixtures/<name>/` and its expected
    events (`*.events.jsonl`); `UPDATE_GOLDEN=1` rewrites the expectation, which must be reviewed
    by hand. Never commit real session content.
@@ -33,7 +36,8 @@ change their formats without notice; the golden tests are meant to notice first.
 
 Rules every adapter follows:
 
-- **Read only.** Never write, move or delete anything in the agent's folders. If opening a file
+- **Read only.** Never write, move or delete anything in the agent's folders, including folders
+  the user added in the settings. If opening a file
   would make a library create side files (SQLite does), copy it into Lantai's data directory
   first (see [OpenCode](#opencode)).
 - **Tolerate everything.** Unknown record types are counted and skipped; a line that fails to
@@ -276,17 +280,18 @@ and `opencode.db-shm`. The same folder holds `auth.json` (provider credentials),
 
 So each scan takes a snapshot:
 
-- Copy `opencode.db` and `opencode.db-wal` (if present) to `cache/opencode/` in Lantai's data
-  directory, without `-shm` (rebuilt from the WAL), and open the copy read-only.
+- Copy `opencode.db` and `opencode.db-wal` (if present) to `cache/opencode/<folder hash>/` in
+  Lantai's data directory (one copy per source folder; the hash is FNV-1a of the folder path), without `-shm` (rebuilt from the WAL), and open the copy read-only.
 - **Consistency:** compare size and modification time of both files before and after copying; if
   they changed, OpenCode was writing or checkpointing, so retry (up to three times), then skip
   OpenCode for this scan with one recorded error. A half-copied trailing WAL frame fails its
   checksum and is discarded by SQLite.
 - **Reuse:** if neither source file changed since the last copy, reuse it.
-- The snapshot folder is passed in by `aj-sources`; the adapter does not know where the data
-  directory is.
+- The snapshot folder (`cache/opencode/`) is passed in by `aj-sources`; the adapter does not know
+  where the data directory is, and names the per-folder subfolders itself.
 
-Do not inspect the source with the `sqlite3` shell either; use the copy in `cache/opencode/`.
+Do not inspect the source with the `sqlite3` shell either; use the copy in
+`cache/opencode/<folder hash>/`.
 
 ### Discovery and cursors
 

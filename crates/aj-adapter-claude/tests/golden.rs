@@ -24,7 +24,9 @@ fn basic_session_matches_golden() {
         mtime: 0,
         revision: None,
     };
-    let out = ClaudeAdapter::new(fixtures()).parse(&file, 0).unwrap();
+    let out = ClaudeAdapter::new(vec![fixtures()])
+        .parse(&file, 0)
+        .unwrap();
 
     // A line of bad JSON is counted without aborting; the trailing partial line is left for next time.
     assert_eq!(out.error_count, 1);
@@ -58,9 +60,26 @@ fn parsing_from_offset_yields_only_new_events() {
         mtime: 0,
         revision: None,
     };
-    let adapter = ClaudeAdapter::new(fixtures());
+    let adapter = ClaudeAdapter::new(vec![fixtures()]);
     let full = adapter.parse(&file, 0).unwrap();
     let again = adapter.parse(&file, full.new_offset).unwrap();
     assert!(again.events.is_empty());
     assert_eq!(again.new_offset, full.new_offset);
+}
+
+#[test]
+fn discovery_reads_every_root() {
+    let base = std::env::temp_dir().join(format!("aj-claude-roots-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let (a, b) = (base.join("a"), base.join("b"));
+    for (root, id) in [(&a, "s1"), (&b, "s2")] {
+        let project = root.join("-Users-u-p");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::write(project.join(format!("{id}.jsonl")), b"{}\n").unwrap();
+    }
+    let missing = base.join("missing");
+    let found = ClaudeAdapter::new(vec![a, missing, b]).discover().unwrap();
+    let ids: Vec<&str> = found.iter().map(|f| f.source_session_id.as_str()).collect();
+    assert_eq!(ids, ["s1", "s2"]);
+    std::fs::remove_dir_all(&base).ok();
 }

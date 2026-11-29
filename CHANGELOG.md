@@ -14,6 +14,27 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+### Added
+
+- **Session folders per agent.** Settings → Agents lists each agent's folders (default and
+  added), lets you add folders with the folder picker, remove them, and choose whether the
+  default folders are read too. Each added folder is checked with that agent's reader: how many
+  sessions it holds, and a warning when it does not look like that agent's sessions or is in a
+  version Lantai cannot read. Changing folders rescans; sessions already stored stay. In
+  `config.toml` this is `[agents.<key>] roots = [...]` and `include_default = true|false`
+  (absolute paths or `~/…`). `aj` reads the same settings, and `aj doctor` lists every agent's
+  folders and where each comes from. An `AJ_*_ROOT` environment variable still replaces all of
+  an agent's folders. A `config.toml` that uses the new keys cannot be read by an older Lantai;
+  remove them before going back to one.
+- A session found in two folders (a synced copy, overlapping folders) is read once, from the most
+  recently modified copy.
+
+### Changed
+
+- Lantai's copy of OpenCode's database moved from `cache/opencode/` to one subfolder per source
+  folder (`cache/opencode/<hash>/`). It is copied again on the next scan; the old
+  `cache/opencode/opencode.db*` and `source.stamp` in the data directory can be deleted.
+
 ## [0.4.0] - 2026-11-28
 
 IR 0.3.0 · Schema 12.

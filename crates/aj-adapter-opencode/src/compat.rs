@@ -49,6 +49,40 @@ pub(crate) fn assess(shape: &StoreShape) -> SourceProbe {
     }
 }
 
+/// One verdict for several databases (one per source folder). Folders without a database are
+/// left out by the caller; none at all is `Unchecked`. All alike keep their verdict; a mix is
+/// `Partial`, with the reason of the worst one.
+pub(crate) fn merge(mut probes: Vec<SourceProbe>) -> SourceProbe {
+    if probes.len() <= 1 {
+        return probes.pop().unwrap_or_default();
+    }
+    let rank = |c: Compatibility| match c {
+        Compatibility::Unsupported => 3,
+        Compatibility::Partial => 2,
+        Compatibility::Supported => 1,
+        Compatibility::Unchecked => 0,
+    };
+    let first = probes[0].compatibility;
+    let compatibility = if probes.iter().all(|p| p.compatibility == first) {
+        first
+    } else {
+        Compatibility::Partial
+    };
+    let reason = probes
+        .iter()
+        .filter(|p| p.reason.is_some())
+        .max_by_key(|p| rank(p.compatibility))
+        .and_then(|p| p.reason.clone());
+    let mut versions: Vec<String> = probes.into_iter().flat_map(|p| p.versions).collect();
+    versions.sort_by_key(|v| version_key(v));
+    versions.dedup();
+    SourceProbe {
+        compatibility,
+        versions,
+        reason,
+    }
+}
+
 /// Numeric sort key for versions like `1.18.35`; non-numeric parts sort last.
 fn version_key(v: &str) -> Vec<u64> {
     v.split('.')
@@ -91,6 +125,20 @@ mod tests {
             assess(&shape(true, &["1.18.35"], true, 0)).compatibility,
             Compatibility::Supported
         );
+    }
+
+    #[test]
+    fn several_databases_merge_into_one_verdict() {
+        let v1 = assess(&shape(true, &["1.18.35"], false, 0));
+        let v1b = assess(&shape(true, &["1.9.2", "1.18.35"], false, 0));
+        let v2 = assess(&shape(false, &[], true, 4));
+        assert_eq!(merge(vec![]).compatibility, Compatibility::Unchecked);
+        let same = merge(vec![v1.clone(), v1b]);
+        assert_eq!(same.compatibility, Compatibility::Supported);
+        assert_eq!(same.versions, ["1.9.2", "1.18.35"]);
+        let mixed = merge(vec![v1, v2]);
+        assert_eq!(mixed.compatibility, Compatibility::Partial);
+        assert_eq!(mixed.reason, Some(CompatReason::NewerFormat));
     }
 
     #[test]

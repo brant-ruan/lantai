@@ -40,7 +40,7 @@ fn write_session(dir: &Path, frames: &[&[u8]]) -> SourceFile {
 }
 
 fn parse(file: &SourceFile) -> ParseOutput {
-    DshAdapter::new(fixtures()).parse(file, 0).unwrap()
+    DshAdapter::new(vec![fixtures()]).parse(file, 0).unwrap()
 }
 
 fn parse_fixture(name: &str, tmp: &str) -> ParseOutput {

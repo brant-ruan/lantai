@@ -5,7 +5,7 @@
 
 use aj_adapter::json::{line_count, str_of};
 use aj_adapter::limits::{MAX_OUTPUT_SUMMARY_CHARS, MAX_PROMPT_CHARS, MAX_TARGET_CHARS};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use aj_adapter::text::{strip_tag_blocks, tag_content, truncate_middle, truncate_tail};
@@ -39,17 +39,13 @@ const KNOWN_SIDE_RECORDS: [&str; 18] = [
 ];
 
 pub struct ClaudeAdapter {
-    /// Session root, `~/.claude/projects` by default.
-    root: PathBuf,
+    /// Session roots, normally `~/.claude/projects`.
+    roots: Vec<PathBuf>,
 }
 
 impl ClaudeAdapter {
-    pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into() }
-    }
-
-    pub fn default_root() -> Option<PathBuf> {
-        dirs::home_dir().map(|h| h.join(".claude").join("projects"))
+    pub fn new(roots: Vec<PathBuf>) -> Self {
+        Self { roots }
     }
 }
 
@@ -60,41 +56,8 @@ impl SourceAdapter for ClaudeAdapter {
 
     fn discover(&self) -> Result<Vec<SourceFile>> {
         let mut out = Vec::new();
-        let Ok(projects) = std::fs::read_dir(&self.root) else {
-            return Ok(out);
-        };
-        for project in projects.flatten() {
-            let Ok(files) = std::fs::read_dir(project.path()) else {
-                continue;
-            };
-            // Only take <sessionId>.jsonl directly under a project directory. Subagent logs live deeper,
-            // under subagents/; for now they are represented by the Subagent tool call in the parent session.
-            for f in files.flatten() {
-                let path = f.path();
-                if path.extension().and_then(|e| e.to_str()) != Some("jsonl") {
-                    continue;
-                }
-                let Ok(meta) = f.metadata() else { continue };
-                if !meta.is_file() {
-                    continue;
-                }
-                let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
-                    continue;
-                };
-                let mtime = meta
-                    .modified()
-                    .ok()
-                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                    .map(|d| d.as_secs() as i64)
-                    .unwrap_or(0);
-                out.push(SourceFile {
-                    source_session_id: stem.to_string(),
-                    size: meta.len(),
-                    mtime,
-                    revision: None,
-                    path,
-                });
-            }
+        for root in &self.roots {
+            discover_root(root, &mut out);
         }
         out.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(out)
@@ -118,6 +81,46 @@ impl SourceAdapter for ClaudeAdapter {
         match cwd.find("/.claude/worktrees/") {
             Some(pos) => cwd[..pos].to_string(),
             None => cwd.to_string(),
+        }
+    }
+}
+
+/// Sessions under one root: `<root>/<project>/<session id>.jsonl`.
+fn discover_root(root: &Path, out: &mut Vec<SourceFile>) {
+    let Ok(projects) = std::fs::read_dir(root) else {
+        return;
+    };
+    for project in projects.flatten() {
+        let Ok(files) = std::fs::read_dir(project.path()) else {
+            continue;
+        };
+        // Only take <sessionId>.jsonl directly under a project directory. Subagent logs live deeper,
+        // under subagents/; for now they are represented by the Subagent tool call in the parent session.
+        for f in files.flatten() {
+            let path = f.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("jsonl") {
+                continue;
+            }
+            let Ok(meta) = f.metadata() else { continue };
+            if !meta.is_file() {
+                continue;
+            }
+            let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            let mtime = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .map(|d| d.as_secs() as i64)
+                .unwrap_or(0);
+            out.push(SourceFile {
+                source_session_id: stem.to_string(),
+                size: meta.len(),
+                mtime,
+                revision: None,
+                path,
+            });
         }
     }
 }
