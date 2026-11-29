@@ -58,7 +58,9 @@ states the values at the time:
 
 ## Releasing
 
-On a clean `main`:
+First bring the docs in line with what ships: the version and the list in `docs/ROADMAP.md`,
+"Where it stands", and anything there still marked unreleased; commit that. Then, on a clean
+`main`:
 
 ```bash
 scripts/release.sh 0.2.0
@@ -66,8 +68,10 @@ scripts/release.sh 0.2.0
 
 The script checks that the version is well formed and greater than the current one, that the tree
 is clean and Unreleased is not empty; then it updates `Cargo.toml` and `Cargo.lock`, turns
-Unreleased into a dated section and updates the links at the bottom. It **does not commit, tag or
-push**; it prints the commands to run after reviewing the diff:
+Unreleased into a dated section and updates the links at the bottom. While reviewing the diff,
+make sure the new section starts with its "IR x · Schema y" line (add "unchanged; no action needed
+when upgrading" when neither changed). It **does not commit, tag or push**; it prints the commands
+to run after reviewing the diff:
 
 ```bash
 git commit -am "chore: release v0.2.0"

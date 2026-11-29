@@ -170,7 +170,7 @@ Agent logs hold private code, file paths and sometimes secrets. Lantai treats th
 
 | | |
 | :--- | :--- |
-| 🔒 **Read-only, always** | Lantai never writes, moves or deletes anything in your agents' data folders. Where those folders also hold credentials, it reads only the session files. |
+| 🔒 **Read-only, always** | Lantai never writes, moves or deletes anything in your agents' data folders, including folders you add yourself. Where those folders also hold credentials, it reads only the session files. |
 | 🧹 **Redacted twice** | Keys, tokens, private-key blocks and `.env`-style values are scrubbed before anything reaches the local database, and again before any text is sent to a model. |
 | 🔑 **Keys in the Keychain** | API keys live in the macOS Keychain, never in config files, the database or logs. Git remotes are stored as `host/owner/repo`, so tokens embedded in URLs are never kept. |
 | 🧪 **Sealed generation** | The model writes reports with every tool that could run commands, change files or go online turned off, and no session is saved. Instructions hidden inside a session are treated as plain text, never as commands. [What each agent CLI still declares](#agent-clis-as-the-model). |
@@ -208,7 +208,7 @@ For development with hot reload, run `npm run tauri dev` instead.
 
 ### Your first report
 
-1. **Choose agents.** Claude Code is on by default. To add others, open **Settings → Agents**; it shows which agents were found on your machine.
+1. **Choose agents.** Claude Code is on by default. To add others, open **Settings → Agents**; it shows which agents were found on your machine. If an agent keeps its sessions somewhere else, add that folder there too.
 2. **Scan.** Click **Scan** in the sidebar. The first scan reads sessions from the last 90 days.
 3. **Choose a model.** Open **Settings → Models**. If you use Claude Code or Codex CLI, click **Find tools** and add it. Otherwise add a provider (see [Configure a model](#configure-a-model)).
 4. **Sort the day.** Pick a day in the sidebar. Assign each session to a project from its row (**New project…** creates one), and **Ignore** what doesn't belong in a report. When you assign a session, Lantai offers a rule for its folder, so later sessions there are suggested or filed for you.

@@ -3,13 +3,14 @@
 What Lantai does today, what comes next, and what was set aside. The design of what exists is in
 [SPEC.md](SPEC.md); the formats of each agent are in [ADAPTERS.md](ADAPTERS.md).
 
-## Where it stands (0.4.0)
+## Where it stands (0.5.0)
 
 - **Sources:** Claude Code, Codex CLI, Antigravity, DeepSeek Harness, WorkBuddy and OpenCode 1.x,
   read into one versioned IR, with a compatibility check per source; agents are named by open
-  identifiers, and `aj export` writes the IR exchange format. Unreleased: extra session folders
-  per agent (Settings → Agents, `[agents.<key>] roots`), each checked with the agent's adapter; an
-  `AJ_*_ROOT` environment variable still wins over them, for debugging.
+  identifiers, and `aj export` writes the IR exchange format. Extra session folders per agent
+  (Settings → Agents, `[agents.<key>] roots`), checked with the agent's adapter before they are
+  added; folders that hold credentials next to sessions, or Lantai's own data, are refused. A
+  session seen through two folders is read once.
 - **Models:** any OpenAI-compatible endpoint (with presets, local servers included), or the Claude
   Code and Codex CLIs, found on request and run with the fewest tools each allows; no model is
   built in. Reasoning effort and temperature per alias; digests and reports record which model
