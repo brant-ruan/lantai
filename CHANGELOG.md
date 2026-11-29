@@ -23,15 +23,15 @@ stored data or exported IR is affected:
   version Lantai cannot read. Changing folders rescans; sessions already stored stay. In
   `config.toml` this is `[agents.<key>] roots = [...]` and `include_default = true|false`
   (absolute paths or `~/…`). `aj` reads the same settings, and `aj doctor` lists every agent's
-  folders, where each comes from, and why a folder is not read.
+  folders, where each comes from, and why a folder is not read. An `AJ_*_ROOT` environment
+  variable still replaces all of an agent's folders. A `config.toml` that uses the new keys
+  cannot be read by an older Lantai; remove them before going back to one.
 - A folder is checked before it is added. A folder that contains an agent's own folders (your
   home folder, `~/.dsh`, `~/.workbuddy` and the like, which keep credentials next to the
   sessions), a folder in or around Lantai's data folder, or one already read is refused; files
   that are not that agent's sessions need confirming; and when the folder you picked holds no
   sessions but its `projects` (or similar) subfolder does, Lantai offers that subfolder. Such
-  folders written into `config.toml` by hand are listed and not read. An `AJ_*_ROOT` environment variable still replaces all of
-  an agent's folders. A `config.toml` that uses the new keys cannot be read by an older Lantai;
-  remove them before going back to one.
+  folders written into `config.toml` by hand are listed and not read.
 - A session found in two folders (a synced copy, overlapping folders) is read once, from the most
   recently modified copy.
 

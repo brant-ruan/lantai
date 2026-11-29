@@ -61,7 +61,8 @@ crates/
                           exchange format header (no IO)
   aj-adapter/             SourceAdapter trait and shared helpers: line reading, zstd that
                           tolerates an incomplete last frame, text (tag stripping, truncation),
-                          json (string fields, edit line counts), limits (truncation lengths)
+                          json (string fields, edit line counts), limits (truncation lengths),
+                          the session folders a user configured (`FolderSettings`)
   aj-adapter-<agent>/     one adapter per agent: claude, codex, antigravity, dsh (DeepSeek
                           Harness), workbuddy, opencode
   aj-sources/             per agent: session folders (environment, configured, default) and
@@ -488,7 +489,7 @@ aj report daily|weekly|monthly        generate (--update, --dry-run, --lang); hi
 aj export                             IR events in the exchange format
 aj models [--test] [--find] [--add T] model aliases, connectivity, local tools
 aj migrate [--backup-dir D]           back up and upgrade a database from an older Lantai
-aj doctor                             parse health and source status
+aj doctor                             parse health, source status and session folders
 ```
 
 The command line shows what the app shows. `aj days` lists days as the date list does: days whose

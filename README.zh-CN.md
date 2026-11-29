@@ -265,7 +265,7 @@ aj prompt list | show | new | edit | rename | delete | default
 aj export [--session <前缀>]      以 IR 交换格式导出会话
 aj models [--test] [--find]      列出模型别名、测试连通性，或查找本机 Agent 命令行（--add claude|codex）
 aj migrate                       备份并升级旧版兰台留下的数据
-aj doctor                        查看各数据源的解析状态
+aj doctor                        查看各数据源的解析状态和读取的文件夹
 ```
 
 每个命令的完整参数见 `aj <命令> --help`。

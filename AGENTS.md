@@ -185,8 +185,9 @@ What the code does not make obvious. The design behind each is in the spec.
   registry, and unknown but well-formed identifiers are stored, counted and shown as is (never an
   error); only registered agents with an adapter are scanned.
   `[agents.<key>]` in `config.toml` decides which agents are scanned and pre-digested (only Claude
-  Code by default) and which extra folders are read (`roots`, `include_default`); shells pass
-  these to `aj_sources` as `FolderSettings` (it never reads the configuration). Re-evaluating
+  Code by default) and which extra folders are read (`roots`, `include_default`);
+  `AppConfig::folders` turns them into `aj_adapter::FolderSettings` for `aj_sources`, which never
+  reads the configuration. Re-evaluating
   assignments uses every supported adapter. `aj_core::scan::one_file_per_session` keeps one
   file per session ID before scanning, so a session seen through two folders is not reparsed on
   every scan. Resolving folders (`aj_sources::folders`, pure) guards configured folders:

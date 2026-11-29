@@ -265,7 +265,7 @@ aj prompt list | show | new | edit | rename | delete | default
 aj export [--session <prefix>]   Export sessions in the IR exchange format
 aj models [--test] [--find]      List model aliases, test them, or find agent CLIs (--add claude|codex)
 aj migrate                       Back up and upgrade data left by an older Lantai
-aj doctor                        Show the parsing health of each source
+aj doctor                        Show the parsing health of each source and its folders
 ```
 
 Run `aj <command> --help` for every option.
