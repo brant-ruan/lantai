@@ -127,9 +127,17 @@ fn scan_file<Tz: TimeZone>(
     report.bytes_read += parsed.new_offset.saturating_sub(from_offset);
     report.parse_errors += parsed.error_count;
 
-    // Nothing to ingest (e.g. a session the adapter excludes): remember the cursor without creating an empty session.
-    if parsed.events.is_empty() {
-        return save_cursor(store, &agent, file, path_str, &parsed, reset, 0);
+    // Nothing to ingest (a session the adapter excludes, or a file in which nothing reads as a
+    // record of this agent): remember the cursor, with the unknown records counted for the
+    // health view, without creating an empty session. Ingesting unknown records only counts them.
+    if parsed
+        .events
+        .iter()
+        .all(|e| matches!(e, IrEvent::Unknown { .. }))
+    {
+        let unknown = parsed.events.len() as u64;
+        report.unknown_records += unknown;
+        return save_cursor(store, &agent, file, path_str, &parsed, reset, unknown);
     }
 
     let stats = store.ingest(&agent, &file.source_session_id, &parsed.events)?;
@@ -221,6 +229,19 @@ mod tests {
         revision: RefCell<String>,
         parses: Cell<u32>,
         fail_discover: Cell<bool>,
+        /// Parse into unknown records only, as a file that is not this agent's would.
+        unknown_only: Cell<bool>,
+    }
+
+    impl Versioned {
+        fn new() -> Self {
+            Self {
+                revision: RefCell::new("r1".into()),
+                parses: Cell::new(0),
+                fail_discover: Cell::new(false),
+                unknown_only: Cell::new(false),
+            }
+        }
     }
 
     impl SourceAdapter for Versioned {
@@ -248,6 +269,13 @@ mod tests {
                 "revision sources always reparse whole sessions"
             );
             self.parses.set(self.parses.get() + 1);
+            if self.unknown_only.get() {
+                let unknown = |t: &str| IrEvent::Unknown { raw_type: t.into() };
+                return Ok(ParseOutput {
+                    events: vec![unknown("hello"), unknown("world")],
+                    ..Default::default()
+                });
+            }
             Ok(ParseOutput {
                 events: vec![IrEvent::TurnStart {
                     source_event_id: "msg_1".into(),
@@ -288,11 +316,7 @@ mod tests {
     #[test]
     fn revision_decides_whether_a_session_is_reparsed() {
         let mut store = Store::open_in_memory().unwrap();
-        let adapter = Versioned {
-            revision: RefCell::new("r1".into()),
-            parses: Cell::new(0),
-            fail_discover: Cell::new(false),
-        };
+        let adapter = Versioned::new();
         let run = |store: &mut Store| {
             scan(
                 store,
@@ -322,5 +346,38 @@ mod tests {
         adapter.fail_discover.set(true);
         let failed = run(&mut store);
         assert_eq!(failed.failures.len(), 1);
+    }
+
+    #[test]
+    fn a_file_of_unknown_records_stores_no_session() {
+        let mut store = Store::open_in_memory().unwrap();
+        let adapter = Versioned::new();
+        adapter.unknown_only.set(true);
+        let run = |store: &mut Store| {
+            scan(
+                store,
+                &[&adapter],
+                &Config::default(),
+                &Utc,
+                &ScanOptions::default(),
+            )
+            .unwrap()
+        };
+
+        let first = run(&mut store);
+        assert_eq!(
+            (first.files_parsed, first.unknown_records, first.new_turns),
+            (1, 2, 0)
+        );
+        assert_eq!(store.session_count().unwrap().0, 0, "no empty session");
+        // The cursor is kept, so an unchanged file is not read again.
+        assert!(store.cursor(&AgentId::OPENCODE, "ses_1").unwrap().is_some());
+        assert_eq!(run(&mut store).files_unchanged, 1);
+
+        // Once the file holds records of this agent, the session is stored.
+        adapter.unknown_only.set(false);
+        *adapter.revision.borrow_mut() = "r2".into();
+        assert_eq!(run(&mut store).new_turns, 1);
+        assert_eq!(store.session_count().unwrap().0, 1);
     }
 }

@@ -322,6 +322,10 @@ recorded and the scan continues.
 - **Rewrite detection:** a hash of the file's first bytes (`head_hash`) is stored; if the file
   shrinks or the head changes, the cursor is dropped and the file reparsed. Events are
   deduplicated by `source_event_id`, so this is idempotent.
+- **No empty sessions:** a parse that yields nothing, or only unknown records (a file that is
+  not this agent's, an added folder the user confirmed anyway), stores no session. The cursor is
+  kept with the unknown records counted for parse health, and the session is created once the
+  file holds records the adapter reads.
 - **Database sources** (OpenCode) keep many sessions in one file. The adapter gives each session a
   content `revision`; the core compares only that and reparses the whole session when it changes.
 - **Resumed and forked sessions** that copy history into a new file are deduplicated by

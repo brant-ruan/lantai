@@ -41,6 +41,12 @@ stored data or exported IR is affected:
   folder (`cache/opencode/<hash>/`). It is copied again on the next scan, and the old copy is
   removed, as are copies of folders you remove.
 
+### Fixed
+
+- A file in which nothing reads as that agent's records (for example in a folder that does not
+  hold that agent's sessions) no longer shows up as an empty session; its unknown records are
+  still counted in `aj doctor`.
+
 ## [0.4.0] - 2026-11-28
 
 IR 0.3.0 · Schema 12.
