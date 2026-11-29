@@ -1,6 +1,15 @@
+import { useState } from "react";
 import { api } from "../../api";
 import { useT } from "../../i18n";
-import type { AgentRoot, AgentSource, CompatReason, FolderCheck } from "../../types";
+import type {
+  AgentRoot,
+  AgentSource,
+  CompatReason,
+  FolderCheck,
+  FolderSkip,
+  FolderVet,
+} from "../../types";
+import { ConfirmModal } from "../ConfirmModal";
 
 type AgentTexts = ReturnType<typeof useT>["agents"];
 
@@ -9,8 +18,13 @@ type AgentTexts = ReturnType<typeof useT>["agents"];
  * sessions, whether those directories exist here, and whether to scan it.
  * Each agent lists its folders: the defaults, folders the user added (each
  * checked with that agent's adapter, with a warning when it does not look like
- * its sessions), or the one an `AJ_*_ROOT` variable forces. Adding or removing
- * a folder, or leaving out the defaults, saves at once; the caller rescans.
+ * its sessions), or the one an `AJ_*_ROOT` variable forces. A picked folder is
+ * checked before it is saved: folders that hold credentials next to sessions,
+ * Lantai's own data or a folder already read are refused; files that are not
+ * this agent's sessions need confirming; an empty folder whose `projects` (or
+ * similar) subfolder holds sessions offers that subfolder instead. Adding or
+ * removing a folder, or leaving out the defaults, saves at once; the caller
+ * rescans.
  * Agents without an adapter yet are listed but cannot be enabled. Where the
  * adapter checks versions, the badge says whether the local data's format is
  * one it reads, so a detected directory is never taken as full support.
@@ -28,19 +42,39 @@ export function AgentsView({
   onSetFolders: (agent: string, roots: string[], includeDefault: boolean) => void;
 }) {
   const t = useT().agents;
+  const [pending, setPending] = useState<{ source: AgentSource; vet: FolderVet } | null>(
+    null,
+  );
   const added = (s: AgentSource) =>
     s.roots.filter((r) => r.origin === "config").map((r) => r.path);
+  const save = (s: AgentSource, path: string) => {
+    setPending(null);
+    onSetFolders(s.agent, [...added(s), path], s.includeDefault);
+  };
   const addFolder = async (s: AgentSource) => {
     const start = added(s).at(-1) ?? s.roots.find((r) => r.exists)?.path ?? null;
     const picked = await api
       .chooseAgentFolder(t.chooseFolderPrompt(s.name), start)
       .catch(() => null);
-    if (picked && !added(s).includes(picked)) {
-      onSetFolders(s.agent, [...added(s), picked], s.includeDefault);
+    if (!picked) return;
+    const vet = await api.checkAgentFolder(s.agent, picked).catch(() => null);
+    if (!vet) return;
+    if (vet.refusal || vet.suggestion || vet.needsConfirmation) {
+      setPending({ source: s, vet });
+    } else {
+      save(s, picked);
     }
   };
   return (
     <div className="settings-card">
+      {pending && (
+        <AddFolderDialog
+          vet={pending.vet}
+          t={t}
+          onClose={() => setPending(null)}
+          onAdd={(path) => save(pending.source, path)}
+        />
+      )}
       {sources.map((s, i) => (
         <div
           key={s.agent}
@@ -163,7 +197,7 @@ function RootLine({
           {root.path}
         </span>
         <span className="agent-root-origin">
-          {root.read ? origin : `${origin} · ${t.notRead}`}
+          {root.skip ? `${origin} · ${skipText(t, root.skip, root.holds)}` : origin}
         </span>
         {root.origin === "config" && (
           <button
@@ -182,22 +216,119 @@ function RootLine({
   );
 }
 
+/** Asks before adding a picked folder: refused, needing confirmation, or with a better subfolder. */
+function AddFolderDialog({
+  vet,
+  t,
+  onClose,
+  onAdd,
+}: {
+  vet: FolderVet;
+  t: AgentTexts;
+  onClose: () => void;
+  onAdd: (path: string) => void;
+}) {
+  const tc = useT().common;
+  if (vet.refusal) {
+    return (
+      <ConfirmModal
+        title={t.refusedTitle}
+        onClose={onClose}
+        actions={
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
+            {tc.close}
+          </button>
+        }
+      >
+        <p className="agent-dialog-path">{vet.path}</p>
+        <p>{refusalText(t, vet.refusal, vet.holds)}</p>
+      </ConfirmModal>
+    );
+  }
+  const suggestion = vet.suggestion;
+  return (
+    <ConfirmModal
+      title={suggestion ? t.suggestTitle : t.confirmTitle}
+      onClose={onClose}
+      actions={
+        <>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+            {tc.cancel}
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${suggestion ? "btn-secondary" : "btn-primary"}`}
+            onClick={() => onAdd(vet.path)}
+          >
+            {suggestion ? t.addChosen : t.addAnyway}
+          </button>
+          {suggestion && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => onAdd(suggestion)}
+            >
+              {t.addSuggested}
+            </button>
+          )}
+        </>
+      }
+    >
+      <p className="agent-dialog-path">{vet.path}</p>
+      {vet.check && <p>{verdictText(t, vet.check)}</p>}
+      {suggestion && <p>{t.suggestBody(suggestion, vet.suggestionSessions)}</p>}
+    </ConfirmModal>
+  );
+}
+
+function verdictText(t: AgentTexts, check: FolderCheck): string {
+  switch (check.verdict) {
+    case "ok":
+      return t.folderOk(check.sessions);
+    case "missing":
+      return t.folderMissing;
+    case "noSessions":
+      return t.folderNoSessions;
+    case "unrecognized":
+      return t.folderUnrecognized;
+    case "unsupported":
+      return t.folderUnsupported;
+  }
+}
+
+function refusalText(
+  t: AgentTexts,
+  refusal: NonNullable<FolderVet["refusal"]>,
+  holds: string | null,
+): string {
+  switch (refusal) {
+    case "alreadyRead":
+      return t.refusedAlreadyRead;
+    case "lantaiData":
+      return t.refusedLantaiData;
+    case "holdsAgentFolder":
+      return t.refusedHoldsAgentFolder(holds ?? "");
+  }
+}
+
+function skipText(t: AgentTexts, skip: FolderSkip, holds: string | null): string {
+  switch (skip) {
+    case "overridden":
+      return t.skipOverridden;
+    case "excluded":
+      return t.skipExcluded;
+    case "alreadyRead":
+      return t.skipAlreadyRead;
+    case "lantaiData":
+      return t.skipLantaiData;
+    case "holdsAgentFolder":
+      return t.skipHoldsAgentFolder(holds ?? "");
+  }
+}
+
 function CheckLine({ check, t }: { check: FolderCheck; t: AgentTexts }) {
   const warn = check.verdict !== "ok";
-  const text = (() => {
-    switch (check.verdict) {
-      case "ok":
-        return t.folderOk(check.sessions);
-      case "missing":
-        return t.folderMissing;
-      case "noSessions":
-        return t.folderNoSessions;
-      case "unrecognized":
-        return t.folderUnrecognized;
-      case "unsupported":
-        return t.folderUnsupported;
-    }
-  })();
+  const text = verdictText(t, check);
   const details = [
     check.versions.length > 0 ? `${t.versions}: ${check.versions.join(", ")}` : null,
     check.compatReason ? reasonText(t, check.compatReason) : null,

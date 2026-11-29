@@ -588,8 +588,34 @@ export interface AgentRoot {
   origin: "env" | "config" | "default";
   /** Whether sessions are read from it (defaults can be excluded; the variable replaces all). */
   read: boolean;
+  /** Why it is not read. */
+  skip: FolderSkip | null;
+  /** For `holdsAgentFolder`: the agent folder it contains. */
+  holds: string | null;
   /** What an added folder holds, read with this agent's adapter. */
   check: FolderCheck | null;
+}
+
+/** Why a folder is not read, or may not be added. */
+export type FolderSkip =
+  | "overridden"
+  | "excluded"
+  | "alreadyRead"
+  | "lantaiData"
+  | "holdsAgentFolder";
+
+/** What adding a folder would do (nothing saved yet). */
+export interface FolderVet {
+  /** The folder as it would be read (`~/` expanded). */
+  path: string;
+  refusal: Exclude<FolderSkip, "overridden" | "excluded"> | null;
+  holds: string | null;
+  check: FolderCheck | null;
+  /** The files there are not this agent's sessions, or not in a version Lantai reads. */
+  needsConfirmation: boolean;
+  /** A subfolder that holds the agent's sessions when the folder itself holds none. */
+  suggestion: string | null;
+  suggestionSessions: number;
 }
 
 export interface FolderCheck {

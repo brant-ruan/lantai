@@ -56,6 +56,35 @@ pub(crate) fn cache_for(cache_dir: &Path, source_dir: &Path) -> PathBuf {
     cache_dir.join(format!("{h:016x}"))
 }
 
+/// Remove from `cache_dir` the copies no folder in `roots` uses: subfolders of folders no longer
+/// read, and the single copy earlier builds kept at the top level. Only names this module writes
+/// are touched; anything that cannot be removed is left for the next time.
+pub(crate) fn prune(cache_dir: &Path, roots: &[PathBuf]) {
+    let keep: Vec<PathBuf> = roots.iter().map(|r| cache_for(cache_dir, r)).collect();
+    let top_level = [
+        DB_FILE.to_string(),
+        format!("{DB_FILE}{WAL_SUFFIX}"),
+        format!("{DB_FILE}{SHM_SUFFIX}"),
+        STAMP_FILE.to_string(),
+    ];
+    let Ok(entries) = fs::read_dir(cache_dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let (path, name) = (entry.path(), entry.file_name());
+        let name = name.to_string_lossy();
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
+        let copy_dir = name.len() == 16 && name.chars().all(|c| c.is_ascii_hexdigit());
+        if kind.is_dir() && copy_dir && !keep.contains(&path) {
+            let _ = fs::remove_dir_all(&path);
+        } else if kind.is_file() && top_level.iter().any(|f| *f == name) {
+            let _ = fs::remove_file(&path);
+        }
+    }
+}
+
 /// Copy `<source_dir>/opencode.db` (and its WAL) into `cache_dir` and return the copy's path.
 ///
 /// Returns `None` when there is no database. An unchanged source reuses the previous copy. When
@@ -125,6 +154,31 @@ mod tests {
             cache_for(cache, Path::new("/home/u/.local/share/opencode"))
         );
         assert_eq!(a.parent(), Some(cache));
+    }
+
+    #[test]
+    fn pruning_keeps_only_the_copies_of_folders_still_read() {
+        let dir = temp("prune");
+        let cache = dir.join("cache");
+        let (read, dropped) = (Path::new("/a/opencode"), Path::new("/b/opencode"));
+        for d in [cache_for(&cache, read), cache_for(&cache, dropped)] {
+            fs::create_dir_all(&d).unwrap();
+            fs::write(d.join(DB_FILE), b"db").unwrap();
+        }
+        fs::write(cache.join(DB_FILE), b"old").unwrap();
+        fs::write(cache.join(STAMP_FILE), b"old").unwrap();
+        fs::create_dir_all(cache.join("notes")).unwrap();
+
+        prune(&cache, &[read.to_path_buf()]);
+        assert!(cache_for(&cache, read).join(DB_FILE).exists());
+        assert!(!cache_for(&cache, dropped).exists());
+        assert!(!cache.join(DB_FILE).exists() && !cache.join(STAMP_FILE).exists());
+        assert!(
+            cache.join("notes").exists(),
+            "names this module never writes are kept"
+        );
+        prune(&dir.join("missing"), &[]);
+        fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

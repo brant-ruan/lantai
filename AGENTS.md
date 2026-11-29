@@ -189,7 +189,10 @@ What the code does not make obvious. The design behind each is in the spec.
   these to `aj_sources` as `FolderSettings` (it never reads the configuration). Re-evaluating
   assignments uses every supported adapter. `aj_core::scan::one_file_per_session` keeps one
   file per session ID before scanning, so a session seen through two folders is not reparsed on
-  every scan.
+  every scan. Resolving folders (`aj_sources::folders`, pure) guards configured folders:
+  never one that contains an agent's default folder (credentials sit next to sessions there) or
+  touches Lantai's data directory; do not loosen it. Adding a folder goes through
+  `aj_sources::vet_folder` first.
 - **Day boundary:** changing `[slicing] day_boundary_hour` calls `aj_core::slice::reslice_all`;
   slices moving to another date inherit ignore state and project override. The front end's
   `hooks/useDateRollover.ts` refreshes "today" on the hour (the app lives in the Dock and would

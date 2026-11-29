@@ -185,6 +185,7 @@ dependencies = [
 name = "aj-report"
 version = "0.4.0"
 dependencies = [
+ "aj-adapter",
  "aj-core",
  "aj-ir",
  "aj-store",

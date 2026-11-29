@@ -12,6 +12,7 @@ import type {
   MenuAction,
   LantaiStats,
   AgentSource,
+  FolderVet,
   DayBoundary,
   AppIcon,
   BatchPlan,
@@ -173,6 +174,8 @@ export const api = {
     invoke<AgentSource[]>("set_agent_settings", { agent, enabled, preDigest }),
   setAgentFolders: (agent: string, roots: string[], includeDefault: boolean) =>
     invoke<AgentSource[]>("set_agent_folders", { agent, roots, includeDefault }),
+  checkAgentFolder: (agent: string, path: string) =>
+    invoke<FolderVet>("check_agent_folder", { agent, path }),
   chooseAgentFolder: (prompt: string, start: string | null) =>
     invoke<string | null>("choose_agent_folder", { prompt, start }),
   reorderProjects: (ids: number[]) => invoke<void>("reorder_projects", { ids }),

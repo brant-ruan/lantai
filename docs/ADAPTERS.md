@@ -289,6 +289,8 @@ So each scan takes a snapshot:
 - **Reuse:** if neither source file changed since the last copy, reuse it.
 - The snapshot folder (`cache/opencode/`) is passed in by `aj-sources`; the adapter does not know
   where the data directory is, and names the per-folder subfolders itself.
+  `OpenCodeAdapter::prune_cache` removes the subfolders of folders no longer read (and the single
+  top-level copy earlier builds kept); `aj-sources` calls it when it builds the adapters.
 
 Do not inspect the source with the `sqlite3` shell either; use the copy in
 `cache/opencode/<folder hash>/`.

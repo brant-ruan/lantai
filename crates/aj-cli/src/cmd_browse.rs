@@ -8,13 +8,13 @@ use aj_core::dehydrate::dehydrate_slice;
 use aj_core::scan::{scan, ScanOptions};
 use aj_report::material::UNASSIGNED;
 use aj_report::StoredDigest;
-use aj_sources::RootOrigin;
+use aj_sources::{Refusal, RootOrigin, Skip};
 use aj_store::{SessionRow, SliceRow, TurnItem};
 use anyhow::{Context, Result};
 use chrono::Local;
 
 use crate::app::{
-    adapters, clip, enabled_adapters, find_session, find_slice, folders, short_id, title, App,
+    adapters, clip, enabled_adapters, find_session, find_slice, short_id, title, App,
 };
 
 pub(crate) fn cmd_scan(app: &mut App, since_days: Option<i64>) -> Result<()> {
@@ -343,32 +343,41 @@ pub(crate) fn cmd_doctor(app: &App) -> Result<()> {
     }
     // Where each agent's sessions are read from, and why there.
     let cfg = app.load_config()?;
-    let folders = folders(&cfg);
+    let folders = cfg.folders();
     println!("\nSession folders:");
-    for src in aj_sources::all_sources(&folders) {
+    for src in aj_sources::all_sources(&app.data_dir, &folders) {
         let off = if cfg.agent(&src.agent).enabled {
             ""
         } else {
             " (not scanned)"
         };
         println!("{}{off}:", src.agent.product_name());
-        if src.roots.is_empty() {
-            println!("  none (include_default = false and no roots)");
+        if src.roots().next().is_none() {
+            println!("  none read");
         }
-        for root in &src.roots {
-            let origin = match root.origin {
+        for f in &src.folders {
+            let origin = match f.origin {
                 RootOrigin::Env => format!("from {}", src.env_var),
                 RootOrigin::Config => "from config.toml".into(),
                 RootOrigin::Default => "default".into(),
             };
-            let missing = if root.path.is_dir() { "" } else { ", missing" };
-            println!("  {} ({origin}{missing})", root.path.display());
-        }
-        if src.env_override() && !cfg.agent(&src.agent).roots.is_empty() {
-            println!(
-                "  folders in config.toml are ignored while {} is set",
-                src.env_var
-            );
+            let state = match &f.skip {
+                None if f.path.is_dir() => String::new(),
+                None => ", missing".into(),
+                Some(Skip::Overridden) => format!(", not read while {} is set", src.env_var),
+                Some(Skip::Excluded) => ", not read (include_default = false)".into(),
+                Some(Skip::Refused(Refusal::AlreadyRead)) => {
+                    ", not read (already read through another entry)".into()
+                }
+                Some(Skip::Refused(Refusal::LantaiData)) => {
+                    ", not read (inside or around Lantai's data folder)".into()
+                }
+                Some(Skip::Refused(Refusal::HoldsAgentFolder(p))) => format!(
+                    ", not read (it contains {}; add the sessions folder itself)",
+                    p.display()
+                ),
+            };
+            println!("  {} ({origin}{state})", f.shown.display());
         }
     }
     // Whether the local data of each agent is in a format its adapter reads (only adapters that check).

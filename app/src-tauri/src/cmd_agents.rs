@@ -7,13 +7,13 @@ use std::path::{Path, PathBuf};
 use aj_adapter::{CompatReason, Compatibility, SourceProbe};
 use aj_ir::AgentId;
 use aj_report::AppConfig;
-use aj_sources::{RootOrigin, SourceInfo};
+use aj_sources::{FolderCheck, ListedFolder, Refusal, RootOrigin, Skip, SourceInfo};
 use anyhow::bail;
 use serde::Serialize;
 
 use crate::error::CmdResult;
 use crate::pickers;
-use crate::state::{folders, AppState};
+use crate::state::AppState;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -25,8 +25,28 @@ pub struct SourceRootDto {
     /// Whether sessions are read from it: defaults can be excluded, and an environment variable
     /// replaces every other folder.
     pub read: bool,
+    /// Why it is not read: `overridden` | `excluded` | `alreadyRead` | `lantaiData` |
+    /// `holdsAgentFolder`.
+    pub skip: Option<&'static str>,
+    /// For `holdsAgentFolder`: the agent folder it contains.
+    pub holds: Option<String>,
     /// What an added folder holds, read with this agent's adapter.
     pub check: Option<FolderCheckDto>,
+}
+
+/// What adding a folder would do: refused (`alreadyRead` | `lantaiData` | `holdsAgentFolder`),
+/// or what it holds and, when it holds no sessions, a subfolder that does.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderVetDto {
+    pub path: String,
+    pub refusal: Option<&'static str>,
+    pub holds: Option<String>,
+    pub check: Option<FolderCheckDto>,
+    /// Whether adding it needs the user's confirmation.
+    pub needs_confirmation: bool,
+    pub suggestion: Option<String>,
+    pub suggestion_sessions: usize,
 }
 
 #[derive(Serialize)]
@@ -96,68 +116,63 @@ fn compatibility_str(c: Compatibility) -> &'static str {
     }
 }
 
+fn check_dto(check: Result<FolderCheck, anyhow::Error>) -> FolderCheckDto {
+    match check {
+        Ok(c) => FolderCheckDto {
+            verdict: c.verdict().as_str(),
+            sessions: c.sessions,
+            versions: c.probe.versions,
+            compat_reason: c.probe.reason.map(Into::into),
+        },
+        Err(e) => FolderCheckDto {
+            verdict: "unrecognized",
+            sessions: 0,
+            versions: Vec::new(),
+            compat_reason: Some(CompatReasonDto::ProbeFailed {
+                message: format!("{e:#}"),
+            }),
+        },
+    }
+}
+
+fn holds(r: Option<&Refusal>) -> Option<String> {
+    match r {
+        Some(Refusal::HoldsAgentFolder(p)) => Some(p.to_string_lossy().into_owned()),
+        _ => None,
+    }
+}
+
 /// The folders shown for one agent. Added folders that are read are checked.
-fn roots_dto(src: &SourceInfo, cfg: &AppConfig, data_dir: &Path) -> Vec<SourceRootDto> {
-    let settings = cfg.agent(&src.agent);
-    let overridden = src.env_override();
-    let dto = |path: &Path, origin: RootOrigin, read: bool| {
-        let check =
-            (origin == RootOrigin::Config && read).then(|| {
-                match aj_sources::check_folder(&src.agent, path, data_dir) {
-                    Ok(c) => FolderCheckDto {
-                        verdict: c.verdict().as_str(),
-                        sessions: c.sessions,
-                        versions: c.probe.versions,
-                        compat_reason: c.probe.reason.map(Into::into),
-                    },
-                    Err(e) => FolderCheckDto {
-                        verdict: "unrecognized",
-                        sessions: 0,
-                        versions: Vec::new(),
-                        compat_reason: Some(CompatReasonDto::ProbeFailed {
-                            message: format!("{e:#}"),
-                        }),
-                    },
-                }
-            });
-        let shown = aj_sources::expand_home(path, &dirs::home_dir().unwrap_or_default());
-        SourceRootDto {
-            path: path.to_string_lossy().into_owned(),
-            exists: shown.is_dir(),
-            origin: origin.as_str(),
-            read,
-            check,
-        }
-    };
-    let mut out: Vec<SourceRootDto> = src
-        .roots
+fn roots_dto(src: &SourceInfo, data_dir: &Path) -> Vec<SourceRootDto> {
+    src.folders
         .iter()
-        .filter(|r| r.origin == RootOrigin::Env)
-        .map(|r| dto(&r.path, RootOrigin::Env, true))
-        .collect();
-    out.extend(src.default_roots.iter().map(|p| {
-        dto(
-            p,
-            RootOrigin::Default,
-            !overridden && settings.include_default,
-        )
-    }));
-    out.extend(
-        settings
-            .roots
-            .iter()
-            .map(|p| dto(p, RootOrigin::Config, !overridden)),
-    );
-    out
+        .map(|f: &ListedFolder| {
+            let check = (f.origin == RootOrigin::Config && f.is_read())
+                .then(|| check_dto(aj_sources::check_folder(&src.agent, &f.path, data_dir)));
+            let refusal = match &f.skip {
+                Some(Skip::Refused(r)) => Some(r),
+                _ => None,
+            };
+            SourceRootDto {
+                path: f.shown.to_string_lossy().into_owned(),
+                exists: f.path.is_dir(),
+                origin: f.origin.as_str(),
+                read: f.is_read(),
+                skip: f.skip.as_ref().map(Skip::as_str),
+                holds: holds(refusal),
+                check,
+            }
+        })
+        .collect()
 }
 
 fn sources_dto(state: &AppState, cfg: &AppConfig) -> CmdResult<Vec<AgentSourceDto>> {
-    let folders = folders(cfg);
+    let folders = cfg.folders();
     let probes = aj_sources::probe_all(&state.data_dir, &folders);
     let stored = state
         .open_store()
         .and_then(|s| s.session_counts_by_agent())?;
-    Ok(aj_sources::all_sources(&folders)
+    Ok(aj_sources::all_sources(&state.data_dir, &folders)
         .into_iter()
         .map(|src| {
             let settings = cfg.agent(&src.agent);
@@ -170,7 +185,7 @@ fn sources_dto(state: &AppState, cfg: &AppConfig) -> CmdResult<Vec<AgentSourceDt
                 agent: src.agent.as_str().to_string(),
                 name: src.agent.product_name().to_string(),
                 detected: src.detected(),
-                roots: roots_dto(&src, cfg, &state.data_dir),
+                roots: roots_dto(&src, &state.data_dir),
                 include_default: settings.include_default,
                 env_override: src.env_override().then(|| src.env_var.to_string()),
                 enabled: settings.enabled,
@@ -230,6 +245,39 @@ pub fn set_agent_folders(
         cfg.set_agent_roots(&supported(&agent)?, roots, include_default)
     })?;
     sources_dto(&state, &cfg)
+}
+
+/// Check a folder before adding it to an agent's folders: whether it may be added, what it holds,
+/// and a subfolder with the agent's sessions when it holds none. Nothing is saved.
+#[tauri::command(async)]
+pub fn check_agent_folder(
+    state: tauri::State<'_, AppState>,
+    agent: String,
+    path: String,
+) -> CmdResult<FolderVetDto> {
+    let cfg = state.load_config()?;
+    let kind = supported(&agent)?;
+    let vet = aj_sources::vet_folder(
+        &kind,
+        &PathBuf::from(path.trim()),
+        &cfg.agent(&kind).folders(),
+        &state.data_dir,
+    )?;
+    let needs_confirmation = vet
+        .check
+        .as_ref()
+        .is_some_and(|c| c.verdict().needs_confirmation());
+    Ok(FolderVetDto {
+        path: vet.path.to_string_lossy().into_owned(),
+        refusal: vet.refusal.as_ref().map(Refusal::as_str),
+        holds: holds(vet.refusal.as_ref()),
+        check: vet.check.map(|c| check_dto(Ok(c))),
+        needs_confirmation,
+        suggestion_sessions: vet.suggestion.as_ref().map_or(0, |(_, n)| *n),
+        suggestion: vet
+            .suggestion
+            .map(|(p, _)| p.to_string_lossy().into_owned()),
+    })
 }
 
 /// Ask for a session folder to add; `None` when the user cancels.

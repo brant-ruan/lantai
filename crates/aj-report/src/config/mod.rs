@@ -68,6 +68,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 
+use aj_adapter::FolderSettings;
 use aj_ir::AgentId;
 
 use crate::keystore::KeyStore;
@@ -141,6 +142,14 @@ impl AgentSettings {
             pre_digest: false,
             roots: Vec::new(),
             include_default: true,
+        }
+    }
+
+    /// The folders to read, in the form `aj_sources` takes.
+    pub fn folders(&self) -> FolderSettings {
+        FolderSettings {
+            roots: self.roots.clone(),
+            include_default: self.include_default,
         }
     }
 }
@@ -322,6 +331,11 @@ impl AppConfig {
             .get(kind.as_str())
             .cloned()
             .unwrap_or_else(|| AgentSettings::default_for(kind))
+    }
+
+    /// Each agent's session folders, for `aj_sources`.
+    pub fn folders(&self) -> impl Fn(&AgentId) -> FolderSettings + '_ {
+        |kind| self.agent(kind).folders()
     }
 
     /// Slicing parameters for the core layer, with defaults for anything not set.

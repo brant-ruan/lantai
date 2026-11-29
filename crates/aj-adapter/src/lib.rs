@@ -23,6 +23,25 @@ use std::path::{Path, PathBuf};
 use aj_ir::{AgentId, IrEvent};
 use anyhow::{Context, Result};
 
+/// Session folders the user configured for one agent. The shells read them from the
+/// configuration; `aj-sources` turns them into the folders an adapter reads.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FolderSettings {
+    /// Extra session folders, absolute or starting with `~/`.
+    pub roots: Vec<PathBuf>,
+    /// Whether the agent's default folders are read as well.
+    pub include_default: bool,
+}
+
+impl Default for FolderSettings {
+    fn default() -> Self {
+        Self {
+            roots: Vec::new(),
+            include_default: true,
+        }
+    }
+}
+
 /// A source file, corresponding to one session.
 #[derive(Debug, Clone)]
 pub struct SourceFile {

@@ -12,10 +12,8 @@ use std::sync::{Arc, Mutex};
 use aj_adapter::SourceAdapter;
 use aj_backup::DataFiles;
 use aj_core::{data_files, Config};
-use aj_ir::AgentId;
 use aj_report::lang::{self, Language};
 use aj_report::{AppConfig, KeyStore};
-use aj_sources::FolderSettings;
 use aj_store::Store;
 use anyhow::{Context, Result};
 
@@ -122,18 +120,7 @@ impl AppState {
     /// Adapters for every supported agent, enabled or not (reading already-stored sessions).
     pub fn adapters(&self) -> Result<Vec<Box<dyn SourceAdapter>>> {
         let cfg = self.load_config()?;
-        let adapters = aj_sources::build_adapters(&self.data_dir, &folders(&cfg), |_| true);
+        let adapters = aj_sources::build_adapters(&self.data_dir, &cfg.folders(), |_| true);
         Ok(adapters)
-    }
-}
-
-/// The session folders `config.toml` sets for an agent, in the form `aj_sources` takes.
-pub fn folders(cfg: &AppConfig) -> impl Fn(&AgentId) -> FolderSettings + '_ {
-    |kind| {
-        let a = cfg.agent(kind);
-        FolderSettings {
-            roots: a.roots,
-            include_default: a.include_default,
-        }
     }
 }

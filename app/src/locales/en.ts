@@ -246,7 +246,6 @@ export const en = {
     originDefault: "default",
     originConfig: "added",
     originEnv: "environment",
-    notRead: "Not read",
     addFolder: "Add Folder\u2026",
     chooseFolderPrompt: (agent: string) => `Choose a folder with ${agent} sessions`,
     removeFolder: "Remove this folder",
@@ -259,6 +258,24 @@ export const en = {
     folderUnrecognized:
       "The files here do not read as this agent's sessions. Check that this is the right folder.",
     folderUnsupported: "The data here is in a version Lantai cannot read",
+    skipOverridden: "Not read while the variable is set",
+    skipExcluded: "Not read",
+    skipAlreadyRead: "Already read through another entry",
+    skipLantaiData: "Not read: inside or around Lantai's data folder",
+    skipHoldsAgentFolder: (folder: string) =>
+      `Not read: it contains ${folder}; add the sessions folder itself`,
+    refusedTitle: "This folder cannot be added",
+    refusedAlreadyRead: "This agent's sessions are already read from this folder.",
+    refusedLantaiData: "This folder is inside Lantai's data folder or contains it.",
+    refusedHoldsAgentFolder: (folder: string) =>
+      `It contains ${folder}, and folders like it keep an agent's credentials and settings next to its sessions. Choose the folder that holds the sessions instead.`,
+    confirmTitle: "Add this folder anyway?",
+    addAnyway: "Add Anyway",
+    suggestTitle: "Add the sessions folder instead?",
+    suggestBody: (folder: string, n: number) =>
+      `${folder} holds ${n} session${n === 1 ? "" : "s"} of this agent.`,
+    addSuggested: "Add Sessions Folder",
+    addChosen: "Add Chosen Folder",
   },
 
   appIcon: {

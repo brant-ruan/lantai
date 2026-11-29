@@ -283,16 +283,31 @@ include_default = true                     # optional; false scans only `roots`
   folder carries its origin (`env`, `config`, `default`); the settings page and `aj doctor` show
   it. The shells read the configuration and pass it to `aj-sources`, which never reads
   `config.toml` itself.
-- **Every adapter takes several folders.** A folder listed twice is read once. Sources copied
-  before reading (OpenCode) keep one copy per folder, under `cache/<agent>/<folder hash>/`.
-- **One session through two folders** (a synced copy, a folder added that overlaps a default) is
-  stored once: before ingesting, the core keeps one `SourceFile` per session ID, the most recently
-  modified (then the larger), so the cursor's path does not flip between scans.
-- **Checking a folder:** the settings page checks each added folder with that agent's adapter
-  alone: whether it exists, how many sessions it holds, whether a sample of them parses into
-  events, and the adapter's `probe` (versions). A folder that does not look like that agent's
-  sessions is shown with a warning next to it; it stays in the list (it may fill later), and the
-  warning stays until it changes.
+- **Every adapter takes several folders.** Paths are normalized (`~/` expanded, `.` and trailing
+  separators removed) and compared by their canonical path, so a folder reached twice (listed
+  twice, a symlink, an added copy of a default) is read once; the extra entry is listed as
+  already read. Sources copied before reading (OpenCode) keep one copy per folder, under
+  `cache/<agent>/<folder hash>/`; building the adapters removes copies of folders no longer read
+  (and the single top-level copy of earlier builds).
+- **One session through two folders** (a synced copy, overlapping folders) is stored once:
+  before ingesting, the core keeps one `SourceFile` per session ID, the most recently modified
+  (then the larger), so the cursor's path does not flip between scans.
+- **The guard.** A configured folder is never read when it contains any registered agent's
+  default folder (the home folder, `/`, `~/.dsh`, `~/.workbuddy`, …), because such folders keep
+  credentials and settings next to the sessions (hard constraint 1 reads only the session
+  folders), or when it is inside Lantai's data directory or contains it (Lantai's own copies).
+  The rule applies when folders are resolved, so a hand-edited `config.toml` cannot get around
+  it: such a folder is listed with the reason and not read. The environment variable is not
+  guarded (it is a debugging tool).
+- **Checking a folder** with that agent's adapter alone: whether it exists, how many sessions it
+  holds, whether a sample of them parses into events, and the adapter's `probe` (versions). The
+  verdict is one of ok, missing, no sessions, unrecognized, unsupported.
+- **Adding a folder** checks it first (nothing is saved yet). A folder the guard refuses, or one
+  already read, is refused with the reason. An unrecognized or unsupported folder is added only
+  after the user confirms. A missing or empty folder is added as is (it may fill later); when
+  the folder holds no sessions (or none it recognizes) but a subfolder named like one of the
+  agent's default folders (`projects`, `sessions`, `brain`, …) does, the subfolder is offered
+  instead. Added folders keep their verdict shown next to them.
 - **Changing folders** saves the setting and rescans; sessions already stored stay, as when an
   agent is turned off. Whatever folder the user picks is read only (hard constraint 1).
 

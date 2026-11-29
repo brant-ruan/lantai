@@ -51,6 +51,11 @@ impl OpenCodeAdapter {
             .collect();
         Self { stores }
     }
+
+    /// Remove the copies in `cache_dir` that no folder in `roots` uses any more.
+    pub fn prune_cache(cache_dir: &Path, roots: &[PathBuf]) {
+        snapshot::prune(cache_dir, roots);
+    }
 }
 
 impl Store {
