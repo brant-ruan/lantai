@@ -181,7 +181,6 @@ fn save_cursor(
     )
 }
 
-/// Using the matching adapter, normalize a session's working directory.
 /// Keep one file per session ID: the most recently modified, then the larger, then the first
 /// listed. A session reachable through two folders (a synced copy, overlapping roots) would
 /// otherwise move its cursor between paths and be reparsed on every scan. Order is kept.
@@ -204,6 +203,7 @@ pub fn one_file_per_session(files: Vec<SourceFile>) -> Vec<SourceFile> {
     out
 }
 
+/// Using the matching adapter, normalize a session's working directory.
 pub fn normalized_cwd(adapters: &[&dyn SourceAdapter], session: &SessionRow) -> Option<String> {
     let cwd = session.detected_cwd.as_deref()?;
     let adapter = adapters.iter().find(|a| a.agent() == session.agent)?;
