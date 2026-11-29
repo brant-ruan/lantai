@@ -2,8 +2,9 @@
    health, app icon, About). */
 
 /* Settings > Agents */
-.agent-row { align-items: flex-start; }
-.agent-row-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.agent-row { align-items: flex-start; flex-wrap: nowrap; }
+.agent-row > .toggle-row { flex-shrink: 0; }
+.agent-row-main { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
 .agent-row-title { display: flex; align-items: center; gap: 8px; }
 .agent-root {
   font-family: var(--mono);
@@ -15,6 +16,7 @@
 .agent-root.unread { color: var(--muted); }
 .agent-root-line { display: flex; flex-direction: column; gap: 1px; }
 .agent-root-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.agent-root-head .agent-root { min-width: 0; }
 .agent-root-origin { font-size: 10px; color: var(--muted); white-space: nowrap; }
 .agent-root-remove { padding: 0 5px; line-height: 1.2; }
 .agent-dialog-path { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
