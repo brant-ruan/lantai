@@ -34,6 +34,7 @@ pub mod structure;
 pub mod summarize;
 mod textsim;
 pub mod versions;
+pub mod warning;
 pub mod weekly;
 
 pub use config::{
@@ -45,3 +46,4 @@ pub use engine::{Engine, ModelInfo};
 pub use keystore::KeyStore;
 pub use report_io::{ReportMode, ReportOptions, DEFAULT_CONCURRENCY};
 pub use summarize::Budgets;
+pub use warning::Warning;

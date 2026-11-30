@@ -167,6 +167,37 @@ fn clip(s: &str, max_chars: usize) -> String {
     out
 }
 
+/// `text` without the bracketed `marks` (such as `[decision]`, any ASCII case) and one space
+/// after each. Material carries these marks to rank points; a report must not repeat them.
+pub fn strip_marks(text: &str, marks: &[&str]) -> String {
+    let lower = text.to_ascii_lowercase();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    'scan: while i < text.len() {
+        if text.as_bytes()[i] == b'[' {
+            for mark in marks {
+                let len = mark.len() + 2;
+                if lower.get(i + 1..i + 1 + mark.len()) == Some(mark)
+                    && lower.as_bytes().get(i + len - 1) == Some(&b']')
+                {
+                    i += len;
+                    if text.as_bytes().get(i) == Some(&b' ') {
+                        i += 1;
+                    }
+                    continue 'scan;
+                }
+            }
+        }
+        let ch = text[i..]
+            .chars()
+            .next()
+            .expect("index is on a char boundary");
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
 fn strip_code_fence(text: &str) -> &str {
     let t = text.trim();
     let Some(rest) = t.strip_prefix("```") else {
@@ -560,6 +591,17 @@ pub(crate) fn daily_title(date: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn strip_marks_removes_kind_marks_and_keeps_everything_else() {
+        let marks = ["decision", "finding", "change"];
+        let text = "## app\n- [Decision] 改用共享 Promise [#S1.T2]\n  - [finding]根因 [#S1.T3] [other]\n  - 无标记 [change]\n";
+        assert_eq!(
+            strip_marks(text, &marks),
+            "## app\n- 改用共享 Promise [#S1.T2]\n  - 根因 [#S1.T3] [other]\n  - 无标记 \n"
+        );
+        assert_eq!(strip_marks("[decisio] [", &marks), "[decisio] [");
+    }
     use crate::lang::{EN, ZH_HANS};
 
     #[test]

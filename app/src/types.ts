@@ -62,12 +62,21 @@ export interface MonthsResponse {
   months: MonthOverview[];
 }
 
+/** Something a generation worked around without failing (`aj_report::Warning`). */
+export type ReportWarning =
+  | { kind: "digestFailed"; sliceId: number; error: string }
+  | { kind: "clusteringFailed"; project: string; error: string }
+  | { kind: "dayClusteringFailed"; project: string; error: string }
+  | { kind: "structureRepaired"; errors: string[] }
+  | { kind: "noPreviousVersion" }
+  | { kind: "weeksWithoutReport"; weeks: string[] };
+
 export interface WeeklyResult {
   slicesUsed: number;
   projectsWritten: string[];
   sectionsKept: number;
   updated: boolean;
-  warnings: string[];
+  warnings: ReportWarning[];
   anchors: { total: number; invalid: number };
   versionId: number | null;
 }
@@ -376,7 +385,7 @@ export interface DailyResult {
   updated: boolean;
   projectsWritten: string[];
   sectionsKept: number;
-  warnings: string[];
+  warnings: ReportWarning[];
   anchors: { total: number; invalid: number };
   stage2PromptChars: number;
   versionId: number | null;

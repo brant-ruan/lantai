@@ -16,6 +16,7 @@ use crate::lang::Language;
 use crate::material::{self, Material, MaterialContext};
 use crate::progress::Progress;
 use crate::summarize::{self, Budgets, SliceOutcome};
+use crate::warning::Warning;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Stage1Options<'a> {
@@ -42,7 +43,7 @@ pub struct Stage1Stats {
     /// Unassigned sessions that received a project suggestion from the model.
     pub suggestions_made: usize,
     /// Slices whose digest failed and fell back to a raw record, with the reason.
-    pub warnings: Vec<String>,
+    pub warnings: Vec<Warning>,
 }
 
 pub fn is_cancelled(flag: Option<&Arc<AtomicBool>>) -> bool {
@@ -183,7 +184,10 @@ pub(crate) fn record_outcome(
         result.parts_cached += outcome.parts_cached;
     }
     match (&outcome.stored, &outcome.error) {
-        (_, Some(e)) => result.warnings.push(format!("S{}: {e}", m.slice.id)),
+        (_, Some(e)) => result.warnings.push(Warning::DigestFailed {
+            slice_id: m.slice.id,
+            error: e.clone(),
+        }),
         (StoredDigest::Raw { .. }, None) => result.digests_passthrough += 1,
         (StoredDigest::Summary(_), None) if outcome.incremental => result.digests_incremental += 1,
         (StoredDigest::Summary(_), None) => result.digests_generated += 1,

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { useT } from "../i18n";
-import type { BatchItem, BatchPlan, GenStage, PeriodMode, ReportBatchMode, ReportBatchRun } from "../types";
+import type { BatchItem, BatchPlan, GenStage, PeriodMode, ReportBatchMode, ReportBatchRun, ReportWarning } from "../types";
 import { errorText } from "../errors";
 
 interface BatchInputs {
@@ -17,6 +17,7 @@ interface BatchInputs {
   startJob: (key: string, stage: GenStage, keepStage?: boolean) => void;
   finishJob: (key: string) => void;
   refreshAfterReport: (type: PeriodMode, key: string) => Promise<void>;
+  setWarnings: (key: string, warnings: ReportWarning[]) => void;
   refreshCurrent: () => Promise<void>;
 }
 
@@ -178,11 +179,13 @@ export function useReportBatch(inputs: BatchInputs) {
           ownsJob = true;
           activeKeys.current.add(key);
           cur.startJob(key, reportType === "monthly" ? "stage2" : "stage1", true);
+          cur.setWarnings(key, []);
           const result = await api.generatePeriodReport(reportType, key, {
             prompt: prompt || null,
             engine: engine || null,
             update,
           });
+          cur.setWarnings(key, result.warnings);
           if (result.updated) updated += 1;
           else generated += 1;
         } catch (err) {

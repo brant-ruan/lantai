@@ -926,6 +926,19 @@ export const en = {
     outOfDate: (summary: string, projects: string) =>
       `Out of date: ${summary} since this version \u00b7 affects ${projects}`,
     updateSections: (n: number): string => (n === 1 ? "Update section" : "Update sections"),
+    generationNotice: {
+      digestFailed: (n: number): string =>
+        n === 1
+          ? "The digest of 1 session failed, so that part was written from its raw record and may read rougher. Generating again retries it."
+          : `The digests of ${n} sessions failed, so those parts were written from their raw records and may read rougher. Generating again retries them.`,
+      unclustered: (projects: string): string =>
+        `Grouping into tasks failed for ${projects}; the full material was used instead.`,
+      structureRepaired: "The model's first draft broke the report's outline and was repaired automatically.",
+      openSession: (id: number): string => `Open session S${id}`,
+      showDetails: "Details",
+      hideDetails: "Hide details",
+      dismiss: "Dismiss",
+    },
     openProjectReport: "Open project report \u2192",
     saveAsNewVersion: "Save as new version",
     back: "\u2190 Back to report",

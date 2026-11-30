@@ -28,6 +28,7 @@ use crate::prompt_library::{self, PromptVars, KIND_DAILY};
 use crate::report_io::{self, ReportMode, Staleness};
 use crate::stage1::{self, Stage1Options, Stage1Stats};
 use crate::structure::{self, ProjectSection};
+use crate::warning::Warning;
 
 /// Options of a daily report; the period is a local date, `YYYY-MM-DD`.
 pub type DailyOptions = report_io::ReportOptions<String>;
@@ -62,7 +63,7 @@ pub struct DailyResult {
     /// Sections carried over unchanged from the previous version (updates only).
     pub sections_kept: usize,
     /// Things that went wrong but were worked around, with the reason.
-    pub warnings: Vec<String>,
+    pub warnings: Vec<Warning>,
     pub anchors: AnchorCheck,
     pub stage2_prompt_chars: usize,
     pub version_id: Option<i64>,
@@ -174,9 +175,7 @@ where
         ReportMode::Update if !opts.dry_run => {
             let base = report_io::load_base(store, KIND_DAILY, &opts.period, report_pid)?;
             if base.is_none() {
-                result
-                    .warnings
-                    .push("no previous version to update; regenerated the whole report".into());
+                result.warnings.push(Warning::NoPreviousVersion);
             }
             base
         }
@@ -360,7 +359,7 @@ fn condense(
         condensed
             .failures
             .into_iter()
-            .map(|f| format!("task clustering failed, full material kept: {f}")),
+            .map(|(project, error)| Warning::ClusteringFailed { project, error }),
     );
     Ok(())
 }

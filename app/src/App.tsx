@@ -26,6 +26,7 @@ import { usePeriodView, type PeriodLoaders, type PeriodView } from "./hooks/useP
 import { usePreDigest } from "./hooks/usePreDigest";
 import { useProjectView } from "./hooks/useProjectView";
 import { useReportJobs } from "./hooks/useReportJobs";
+import { useGenerationWarnings } from "./hooks/useGenerationWarnings";
 import { useSliceDrawer } from "./hooks/useSliceDrawer";
 import { useStatsView } from "./hooks/useStatsView";
 import { useUpdateCheck } from "./hooks/useUpdateCheck";
@@ -155,6 +156,7 @@ export function App() {
   } = useAppMetadata(selections, setErrorMsg);
 
   const jobs = useReportJobs();
+  const generationWarnings = useGenerationWarnings();
   const daily = usePeriodView(DAILY_LOADERS, selectedEngineRef, setSelectedEngine);
   const weekly = usePeriodView(WEEKLY_LOADERS, selectedEngineRef, setSelectedEngine);
   const monthly = usePeriodView(MONTHLY_LOADERS, selectedEngineRef, setSelectedEngine);
@@ -225,6 +227,7 @@ export function App() {
     finishJob: jobs.finishJob,
     refreshAfterReport,
     refreshCurrent,
+    setWarnings: generationWarnings.setWarnings,
   };
   const dayBatch = useReportBatch({
     ...batchInputs, reportType: "daily", periods: dayPeriods, prompt: daily.prompt,
@@ -327,10 +330,12 @@ export function App() {
 
   const generatePeriod = async (mode: PeriodMode, view: PeriodView, period: string, update = false) => {
     jobs.startJob(period, mode === "monthly" ? "stage2" : "stage1");
+    generationWarnings.clearWarnings(period);
     const common = { prompt: view.prompt || null, engine: selectedEngine || null, update };
     try {
       const r = await api.generatePeriodReport(mode, period, common);
       console.debug(`[report ${period}] completed`, r);
+      generationWarnings.setWarnings(period, r.warnings);
     } catch (err) {
       const msg = errorText(err);
       // A cancel the user asked for is not an error.
@@ -484,6 +489,8 @@ export function App() {
         }}
         generating={period in jobs.jobs}
         genStage={jobs.jobs[period] ?? null}
+        warnings={generationWarnings.byPeriod[period]}
+        onDismissWarnings={() => generationWarnings.clearWarnings(period)}
         onGenerate={(update) => generatePeriod(mode, view, period, update)}
         onCancel={() => api.cancelReportGeneration(period)}
         onSaveEdit={(markdown) => mutate(() => api.saveReportEdit({ ...report, markdown }))}
