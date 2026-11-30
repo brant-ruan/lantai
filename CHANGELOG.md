@@ -14,6 +14,26 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+### Breaking
+
+- **The built-in concise daily prompt is removed.** The standard daily prompt now writes a
+  two-level outline with a conclusion on every top-level point, so the two differed only in
+  length. If concise was your default daily prompt, the standard one takes its place; reports
+  you generated with it keep their text. If you had edited the concise prompt, your copy is yours
+  and stays.
+
+### Changed
+
+- Daily reports put what was decided, found out and produced at the top level, keep the reason
+  next to each decision, and leave version-control steps, routine checks and file lists to the
+  anchors. The standard daily prompt uses only two levels, with small unrelated items under a
+  last "Other" point.
+- Session digests list decisions, findings and changes separately, each ordered by importance,
+  and the session drawer shows the three lists. Digests and clusters are written again with the
+  new structure the next time a report needs them, so the first report of an already digested
+  day calls the model once per session.
+- A digest whose turn numbers are written as text (such as `"T0"`) is read instead of failing.
+
 ## [0.5.0] - 2026-11-29
 
 IR 0.3.0 · Schema 12 (unchanged; no action needed when upgrading).

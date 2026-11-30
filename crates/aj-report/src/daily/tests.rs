@@ -91,7 +91,7 @@ fn ctx<'a>(engine_name: &'a str, budgets: &'a Budgets) -> MaterialContext<'a> {
     }
 }
 
-const DIGEST_REPLY: &str = r#"{"goal":"fix concurrent refresh","key_changes":[{"text":"added a mutex","turns":[0]}],"outcome":"completed"}"#;
+const DIGEST_REPLY: &str = r#"{"goal":"fix concurrent refresh","changes":[{"text":"added a mutex","turns":[0]}],"outcome":"completed"}"#;
 
 fn mock() -> MockEngine {
     MockEngine::new(|prompt| {
@@ -140,7 +140,7 @@ fn generates_report_caches_digests_and_verifies_anchors() {
 
     // The stage 2 material contains the digest, not the long original text.
     let stage2 = engine.prompts.lock().unwrap().last().unwrap().clone();
-    assert!(stage2.contains("Key changes:\n- added a mutex [#S1.T0]"));
+    assert!(stage2.contains("Changes:\n- added a mutex [#S1.T0]"));
     assert!(stage2.contains("what does this error mean"));
     assert!(!stage2.contains("Detailed explanation. Detailed explanation."));
 
@@ -355,7 +355,7 @@ fn oversized_day_condenses_the_largest_project_before_the_report() {
     let engine = MockEngine::new(|prompt| {
         Ok(if prompt.contains("Session record:") {
             format!(
-                r#"{{"goal":"big goal","key_changes":[{{"text":"{}","turns":[0]}}]}}"#,
+                r#"{{"goal":"big goal","changes":[{{"text":"{}","turns":[0]}}]}}"#,
                 "long change ".repeat(60)
             )
         } else if prompt.contains(
@@ -474,10 +474,10 @@ fn llm_suggestion_applies_to_unassigned_session_and_respects_existing_state() {
             if prompt.contains("revise the Atlas paper") {
                 assert!(prompt.contains("Candidate projects:\n"));
                 assert!(prompt.contains("- \"Atlas\" — research paper and evaluation"));
-                return Ok(r#"{"goal":"revise paper","key_changes":[{"text":"edited","turns":[0]}],"suggested_project":"\"Atlas\": research paper and evaluation"}"#.into());
+                return Ok(r#"{"goal":"revise paper","changes":[{"text":"edited","turns":[0]}],"suggested_project":"\"Atlas\": research paper and evaluation"}"#.into());
             }
             assert!(!prompt.contains("Candidate projects:"));
-            return Ok(r#"{"goal":"other","key_changes":[{"text":"done","turns":[0]}],"suggested_project":"Atlas"}"#.into());
+            return Ok(r#"{"goal":"other","changes":[{"text":"done","turns":[0]}],"suggested_project":"Atlas"}"#.into());
         }
         Ok("# Daily report\n\n## Unassigned\n- reviewed pending work".into())
     });
@@ -886,11 +886,19 @@ fn changed_prompt_rewrites_every_project_and_missing_base_regenerates() {
     assert!(!r.updated);
     assert!(r.warnings.iter().any(|w| w.contains("no previous version")));
 
-    let concise = DailyOptions {
-        prompt: Some("concise".into()),
+    store
+        .create_prompt(
+            "daily",
+            "zh-Hans",
+            "mine",
+            "Write the report for {date}, briefly.",
+        )
+        .unwrap();
+    let other = DailyOptions {
+        prompt: Some("mine".into()),
         ..update_opts()
     };
-    let r2 = run(&mut store, &engine, &tz, &concise);
+    let r2 = run(&mut store, &engine, &tz, &other);
     assert!(r2.updated);
     assert_eq!(r2.projects_written, vec!["app", "web"]);
 }

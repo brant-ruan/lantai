@@ -5,29 +5,54 @@
 
 use aj_core::INTERNAL_TASK_FINGERPRINT;
 use anyhow::{Context, Result};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use sha2::{Digest as _, Sha256};
 
 use crate::lang::Language;
 
 /// Bump when a stage 1 prompt or the digest structure changes, to invalidate old caches.
-pub const DIGEST_PROMPT_VERSION: &str = "5";
+pub const DIGEST_PROMPT_VERSION: &str = "6";
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Point {
     pub text: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "turn_numbers")]
     pub turns: Vec<i64>,
+}
+
+/// Turn numbers as models write them: `3`, `"3"` or `"T3"`. Anything else is dropped, so one
+/// odd entry does not cost the whole digest.
+fn turn_numbers<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<Vec<i64>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Turn {
+        Number(i64),
+        Text(String),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(Vec::<Turn>::deserialize(d)?
+        .into_iter()
+        .filter_map(|t| match t {
+            Turn::Number(n) => Some(n),
+            Turn::Text(s) => s.trim().trim_start_matches(['T', 't']).parse().ok(),
+            Turn::Other(_) => None,
+        })
+        .collect())
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Digest {
     #[serde(default)]
     pub goal: String,
+    /// Choices made and their reasons, most important first.
     #[serde(default)]
-    pub key_changes: Vec<Point>,
+    pub decisions: Vec<Point>,
+    /// Root causes, measurements, conclusions, limits and risks, most important first.
     #[serde(default)]
-    pub decisions_and_pitfalls: Vec<Point>,
+    pub findings: Vec<Point>,
+    /// What was produced, described by its effect, most important first.
+    #[serde(default)]
+    pub changes: Vec<Point>,
     #[serde(default)]
     pub outcome: String,
     #[serde(default)]
@@ -36,6 +61,13 @@ pub struct Digest {
     pub tags: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suggested_project: Option<String>,
+}
+
+impl Digest {
+    /// Whether the digest has no decision, finding or change.
+    pub fn points_empty(&self) -> bool {
+        self.decisions.is_empty() && self.findings.is_empty() && self.changes.is_empty()
+    }
 }
 
 /// A project the model may suggest for an unassigned session.
@@ -165,7 +197,7 @@ pub fn parse_digest(output: &str) -> Result<Digest> {
     let digest: Digest = serde_json::from_str(extract_json_object(output)?)
         .context("failed to parse the digest JSON")?;
     anyhow::ensure!(
-        !digest.goal.trim().is_empty() || !digest.key_changes.is_empty(),
+        !digest.goal.trim().is_empty() || !digest.points_empty(),
         "the digest is empty"
     );
     Ok(digest)
@@ -178,13 +210,22 @@ mod tests {
 
     #[test]
     fn parses_fenced_json_with_missing_fields() {
-        let out = "```json\n{\"goal\": \"fix login\", \"key_changes\": [{\"text\": \"add a lock\", \"turns\": [3]}]}\n```";
+        let out = "```json\n{\"goal\": \"fix login\", \"changes\": [{\"text\": \"add a lock\", \"turns\": [3]}]}\n```";
         let d = parse_digest(out).unwrap();
         assert_eq!(d.goal, "fix login");
-        assert_eq!(d.key_changes[0].turns, vec![3]);
+        assert_eq!(d.changes[0].turns, vec![3]);
         assert!(d.open_items.is_empty());
         assert!(parse_digest("Sorry, I cannot handle this").is_err());
         assert!(parse_digest("{}").is_err());
+    }
+
+    #[test]
+    fn turn_numbers_written_as_text_still_parse() {
+        let d = parse_digest(
+            r#"{"goal":"g","decisions":[{"text":"d","turns":["T0", "4", 7, "x", null]}]}"#,
+        )
+        .unwrap();
+        assert_eq!(d.decisions[0].turns, vec![0, 4, 7]);
     }
 
     #[test]

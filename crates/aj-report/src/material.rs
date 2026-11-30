@@ -419,16 +419,17 @@ fn render_digest(p: &mut String, slice_id: i64, d: &Digest) {
     if !d.goal.is_empty() {
         let _ = writeln!(p, "Goal: {}", d.goal);
     }
-    if !d.key_changes.is_empty() {
-        p.push_str("Key changes:\n");
-        for c in &d.key_changes {
-            render_point(p, c);
-        }
-    }
-    if !d.decisions_and_pitfalls.is_empty() {
-        p.push_str("Decisions and pitfalls:\n");
-        for c in &d.decisions_and_pitfalls {
-            render_point(p, c);
+    // Decisions and findings come first: they weigh more in a log than what was produced.
+    for (label, points) in [
+        ("Decisions", &d.decisions),
+        ("Findings", &d.findings),
+        ("Changes", &d.changes),
+    ] {
+        if !points.is_empty() {
+            let _ = writeln!(p, "{label}:");
+            for point in points {
+                render_point(p, point);
+            }
         }
     }
     // `outcome` and `open_items` stay in the digest for incremental merging, but are

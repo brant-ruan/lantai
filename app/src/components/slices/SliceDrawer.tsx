@@ -355,49 +355,36 @@ export function SliceDrawer({
                     <div>
                       <strong>{td.goal}</strong> {detail.digest.goal}
                     </div>
-                    {detail.digest.key_changes.length > 0 && (
-                      <div>
-                        <strong>{td.keyChanges}</strong>
-                        <ul>
-                          {detail.digest.key_changes.map((c, i) => (
-                            <li key={i}>
-                              {c.text}{" "}
-                              {c.turns.map((t) => (
-                                <button
-                                  key={t}
-                                  type="button"
-                                  className="anchor-chip"
-                                  onClick={() => onJumpToTurn(t)}
-                                >
-                                  T{t}
-                                </button>
+                    {(
+                      [
+                        [td.decisions, detail.digest.decisions],
+                        [td.findings, detail.digest.findings],
+                        [td.changes, detail.digest.changes],
+                      ] as const
+                    ).map(
+                      ([label, points]) =>
+                        points.length > 0 && (
+                          <div key={label}>
+                            <strong>{label}</strong>
+                            <ul>
+                              {points.map((c, i) => (
+                                <li key={i}>
+                                  {c.text}{" "}
+                                  {c.turns.map((t) => (
+                                    <button
+                                      key={t}
+                                      type="button"
+                                      className="anchor-chip"
+                                      onClick={() => onJumpToTurn(t)}
+                                    >
+                                      T{t}
+                                    </button>
+                                  ))}
+                                </li>
                               ))}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    {detail.digest.decisions_and_pitfalls.length > 0 && (
-                      <div>
-                        <strong>{td.decisions}</strong>
-                        <ul>
-                          {detail.digest.decisions_and_pitfalls.map((c, i) => (
-                            <li key={i}>
-                              {c.text}{" "}
-                              {c.turns.map((t) => (
-                                <button
-                                  key={t}
-                                  type="button"
-                                  className="anchor-chip"
-                                  onClick={() => onJumpToTurn(t)}
-                                >
-                                  T{t}
-                                </button>
-                              ))}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
+                            </ul>
+                          </div>
+                        ),
                     )}
                     <div className="muted-line">
                       {td.outcome(detail.digest.outcome)}

@@ -585,8 +585,9 @@ export const en = {
     digestOtherModel: (current: string) =>
       `Generating with ${current} will digest this slice again.`,
     goal: "Goal:",
-    keyChanges: "Key changes:",
-    decisions: "Decisions & pitfalls:",
+    decisions: "Decisions:",
+    findings: "Findings:",
+    changes: "Changes:",
     outcome: (outcome: string) => `Outcome: ${outcome || "unspecified"}`,
     open: (items: string) => ` · Open: ${items}`,
     turns: (n: number) => `Turns (${n})`,

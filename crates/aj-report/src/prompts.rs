@@ -23,8 +23,6 @@ pub struct PromptSet {
     pub project_brief: &'static str,
     /// Daily report, user-editable part: the built-in baseline. `{date}` is replaced.
     pub daily_standard: &'static str,
-    /// Daily report, user-editable part: a shorter alternative.
-    pub daily_concise: &'static str,
     /// Weekly report, user-editable part: one project's week. `{period}` is the week key.
     pub weekly_standard: &'static str,
     /// Monthly report, user-editable part: one project's month. `{period}` is the month key.
@@ -45,7 +43,6 @@ macro_rules! prompt_set {
             digest_update: include_str!(concat!("../prompts/", $tag, "/digest_update.md")),
             project_brief: include_str!(concat!("../prompts/", $tag, "/project_brief.md")),
             daily_standard: include_str!(concat!("../prompts/", $tag, "/daily_standard.md")),
-            daily_concise: include_str!(concat!("../prompts/", $tag, "/daily_concise.md")),
             weekly_standard: include_str!(concat!("../prompts/", $tag, "/weekly_standard.md")),
             monthly_standard: include_str!(concat!("../prompts/", $tag, "/monthly_standard.md")),
             report_rules: include_str!(concat!("../prompts/", $tag, "/report_rules.md")),
@@ -62,14 +59,13 @@ pub static SETS: [&PromptSet; 2] = [&EN, &ZH_HANS];
 
 impl PromptSet {
     /// Every prompt text with its file name, for checks across sets.
-    pub fn texts(&self) -> [(&'static str, &'static str); 9] {
+    pub fn texts(&self) -> [(&'static str, &'static str); 8] {
         [
             ("digest.md", self.digest),
             ("digest_merge.md", self.digest_merge),
             ("digest_update.md", self.digest_update),
             ("project_brief.md", self.project_brief),
             ("daily_standard.md", self.daily_standard),
-            ("daily_concise.md", self.daily_concise),
             ("weekly_standard.md", self.weekly_standard),
             ("monthly_standard.md", self.monthly_standard),
             ("report_rules.md", self.report_rules),
@@ -91,7 +87,6 @@ mod tests {
                 set.digest_update,
                 set.project_brief,
                 set.daily_standard,
-                set.daily_concise,
                 set.weekly_standard,
                 set.monthly_standard,
                 set.report_rules,
