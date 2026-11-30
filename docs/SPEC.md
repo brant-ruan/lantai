@@ -689,14 +689,21 @@ bearer tokens and the like, once before storage and again before sending. It is 
 {
   "slice_id": "S12",
   "goal": "Fix logouts caused by concurrent OAuth token refreshes",
-  "key_changes": [{ "text": "Add a refresh lock and a waiting queue in token.ts", "turns": [3, 7] }],
-  "decisions_and_pitfalls": [{ "text": "Debouncing left callers without the new token; switched to a shared promise", "turns": [5] }],
+  "decisions": [{ "text": "Share one refresh promise rather than debouncing, which left callers without the new token", "turns": [5] }],
+  "findings": [{ "text": "Two tabs refreshing at once invalidated each other's refresh token", "turns": [2] }],
+  "changes": [{ "text": "Concurrent requests now wait for a single token refresh", "turns": [3, 7] }],
   "outcome": "completed",
   "open_items": [],
   "tags": ["auth", "concurrency"]
 }
 ```
 
+- **What a digest keeps.** A log is read to recall what was decided and why, what was found and
+  what came out of it, so a digest has three lists, each ordered by importance: `decisions` (the
+  choice, its reason, and the rejected option when the record names one), `findings` (root
+  causes, measurements, conclusions, limits and risks, dead ends) and `changes` (what was
+  produced, by its effect). Version-control steps, routine checks, file lists and incidental
+  parameters are left out; the anchors lead back to them. Stage 2 sees decisions first.
 - Every point carries `turns`, so anchors resolve to real turns.
 - A later slice of the same session gets the previous slice's digest as background.
 - Slices below a size threshold skip the model and go to Stage 2 as they are.
@@ -731,11 +738,16 @@ is relied on and changing them invalidates caches. Changing them bumps `DIGEST_P
 Reports are outlines by project and level of abstraction, not paragraphs:
 
 - **L1 (`## Project`):** one section per project; unassigned sessions go under `## Unassigned`.
-- **L2:** the goals and results, three to five per project (one or two for small work), one short
-  sentence each, no file lists or debugging stories.
-- **L3:** methods, trade-offs, findings; turn anchors such as `[#S12.T5]` mostly live here.
-- **L4 (optional):** only when an L2 point has more than four details that form at least two
-  subtopics. The concise prompt uses two levels.
+- **L2:** the decision or conclusion of each task, one short sentence each, most important first,
+  no file lists or debugging stories. The count follows the work: one or two for small work,
+  usually three to five, at most seven on a day with many separate tasks; small unrelated items go
+  under a last "Other" point, which is not counted.
+- **L3:** two to four per L2: reasons and findings first, then methods and results; a decision
+  states its choice and its reason in the same point. Turn anchors
+  such as `[#S12.T5]` mostly live here. Version-control steps and routine checks are left to the
+  anchors.
+- **No deeper levels.** The built-in prompts use only L2 and L3: when there are too many details
+  they are trimmed or split into another L2 point, never grouped under sub-topic headings.
 
 **Describe sessions; do not judge progress.** Lantai sees only sessions, not the work that happens
 after them, so reports describe what was done, changed and found, and never say "done",
@@ -753,7 +765,11 @@ turns → chunk digests → slice digests (previous day as background; live slic
 ```
 
 - **Clustering** (`brief.rs`): a project with five or more slices in a day is first clustered into
-  topics (JSON: title, points with anchors, slice IDs). If the day's material still exceeds
+  topics (JSON: title, points with a kind and anchors, slice IDs). Clustering selects rather than
+  regroups: at most five points per cluster, decisions and findings before changes, titles that
+  state the decision or conclusion, a decision point that carries its reason in the same sentence,
+  and unrelated small items in one last "Other" cluster. Point
+  kinds reach stage 2 as `[decision]`-style marks, which reports never show. If the day's material still exceeds
   `[budgets] stage2_chars` (default 60,000), the largest projects are compressed further. The cache
   key uses digests, slice IDs, notes and same-task hints, not rendered material (whose active times
   change while a session runs).
@@ -873,8 +889,8 @@ Prompts set a report's detail, structure and tone, and users refine them over ti
 - Each version stores the prompt's name and full text.
 - With cached digests, trying another prompt costs one Stage 2 call.
 - Built-in prompts live in `crates/aj-report/prompts/<language>/*.md` and are synced into the
-  `prompts` table at startup: daily standard (multi-level) and concise (two levels), weekly and
-  monthly standard. If the default is deleted, the first built-in prompt of that kind becomes the
+  `prompts` table at startup: daily, weekly and monthly standard. A built-in no longer
+  shipped is removed from the table; a copy the user edited is theirs and stays. If the default is deleted, the first built-in prompt of that kind becomes the
   default.
 
 ## Weekly and monthly reports

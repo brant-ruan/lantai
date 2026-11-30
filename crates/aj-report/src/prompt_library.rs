@@ -27,7 +27,6 @@ pub fn builtins() -> Vec<BuiltinPrompt<'static>> {
         .flat_map(|set| {
             [
                 (KIND_DAILY, "standard", set.daily_standard),
-                (KIND_DAILY, "concise", set.daily_concise),
                 (KIND_WEEKLY, "standard", set.weekly_standard),
                 (KIND_MONTHLY, "standard", set.monthly_standard),
             ]
@@ -178,15 +177,15 @@ mod tests {
 
         let en = resolve(&store, KIND_DAILY, &EN, None).unwrap();
         assert_eq!((en.name.as_str(), en.language.as_str()), ("standard", "en"));
-        let zh = resolve(&store, KIND_DAILY, &ZH_HANS, Some("Concise")).unwrap();
+        let zh = resolve(&store, KIND_DAILY, &ZH_HANS, Some("Standard")).unwrap();
         assert_eq!(
             (zh.name.as_str(), zh.language.as_str()),
-            ("concise", "zh-Hans")
+            ("standard", "zh-Hans")
         );
         let err = resolve(&store, KIND_DAILY, &EN, Some("nope"))
             .unwrap_err()
             .to_string();
-        assert!(err.contains("standard") && err.contains("concise"), "{err}");
+        assert!(err.contains("standard"), "{err}");
 
         // A prompt written for another language can be the default.
         let id = store
@@ -198,6 +197,50 @@ mod tests {
             resolve(&store, KIND_DAILY, &EN, None).unwrap().name,
             "standard"
         );
+    }
+
+    #[test]
+    fn a_built_in_no_longer_shipped_is_dropped_and_its_default_falls_back() {
+        // Earlier builds shipped a second daily prompt, "concise".
+        let mut store = Store::open_in_memory().unwrap();
+        let mut old = builtins();
+        for tag in ["en", "zh-Hans"] {
+            old.push(BuiltinPrompt {
+                kind: KIND_DAILY,
+                language: tag,
+                name: "concise",
+                body: "old concise body",
+            });
+        }
+        store.sync_builtin_prompts(&old).unwrap();
+        let zh = store
+            .find_prompt(KIND_DAILY, "zh-Hans", "concise")
+            .unwrap()
+            .unwrap();
+        store.set_default_prompt(zh.id, "zh-Hans").unwrap();
+        let en = store
+            .find_prompt(KIND_DAILY, "en", "concise")
+            .unwrap()
+            .unwrap();
+        store
+            .update_prompt_body(en.id, "my own concise body")
+            .unwrap();
+
+        sync_builtins(&mut store).unwrap();
+        assert!(store
+            .find_prompt(KIND_DAILY, "zh-Hans", "concise")
+            .unwrap()
+            .is_none());
+        assert_eq!(
+            resolve(&store, KIND_DAILY, &ZH_HANS, None).unwrap().name,
+            "standard"
+        );
+        // A copy the user edited is theirs and stays.
+        let kept = store
+            .find_prompt(KIND_DAILY, "en", "concise")
+            .unwrap()
+            .unwrap();
+        assert!(!kept.is_builtin);
     }
 
     #[test]

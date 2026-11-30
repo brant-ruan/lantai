@@ -376,10 +376,9 @@ pub fn merge_locally(parts: &[Digest]) -> Digest {
         if merged.goal.is_empty() {
             merged.goal = part.goal.clone();
         }
-        merged.key_changes.extend(part.key_changes.iter().cloned());
-        merged
-            .decisions_and_pitfalls
-            .extend(part.decisions_and_pitfalls.iter().cloned());
+        merged.decisions.extend(part.decisions.iter().cloned());
+        merged.findings.extend(part.findings.iter().cloned());
+        merged.changes.extend(part.changes.iter().cloned());
         for tag in &part.tags {
             if !merged.tags.contains(tag) {
                 merged.tags.push(tag.clone());
@@ -420,7 +419,7 @@ mod tests {
     fn engine() -> MockEngine {
         MockEngine::new(|prompt| {
             if prompt.contains("Part digests:") {
-                return Ok(r#"{"goal":"merged goal","key_changes":[{"text":"all","turns":[0,5]}],"outcome":"completed"}"#.into());
+                return Ok(r#"{"goal":"merged goal","changes":[{"text":"all","turns":[0,5]}],"outcome":"completed"}"#.into());
             }
             let record = prompt.split("Session record:").nth(1).unwrap();
             let first = record
@@ -432,7 +431,7 @@ mod tests {
                 .unwrap()
                 .to_string();
             Ok(format!(
-                r#"{{"goal":"goal of T{first}","key_changes":[{{"text":"change","turns":[{first}]}}],"open_items":["todo {first}"],"outcome":"in_progress"}}"#
+                r#"{{"goal":"goal of T{first}","changes":[{{"text":"change","turns":[{first}]}}],"open_items":["todo {first}"],"outcome":"in_progress"}}"#
             ))
         })
     }
@@ -525,7 +524,7 @@ mod tests {
             if prompt.contains("### T2") {
                 anyhow::bail!("model unavailable")
             }
-            Ok(r#"{"goal":"ok","key_changes":[{"text":"c","turns":[0]}]}"#.into())
+            Ok(r#"{"goal":"ok","changes":[{"text":"c","turns":[0]}]}"#.into())
         });
         let out = summarize_slice(&e, "mock", &input(&turns(6, 100), &[]), &budgets());
         assert!(!out.cacheable);
@@ -546,7 +545,7 @@ mod tests {
             }
             let n = if prompt.contains("### T0") { 0 } else { 2 };
             Ok(format!(
-                r#"{{"goal":"g{n}","key_changes":[{{"text":"c{n}","turns":[{n}]}}],"open_items":["o{n}"],"outcome":"s{n}","tags":["t","u{n}"]}}"#
+                r#"{{"goal":"g{n}","changes":[{{"text":"c{n}","turns":[{n}]}}],"open_items":["o{n}"],"outcome":"s{n}","tags":["t","u{n}"]}}"#
             ))
         });
         let out = summarize_slice(&e, "mock", &input(&turns(4, 100), &[]), &budgets());
@@ -556,7 +555,7 @@ mod tests {
             panic!("expected a summary")
         };
         assert_eq!(d.goal, "g0");
-        assert_eq!(d.key_changes.len(), 2);
+        assert_eq!(d.changes.len(), 2);
         assert_eq!(
             (d.outcome.as_str(), d.open_items.as_slice()),
             ("s2", &["o2".to_string()][..])
@@ -654,9 +653,9 @@ mod tests {
     fn update_engine() -> MockEngine {
         MockEngine::new(|prompt| {
             if prompt.contains("Current digest:") {
-                return Ok(r#"{"goal":"updated","key_changes":[{"text":"c","turns":[3]}]}"#.into());
+                return Ok(r#"{"goal":"updated","changes":[{"text":"c","turns":[3]}]}"#.into());
             }
-            Ok(r#"{"goal":"full","key_changes":[{"text":"c","turns":[0]}]}"#.into())
+            Ok(r#"{"goal":"full","changes":[{"text":"c","turns":[0]}]}"#.into())
         })
     }
 
@@ -712,7 +711,7 @@ mod tests {
             if prompt.contains("Current digest:") {
                 anyhow::bail!("model unavailable")
             }
-            Ok(r#"{"goal":"full","key_changes":[{"text":"c","turns":[0]}]}"#.into())
+            Ok(r#"{"goal":"full","changes":[{"text":"c","turns":[0]}]}"#.into())
         });
         let i = SliceInput {
             prior: Some(&p),

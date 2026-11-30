@@ -19,13 +19,16 @@ use crate::lang::Language;
 use crate::material::ProjectMaterial;
 
 /// Bump when the project brief prompt or the cluster structure changes, to invalidate cached briefs.
-pub const BRIEF_PROMPT_VERSION: &str = "6";
+pub const BRIEF_PROMPT_VERSION: &str = "7";
 
 /// Condense a project into task clusters before stage 2 once it has at least this many slices.
 pub const SLICE_CLUSTER_THRESHOLD: usize = 5;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ClusterPoint {
+    /// "decision", "finding" or "change"; shown to stage 2 as a weight hint, empty when missing.
+    #[serde(default)]
+    pub kind: String,
     pub text: String,
     /// Source anchors such as `S12.T5` or `S12`.
     #[serde(default)]
@@ -117,7 +120,11 @@ pub fn render_clusters(clusters: &ProjectClusters) -> String {
         }
         out.push('\n');
         for p in &c.points {
-            let _ = write!(out, "  - {}", p.text.trim());
+            out.push_str("  - ");
+            if let Some(kind) = point_kind(&p.kind) {
+                let _ = write!(out, "[{kind}] ");
+            }
+            out.push_str(p.text.trim());
             for a in &p.anchors {
                 let a = a.trim().trim_matches(['[', ']']).trim_start_matches('#');
                 if !a.is_empty() {
@@ -128,6 +135,16 @@ pub fn render_clusters(clusters: &ProjectClusters) -> String {
         }
     }
     out
+}
+
+/// The point kinds stage 2 is told about; anything else the model writes is dropped.
+fn point_kind(kind: &str) -> Option<&'static str> {
+    match kind.trim().to_ascii_lowercase().as_str() {
+        "decision" => Some("decision"),
+        "finding" => Some("finding"),
+        "change" => Some("change"),
+        _ => None,
+    }
 }
 
 fn brief_hash(engine_name: &str, material: &ProjectMaterial) -> String {
@@ -339,6 +356,19 @@ mod tests {
         assert!(!text.contains("status"));
         assert!(parse_clusters(r#"{"clusters":[]}"#).is_err());
         assert!(parse_clusters("- a markdown list").is_err());
+    }
+
+    #[test]
+    fn known_point_kinds_are_marked_and_others_dropped() {
+        let c = parse_clusters(
+            r#"{"clusters":[{"title":"t","points":[
+                {"kind":"Decision","text":"share one promise","anchors":["S1.T2"]},
+                {"kind":"aside","text":"tidy up"}]}]}"#,
+        )
+        .unwrap();
+        let text = render_clusters(&c);
+        assert!(text.contains("  - [decision] share one promise [#S1.T2]\n"));
+        assert!(text.contains("  - tidy up\n"));
     }
 
     #[test]

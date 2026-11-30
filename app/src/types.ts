@@ -177,8 +177,9 @@ export interface DigestPoint {
 export interface DigestSummary {
   kind: "summary";
   goal: string;
-  key_changes: DigestPoint[];
-  decisions_and_pitfalls: DigestPoint[];
+  decisions: DigestPoint[];
+  findings: DigestPoint[];
+  changes: DigestPoint[];
   outcome: string;
   open_items: string[];
   tags: string[];
