@@ -31,6 +31,7 @@ use crate::prompt_library::{self, PromptVars, KIND_WEEKLY};
 use crate::report_io::{self, Base, ReportMode, Staleness};
 use crate::stage1::{self, is_cancelled, Stage1Options, Stage1Stats};
 use crate::structure::{self, ProjectSection};
+use crate::warning::Warning;
 
 /// Options of a weekly report.
 pub type WeeklyOptions = report_io::ReportOptions<Week>;
@@ -59,7 +60,7 @@ pub struct WeeklyResult {
     pub updated: bool,
     pub projects_written: Vec<String>,
     pub sections_kept: usize,
-    pub warnings: Vec<String>,
+    pub warnings: Vec<Warning>,
     pub anchors: AnchorCheck,
     /// Characters of all project requests together.
     pub stage2_prompt_chars: usize,
@@ -136,7 +137,7 @@ struct Written {
     name: String,
     prompt_chars: usize,
     section: Result<ProjectSection>,
-    warnings: Vec<String>,
+    warnings: Vec<Warning>,
 }
 
 /// Same session on several days: the slices belong together.
@@ -298,9 +299,7 @@ where
         ReportMode::Update if !opts.dry_run => {
             let base = report_io::load_base(store, KIND_WEEKLY, &period, report_pid)?;
             if base.is_none() {
-                result
-                    .warnings
-                    .push("no previous version to update; regenerated the whole report".into());
+                result.warnings.push(Warning::NoPreviousVersion);
             }
             base
         }
@@ -417,11 +416,16 @@ where
         }
         result.days_condensed += c.projects;
         result.briefs_cached += c.cached;
-        result.warnings.extend(
-            c.failures
-                .iter()
-                .map(|f| format!("day clustering failed, full material kept: {f}")),
-        );
+        result
+            .warnings
+            .extend(
+                c.failures
+                    .iter()
+                    .map(|(project, error)| Warning::DayClusteringFailed {
+                        project: project.clone(),
+                        error: error.clone(),
+                    }),
+            );
     }
 
     // ---- Write each project, in parallel ---------------------------------------------

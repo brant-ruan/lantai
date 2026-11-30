@@ -3,6 +3,7 @@ use crate::engine::testing::MockEngine;
 use crate::lang::{EN, ZH_HANS};
 use crate::manifest::Manifest;
 use crate::summarize::Budgets;
+use crate::warning::Warning;
 use aj_core::{slice::reslice_session, Config};
 use aj_ir::{AgentId, IrEvent};
 use chrono::{DateTime, FixedOffset, Utc};
@@ -194,7 +195,7 @@ fn failed_digest_falls_back_to_raw_and_is_not_cached() {
         Ok("# Daily report\n\n## app\n- worked on app".into())
     });
     let r = run(&mut store, &engine, &tz, &opts());
-    assert_eq!(r.warnings.len(), 1);
+    assert!(matches!(r.warnings[..], [Warning::DigestFailed { .. }]));
     let long = store.find_sessions_by_prefix("long").unwrap().remove(0);
     assert!(store.slices_for_session(long.id).unwrap()[0]
         .digest_json
@@ -616,7 +617,7 @@ fn unstructured_stage2_triggers_repair_retry_and_fails_if_still_invalid() {
     assert!(r
         .warnings
         .iter()
-        .any(|w| w.contains("required structural repair")));
+        .any(|w| matches!(w, Warning::StructureRepaired { .. })));
     assert!(r.markdown.contains("## app\n- added a mutex [#S1.T0]"));
 
     // If both initial and repair replies fail structure validation, no version is saved.
@@ -884,7 +885,7 @@ fn changed_prompt_rewrites_every_project_and_missing_base_regenerates() {
     // No version yet: an update falls back to a full report.
     let r = run(&mut store, &engine, &tz, &update_opts());
     assert!(!r.updated);
-    assert!(r.warnings.iter().any(|w| w.contains("no previous version")));
+    assert!(r.warnings.contains(&Warning::NoPreviousVersion));
 
     store
         .create_prompt(

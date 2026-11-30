@@ -1,6 +1,7 @@
 use super::*;
 use crate::engine::testing::MockEngine;
 use crate::summarize::Budgets;
+use crate::warning::Warning;
 use aj_core::{slice::reslice_session, Config};
 use aj_ir::{AgentId, IrEvent};
 use chrono::{DateTime, FixedOffset, Utc};
@@ -134,7 +135,9 @@ fn consumes_weekly_reports_computes_stats_and_warns_unreported_weeks() {
     assert_eq!(engine.call_count(), 2, "one request per project");
     assert_eq!(r.weeks_used, 2);
     assert_eq!(r.unreported_weeks, vec!["2026-W47".to_string()]);
-    assert!(r.warnings.iter().any(|w| w.contains("2026-W47")));
+    assert!(r.warnings.contains(&Warning::WeeksWithoutReport {
+        weeks: vec!["2026-W47".into()]
+    }));
     assert_eq!(
         r.anchors,
         AnchorCheck {

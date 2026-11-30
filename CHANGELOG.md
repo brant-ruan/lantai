@@ -22,6 +22,13 @@ stored data or exported IR is affected:
   you generated with it keep their text. If you had edited the concise prompt, your copy is yours
   and stays.
 
+### Added
+
+- The app says when a report it just generated had to work around something: sessions whose
+  digest failed and were written from their raw records (each one click away), projects that
+  could not be grouped into tasks, and a first draft whose outline had to be repaired. Details
+  are folded away; the notice stays until you dismiss it or generate that period again.
+
 ### Changed
 
 - Daily reports put what was decided, found out and produced at the top level, keep the reason
@@ -33,6 +40,8 @@ stored data or exported IR is affected:
   new structure the next time a report needs them, so the first report of an already digested
   day calls the model once per session.
 - A digest whose turn numbers are written as text (such as `"T0"`) is read instead of failing.
+- Point-type marks such as `[decision]` that a model copies from its material into a report are
+  removed before the report is saved.
 
 ## [0.5.0] - 2026-11-29
 

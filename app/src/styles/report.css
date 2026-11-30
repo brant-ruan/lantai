@@ -627,3 +627,15 @@ code {
 .report-copy-btn:hover { color: var(--text); background: var(--surface-alt); }
 .report-copy-btn.copied { color: var(--ok); }
 .report-copy-btn.failed { color: var(--err); }
+
+/* Warnings of the latest generation, above the report. */
+.generation-notice { align-items: flex-start; }
+.generation-notice-body { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.generation-notice-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.generation-notice-details {
+  margin: 2px 0 0;
+  padding-left: 16px;
+  font-family: var(--mono);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}

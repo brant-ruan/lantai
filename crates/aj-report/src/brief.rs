@@ -90,8 +90,8 @@ pub struct Condensed {
     pub generated: usize,
     /// Newly generated briefs to persist in cache, with the index of their material.
     pub to_save: Vec<(usize, CachedBrief)>,
-    /// Projects whose clustering failed and whose full material was kept, with the reason.
-    pub failures: Vec<String>,
+    /// Projects whose clustering failed and whose full material was kept: (project, reason).
+    pub failures: Vec<(String, String)>,
 }
 
 pub fn needs_clustering(material: &ProjectMaterial) -> bool {
@@ -138,13 +138,14 @@ pub fn render_clusters(clusters: &ProjectClusters) -> String {
 }
 
 /// The point kinds stage 2 is told about; anything else the model writes is dropped.
+/// The kinds a cluster point can have; stage 2 sees them as `[decision]`-style marks.
+pub const POINT_KINDS: [&str; 3] = ["decision", "finding", "change"];
+
 fn point_kind(kind: &str) -> Option<&'static str> {
-    match kind.trim().to_ascii_lowercase().as_str() {
-        "decision" => Some("decision"),
-        "finding" => Some("finding"),
-        "change" => Some("change"),
-        _ => None,
-    }
+    let kind = kind.trim();
+    POINT_KINDS
+        .into_iter()
+        .find(|k| k.eq_ignore_ascii_case(kind))
 }
 
 fn brief_hash(engine_name: &str, material: &ProjectMaterial) -> String {
@@ -160,7 +161,7 @@ fn brief_hash(engine_name: &str, material: &ProjectMaterial) -> String {
 enum Outcome {
     Cached(ProjectClusters),
     Generated(String, ProjectClusters),
-    Failed(String),
+    Failed(String, String),
 }
 
 fn cluster_one(
@@ -183,7 +184,7 @@ fn cluster_one(
         .and_then(|out| parse_clusters(&out))
     {
         Ok(clusters) => Outcome::Generated(input_hash, clusters),
-        Err(e) => Outcome::Failed(format!("{}: {e:#}", material.project)),
+        Err(e) => Outcome::Failed(material.project.clone(), format!("{e:#}")),
     }
 }
 
@@ -239,7 +240,7 @@ fn condense_many(
                 result.projects += 1;
                 result.generated += 1;
             }
-            Outcome::Failed(reason) => result.failures.push(reason),
+            Outcome::Failed(project, reason) => result.failures.push((project, reason)),
         }
     }
 }

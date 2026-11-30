@@ -182,7 +182,7 @@ pub struct DailyResultDto {
     pub updated: bool,
     pub projects_written: Vec<String>,
     pub sections_kept: usize,
-    pub warnings: Vec<String>,
+    pub warnings: Vec<aj_report::Warning>,
     pub anchors: AnchorCheckDto,
     pub stage2_prompt_chars: usize,
     pub version_id: Option<i64>,
@@ -197,7 +197,7 @@ pub struct WeeklyResultDto {
     pub projects_written: Vec<String>,
     pub sections_kept: usize,
     pub updated: bool,
-    pub warnings: Vec<String>,
+    pub warnings: Vec<aj_report::Warning>,
     pub anchors: AnchorCheckDto,
     pub version_id: Option<i64>,
 }

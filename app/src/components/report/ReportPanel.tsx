@@ -10,6 +10,7 @@ import type {
   ExportResult,
   PromptOption,
   ReportVersion,
+  ReportWarning,
 } from "../../types";
 import { writerName } from "../../modelName";
 import { CopyButton } from "../CopyButton";
@@ -20,6 +21,7 @@ import { ExportModal } from "./ExportModal";
 import { detailsToggle, useNoteFolds } from "../../hooks/useDetailsToggle";
 import { OutlineToggle } from "./OutlineToggle";
 import { ReportCanvas } from "./ReportCanvas";
+import { GenerationNotice } from "./GenerationNotice";
 import { useLanguage } from "../../i18n";
 import { readItem, storeItem } from "../../storage";
 import { useHumanJournal } from "../../hooks/useHumanJournal";
@@ -48,6 +50,9 @@ interface ReportPanelProps {
   onSelectEngine: (name: string) => void;
   generating: boolean;
   genStage: GenStage | null;
+  /** What the latest generation of this period worked around, shown above the report. */
+  warnings?: ReportWarning[];
+  onDismissWarnings?: () => void;
   /** `update` rewrites only the projects whose material changed since the current version. */
   onGenerate: (update?: boolean) => Promise<void>;
   onCancel: () => Promise<void>;
@@ -99,6 +104,8 @@ export function ReportPanel({
   onSelectEngine,
   generating,
   genStage,
+  warnings = [],
+  onDismissWarnings,
   onGenerate,
   onCancel,
   onSaveEdit,
@@ -524,6 +531,13 @@ export function ReportPanel({
           {mode === "preview" && (
             <div className="report-document">
               {unreportedBanner}
+              {!generating && (
+                <GenerationNotice
+                  warnings={warnings}
+                  onOpenSlice={(id) => onSelectAnchor(id)}
+                  onDismiss={() => onDismissWarnings?.()}
+                />
+              )}
               {staleness && !generating && (
                 <div className="banner banner-warn">
                   <span>

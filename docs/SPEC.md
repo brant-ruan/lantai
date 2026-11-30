@@ -769,7 +769,8 @@ turns → chunk digests → slice digests (previous day as background; live slic
   regroups: at most five points per cluster, decisions and findings before changes, titles that
   state the decision or conclusion, a decision point that carries its reason in the same sentence,
   and unrelated small items in one last "Other" cluster. Point
-  kinds reach stage 2 as `[decision]`-style marks, which reports never show. If the day's material still exceeds
+  kinds reach stage 2 as `[decision]`-style marks, which reports never show: the program removes
+  any that a model copies into its output. If the day's material still exceeds
   `[budgets] stage2_chars` (default 60,000), the largest projects are compressed further. The cache
   key uses digests, slice IDs, notes and same-task hints, not rendered material (whose active times
   change while a session runs).
@@ -777,6 +778,13 @@ turns → chunk digests → slice digests (previous day as background; live slic
   exactly one `#` title, `##` headings only for projects, only `- ` lists inside projects (weekly
   and monthly reports also allow the program's `> ` stats line). A failing report is sent back
   once with the reasons. The check is what makes per-project extraction reliable.
+- **What went wrong along the way** is reported, never silently absorbed. A generation that
+  succeeds can still have degraded: a slice whose digest failed stands in as its truncated raw
+  record (not cached, so the next run tries again), a project whose clustering failed keeps its
+  full material, a report may have needed the structural repair, a monthly report may leave out
+  weeks without a weekly report. Each is a typed warning (`aj_report::Warning`); `aj` prints them,
+  and the app shows them above the report it just generated (in memory, until the next
+  generation of that period), in plain words with the technical details folded away.
 - **Titles** are written by the program (`structure::report_title`), on validation and on read; the
   model's title is not kept.
 - **Periods:** ISO weeks (Monday to Sunday); period keys look like `2026-11-16`, `2026-W47`,

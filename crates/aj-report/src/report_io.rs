@@ -12,6 +12,7 @@ use aj_store::{ReportStatus, Store};
 use anyhow::{bail, Result};
 use chrono::{DateTime, Utc};
 
+use crate::brief;
 use crate::engine::Engine;
 use crate::lang::Language;
 use crate::manifest::{self, project_id_of, project_key, CurrentInputs, Manifest, ProjectEntry};
@@ -20,6 +21,7 @@ use crate::progress::Progress;
 use crate::stage1::is_cancelled;
 use crate::structure::{self, ProjectSection};
 use crate::summarize::Budgets;
+use crate::warning::Warning;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum ReportMode {
@@ -250,10 +252,10 @@ pub fn write_sections(
     title: &str,
     expected: &[String],
     cancel: Option<&Arc<AtomicBool>>,
-    warnings: &mut Vec<String>,
+    warnings: &mut Vec<Warning>,
     progress: &mut dyn FnMut(&Progress),
 ) -> Result<Vec<ProjectSection>> {
-    let raw = engine.complete(prompt)?;
+    let raw = structure::strip_marks(&engine.complete(prompt)?, &brief::POINT_KINDS);
     let validated = match structure::validate_and_normalize(&raw, title, expected) {
         Ok(v) => v,
         Err(errors) => {
@@ -262,13 +264,10 @@ pub fn write_sections(
             }
             progress(&Progress::RepairingStructure);
             let repair = build_repair_prompt(prompt, &raw, &errors, expected);
-            let retried = engine.complete(&repair)?;
+            let retried = structure::strip_marks(&engine.complete(&repair)?, &brief::POINT_KINDS);
             match structure::validate_and_normalize(&retried, title, expected) {
                 Ok(v) => {
-                    warnings.push(format!(
-                        "report required structural repair ({})",
-                        errors.join("; ")
-                    ));
+                    warnings.push(Warning::StructureRepaired { errors });
                     v
                 }
                 Err(retry_errors) => bail!(

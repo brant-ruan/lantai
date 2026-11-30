@@ -883,6 +883,16 @@ export const zhHans = {
       // A space between Chinese text and a leading number, as on its right.
       `已过期：此版本之后${/^\d/.test(summary) ? " " : ""}${summary} · 涉及 ${projects}`,
     updateSections: (_n: number) => "更新小节",
+    generationNotice: {
+      digestFailed: (n: number) =>
+        `${n} 个会话的摘要生成失败，这部分改用原始记录写成，可能较粗糙；重新生成会再试一次。`,
+      unclustered: (projects: string) => `${projects} 的事项聚类失败，已改用完整素材写成。`,
+      structureRepaired: "模型初稿的格式不对，已自动修复。",
+      openSession: (id: number) => `打开会话 S${id}`,
+      showDetails: "详情",
+      hideDetails: "收起详情",
+      dismiss: "关闭",
+    },
     openProjectReport: "打开项目报告 →",
     saveAsNewVersion: "另存为新版本",
     back: "← 返回报告",

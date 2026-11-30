@@ -29,6 +29,7 @@ use crate::prompt_library::{self, PromptVars, KIND_MONTHLY, KIND_WEEKLY};
 use crate::report_io::{self, Base, ReportMode, Staleness};
 use crate::stage1::is_cancelled;
 use crate::structure::{self, ProjectSection};
+use crate::warning::Warning;
 
 /// Options of a monthly report.
 pub type MonthlyOptions = report_io::ReportOptions<Month>;
@@ -56,7 +57,7 @@ pub struct MonthlyResult {
     pub updated: bool,
     pub projects_written: Vec<String>,
     pub sections_kept: usize,
-    pub warnings: Vec<String>,
+    pub warnings: Vec<Warning>,
     pub anchors: AnchorCheck,
     /// Characters of all project requests together.
     pub stage2_prompt_chars: usize,
@@ -271,7 +272,7 @@ struct Written {
     name: String,
     prompt_chars: usize,
     section: Result<ProjectSection>,
-    warnings: Vec<String>,
+    warnings: Vec<Warning>,
 }
 
 fn render_month(name: &str, weeks: &[(Week, String)]) -> ProjectMaterial {
@@ -372,10 +373,9 @@ where
         bail!("{period} has no weekly reports with usable project sections");
     }
     if !result.unreported_weeks.is_empty() {
-        result.warnings.push(format!(
-            "active week(s) without a weekly report were not included: {}",
-            result.unreported_weeks.join(", ")
-        ));
+        result.warnings.push(Warning::WeeksWithoutReport {
+            weeks: result.unreported_weeks.clone(),
+        });
     }
 
     let instructions = prompt_library::assemble(
@@ -397,9 +397,7 @@ where
         ReportMode::Update if !opts.dry_run => {
             let base = report_io::load_base(store, KIND_MONTHLY, &period, report_pid)?;
             if base.is_none() {
-                result
-                    .warnings
-                    .push("no previous version to update; regenerated the whole report".into());
+                result.warnings.push(Warning::NoPreviousVersion);
             }
             base
         }
