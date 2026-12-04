@@ -1302,6 +1302,7 @@ codex exec --ephemeral --skip-git-repo-check --ignore-user-config --ignore-rules
            --color never --sandbox read-only --cd <runner folder>
            --disable <feature> …   -c approval_policy="never" -c web_search="disabled" …
            -c model_instructions_file="<runner folder>/codex-instructions.md"
+           [-c model_catalog_json="<runner folder>/codex-models-<hash>.json"]
            [-c model_reasoning_effort="E"] [--model M] -
 ```
 
@@ -1321,9 +1322,21 @@ codex exec --ephemeral --skip-git-repo-check --ignore-user-config --ignore-rules
   `~/.codex/shell_snapshots/` on every call and does not always remove it. Usage analytics are
   off (`analytics.enabled=false`), which ends the process as soon as the answer is in instead of
   about three seconds later, and so is the environment note (`include_environment_context`).
-- What a call costs besides the model: Codex refreshes its model list and opens a WebSocket on
-  start, each a few seconds on a slow connection; a short request takes about 5 to 7 seconds in
-  all.
+- **Saved model list.** On start Codex refreshes its model list from its server, which waits up
+  to five seconds on a slow connection. Lantai saves the list instead and passes it with
+  `model_catalog_json`, which skips the refresh. The file is the output of `codex debug models`,
+  in the runner folder, one per Codex command (`<hash>` is a hash of the command). It is updated
+  lazily:
+  - **Fetch models** in the settings runs `codex debug models` and saves the list each time;
+  - a call saves it first when the file is missing or does not list the call's model;
+  - a call that fails because Codex cannot read the file (a new Codex version, say) fetches the
+    list again and retries once.
+
+  When the list cannot be fetched or does not list the model, the call runs without it and Codex refreshes as it would
+  anyway. The list also carries each model's tool settings, so a saved list keeps them fixed
+  until the next fetch; the tool audit runs without one.
+- What a call costs besides the model: Codex opens a WebSocket on start, a few seconds on a slow
+  connection; a short request takes about 5 to 6 seconds in all.
 - stdout carries only the final message.
 - What remains depends on the model. Models that use Codex's code mode (all its current models in
   December 2026) still declare `exec`, which fails because its host is off, the functions nested

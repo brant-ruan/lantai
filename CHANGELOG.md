@@ -45,6 +45,9 @@ stored data or exported IR is affected:
   removed before the report is saved.
 - Generating with Codex CLI no longer reports usage analytics or sends Codex's environment note,
   so each call ends as soon as the answer is in, about three seconds sooner than before.
+- Codex CLI calls reuse a saved model list instead of refreshing it from Codex's server every
+  time, which could wait up to five seconds. Fetch models in Settings → Models saves the list
+  again; the first call after installing or upgrading Codex saves it by itself.
 
 ### Fixed
 

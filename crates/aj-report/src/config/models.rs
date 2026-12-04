@@ -129,7 +129,8 @@ impl AppConfig {
     /// models `codex debug models` lists (this runs Codex, so call it outside any lock); Claude
     /// Code's fixed list; nothing for APIs, whose lists rarely give efforts. Empty when there is
     /// no effort to check or Codex cannot list its models, so the effort is saved as typed.
-    pub fn effort_reference(&self, model: &ModelConfig) -> Vec<ModelInfo> {
+    /// Codex's list is also saved in `runner_dir`, where its calls read it.
+    pub fn effort_reference(&self, model: &ModelConfig, runner_dir: &Path) -> Vec<ModelInfo> {
         let Some(provider) = self.providers.get(model.provider.trim()) else {
             return Vec::new();
         };
@@ -138,7 +139,7 @@ impl AppConfig {
         }
         match provider {
             ProviderConfig::CodexCli { .. } => {
-                CodexCliEngine::models(provider.cli_command().unwrap_or("codex"))
+                CodexCliEngine::models(provider.cli_command().unwrap_or("codex"), runner_dir)
                     .unwrap_or_default()
             }
             _ => known_models(provider),

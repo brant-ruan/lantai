@@ -231,7 +231,9 @@ pub fn save_model(
         reasoning_effort: model.reasoning_effort,
         temperature: model.temperature,
     };
-    let listed = state.load_config()?.effort_reference(&model);
+    let listed = state
+        .load_config()?
+        .effort_reference(&model, &state.data_dir.join("runner"));
     modify(&state, |cfg| {
         cfg.upsert_model(original_alias.as_deref(), &alias, model, &listed)
     })
@@ -264,9 +266,15 @@ pub async fn list_provider_models(
 ) -> CmdResult<Vec<ModelInfo>> {
     let cfg = state.load_config()?;
     let draft = provider.into_config()?;
+    let runner_dir = state.data_dir.join("runner");
     tauri::async_runtime::spawn_blocking(move || {
-        cfg.list_provider_models(saved_name.as_deref(), draft, api_key.as_deref())
-            .map_err(CmdError::from)
+        cfg.list_provider_models(
+            saved_name.as_deref(),
+            draft,
+            api_key.as_deref(),
+            &runner_dir,
+        )
+        .map_err(CmdError::from)
     })
     .await
     .map_err(|e| format!("model listing task failed: {e}"))?

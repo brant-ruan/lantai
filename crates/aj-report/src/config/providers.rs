@@ -214,17 +214,19 @@ impl AppConfig {
     /// List the models a provider offers. `draft` describes a provider still
     /// being edited (not yet saved); `typed_key` is a key typed but not saved.
     /// Without a typed key, the saved provider's key (if `saved_name`) is used.
+    /// Codex's list is also saved in `runner_dir`, where its calls read it.
     pub fn list_provider_models(
         &self,
         saved_name: Option<&str>,
         draft: ProviderConfig,
         typed_key: Option<&str>,
+        runner_dir: &Path,
     ) -> Result<Vec<ModelInfo>> {
         let draft = draft.normalized()?;
         match &draft {
             ProviderConfig::ClaudeCli { .. } => Ok(ClaudeCliEngine::models()),
             ProviderConfig::CodexCli { .. } => {
-                CodexCliEngine::models(draft.cli_command().unwrap_or("codex"))
+                CodexCliEngine::models(draft.cli_command().unwrap_or("codex"), runner_dir)
             }
             ProviderConfig::OpenaiCompat { base_url, .. } => {
                 let key = match typed_key.map(str::trim).filter(|k| !k.is_empty()) {

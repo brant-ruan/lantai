@@ -151,7 +151,8 @@ fn audit_codex(model: Option<&str>) -> Vec<String> {
     ];
     let instructions = runner.join(INSTRUCTIONS_FILE);
     std::fs::write(&instructions, "audit").unwrap();
-    let mut cmd = engine.command(&instructions);
+    // No saved model list: the audit sees the list bundled with this Codex.
+    let mut cmd = engine.command(&instructions, None);
     cmd.env("CODEX_HOME", &home).env("AJ_AUDIT_KEY", "audit");
     let done = process::run(&mut cmd, Some(b"Reply with OK"), None, "Codex CLI")
         .unwrap()
