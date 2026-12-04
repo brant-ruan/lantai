@@ -14,6 +14,12 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+### Changed
+
+- **Show all languages** in Settings → Prompts now also lists the other languages' internal
+  prompts (digests, task clusters, report rules), each marked with its language. Before, only
+  the report language's were shown, as if the others did not exist.
+
 ## [0.6.0] - 2026-12-04
 
 IR 0.3.0 · Schema 13.

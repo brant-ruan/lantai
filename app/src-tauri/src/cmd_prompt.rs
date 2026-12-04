@@ -39,11 +39,20 @@ pub struct InternalPromptDto {
     pub text: String,
 }
 
-/// The program's own prompts for the current report language, in the order a report uses them.
+/// The program's own prompts for the current report language, in the order a report uses them;
+/// with `all_languages`, followed by those of the other report languages.
 #[tauri::command(async)]
-pub fn internal_prompts(state: tauri::State<'_, AppState>) -> CmdResult<Vec<InternalPromptDto>> {
+pub fn internal_prompts(
+    state: tauri::State<'_, AppState>,
+    all_languages: bool,
+) -> CmdResult<Vec<InternalPromptDto>> {
     let lang = state.report_language(&[])?;
-    Ok(prompt_library::internal_prompts(lang)
+    let list = if all_languages {
+        prompt_library::internal_prompts_all(lang)
+    } else {
+        prompt_library::internal_prompts(lang).to_vec()
+    };
+    Ok(list
         .into_iter()
         .map(|p| InternalPromptDto {
             name: p.name.to_string(),

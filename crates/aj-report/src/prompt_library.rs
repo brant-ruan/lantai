@@ -198,6 +198,27 @@ pub fn internal_prompts(lang: &Language) -> [InternalPrompt; 6] {
     ]
 }
 
+/// The internal prompts of every report language: `first`'s, then the other languages' in
+/// registry order. A text shared by several languages (the system prompt, or the built-ins an
+/// untuned language borrows) is listed once.
+pub fn internal_prompts_all(first: &Language) -> Vec<InternalPrompt> {
+    let mut out: Vec<InternalPrompt> = Vec::new();
+    let others = crate::lang::LANGUAGES
+        .into_iter()
+        .filter(|l| l.tag != first.tag);
+    for lang in std::iter::once(first).chain(others) {
+        for p in internal_prompts(lang) {
+            if !out
+                .iter()
+                .any(|q| q.name == p.name && q.language == p.language)
+            {
+                out.push(p);
+            }
+        }
+    }
+    out
+}
+
 /// One internal prompt by name; the error lists the names.
 pub fn internal_prompt(name: &str, lang: &Language) -> Result<InternalPrompt> {
     match internal_prompts(lang).into_iter().find(|p| p.name == name) {
@@ -230,6 +251,17 @@ mod tests {
         );
         let err = internal_prompt("nope", &EN).unwrap_err().to_string();
         assert!(err.contains("digest_merge"), "{err}");
+    }
+
+    #[test]
+    fn all_internal_prompts_start_with_the_report_language_and_list_shared_texts_once() {
+        let all = internal_prompts_all(&ZH_HANS);
+        // Six for Chinese, then English without a second copy of the shared system prompt.
+        assert_eq!(all.len(), 11);
+        assert_eq!(all[..6], internal_prompts(&ZH_HANS));
+        assert!(all[6..].iter().all(|p| p.language == "en"));
+        assert_eq!(all.iter().filter(|p| p.name == "system").count(), 1);
+        assert_eq!(internal_prompts_all(&EN)[..6], internal_prompts(&EN));
     }
 
     #[test]
