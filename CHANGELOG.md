@@ -14,6 +14,8 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-04
+
 IR 0.3.0 · Schema 13.
 
 ### Breaking
@@ -296,7 +298,8 @@ The first public release. IR 0.3.0 · Schema 11.
   off by default; when on, Lantai only reads GitHub's public release list and never downloads or
   installs anything.
 
-[Unreleased]: https://github.com/brant-ruan/lantai/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/brant-ruan/lantai/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/brant-ruan/lantai/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/brant-ruan/lantai/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/brant-ruan/lantai/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/brant-ruan/lantai/compare/v0.2.0...v0.3.0
