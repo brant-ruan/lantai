@@ -1310,13 +1310,20 @@ codex exec --ephemeral --skip-git-repo-check --ignore-user-config --ignore-rules
   what makes the call fail closed.
 - The features turned off are those that add tools (shell, unified exec, image viewing,
   sub-agents, goals, sleep, apps, plugins, browser and computer use, image generation, tool
-  suggestions, skill search, the code-mode host, hooks, memories and others); the lists are
-  `DISABLED_FEATURES` and `CONFIG_OVERRIDES` in `aj-report/src/engine/codex_cli.rs`.
+  suggestions, skill search, the code-mode host, hooks, memories, shell snapshots and others); the
+  lists are `DISABLED_FEATURES` and `CONFIG_OVERRIDES` in `aj-report/src/engine/codex_cli.rs`.
 - `model_instructions_file` replaces Codex's built-in instructions (about 21,000 characters
   describing its tools) with Lantai's system prompt, written next to the call.
 - `--ignore-user-config` skips `~/.codex/config.toml`, so MCP servers, profiles and providers
   configured there are not used; sign-in (`codex login`) still is. Codex still adds the user's
-  global `AGENTS.md`, its list of skills and a short environment note to the request.
+  global `AGENTS.md` and its list of skills to the request; no setting turns them off.
+- Shell snapshots are off: Codex otherwise writes a copy of the user's shell environment to
+  `~/.codex/shell_snapshots/` on every call and does not always remove it. Usage analytics are
+  off (`analytics.enabled=false`), which ends the process as soon as the answer is in instead of
+  about three seconds later, and so is the environment note (`include_environment_context`).
+- What a call costs besides the model: Codex refreshes its model list and opens a WebSocket on
+  start, each a few seconds on a slow connection; a short request takes about 5 to 7 seconds in
+  all.
 - stdout carries only the final message.
 - What remains depends on the model. Models that use Codex's code mode (all its current models in
   December 2026) still declare `exec`, which fails because its host is off, the functions nested

@@ -43,6 +43,14 @@ stored data or exported IR is affected:
 - A digest whose turn numbers are written as text (such as `"T0"`) is read instead of failing.
 - Point-type marks such as `[decision]` that a model copies from its material into a report are
   removed before the report is saved.
+- Generating with Codex CLI no longer reports usage analytics or sends Codex's environment note,
+  so each call ends as soon as the answer is in, about three seconds sooner than before.
+
+### Fixed
+
+- Generating with Codex CLI no longer leaves copies of your shell environment in
+  `~/.codex/shell_snapshots/`: Codex wrote one on every call and did not always remove it.
+  Files left there by earlier versions are Codex's and can be deleted.
 
 ## [0.5.0] - 2026-11-29
 
