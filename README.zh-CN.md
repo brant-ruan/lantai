@@ -328,7 +328,7 @@ stage2_chars = 60000               # 单次报告请求的素材上限
 | 命令行 | 版本 | 兰台的运行方式 | 仍然声明的工具 | 会话 |
 | :--- | :--- | :--- | :--- | :--- |
 | Claude Code | 2.1 | `claude -p --tools ""` | 无 | 不保存 |
-| Codex CLI | 0.174 | `codex exec --ephemeral`，关闭 22 项功能，只读沙箱，从不批准 | Codex 的现行模型：`exec`（调用会失败，它的宿主已关闭）及挂在它下面的函数，如 MCP 资源（没有配置任何服务器）；`wait`；GPT-6.2 还有 `send_message_to_user_async`。其他模型：`apply_patch`（被只读沙箱拦住）。 | 不保存 |
+| Codex CLI | 0.174 | `codex exec --ephemeral`，关闭 23 项功能，只读沙箱，从不批准 | Codex 的现行模型：`exec`（调用会失败，它的宿主已关闭）及挂在它下面的函数，如 MCP 资源（没有配置任何服务器）；`wait`；GPT-6.2 还有 `send_message_to_user_async`。其他模型：`apply_patch`（被只读沙箱拦住）。 | 不保存 |
 | Antigravity | 1.4 | 不使用：工具关不掉 | | 保留 |
 | OpenCode | 1.18 | 不使用：每次运行都会保存 | | 保留 |
 

@@ -10,6 +10,9 @@
 //! - `model_instructions_file` replaces Codex's built-in instructions with Lantai's system prompt.
 //! - User configuration and execution-policy rules are ignored; it runs in a dedicated empty
 //!   directory.
+//! - Shell snapshots, usage analytics and the environment note are off: the first writes a copy
+//!   of the user's shell environment under `~/.codex` on every call, the second keeps the process
+//!   alive for seconds after the answer, the third is not needed for writing a report.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -45,6 +48,7 @@ pub const DISABLED_FEATURES: &[&str] = &[
     "hooks",
     "workspace_dependencies",
     "memories",
+    "shell_snapshot",
 ];
 
 /// Configuration overrides on every call (`-c key=value`, values in TOML).
@@ -57,6 +61,8 @@ pub const CONFIG_OVERRIDES: &[&str] = &[
     "include_permissions_instructions=false",
     "include_collaboration_mode_instructions=false",
     "include_apps_instructions=false",
+    "include_environment_context=false",
+    "analytics.enabled=false",
 ];
 
 /// File in the runner directory holding the system prompt Codex reads.
