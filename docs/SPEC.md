@@ -738,16 +738,19 @@ is relied on and changing them invalidates caches. Changing them bumps `DIGEST_P
 Reports are outlines by project and level of abstraction, not paragraphs:
 
 - **L1 (`## Project`):** one section per project; unassigned sessions go under `## Unassigned`.
-- **L2:** the decision or conclusion of each task, one short sentence each, most important first,
-  no file lists or debugging stories. The count follows the work: one or two for small work,
-  usually three to five, at most seven on a day with many separate tasks; small unrelated items go
-  under a last "Other" point, which is not counted.
-- **L3:** two to four per L2: reasons and findings first, then methods and results; a decision
-  states its choice and its reason in the same point. Turn anchors
-  such as `[#S12.T5]` mostly live here. Version-control steps and routine checks are left to the
+- **L2:** one point per task, stating its conclusion or main result in one short sentence, most
+  important first, no file lists or debugging stories. A task is all the work toward one goal:
+  its decisions, findings and results go in its L3 points, never each into an L2 point of its
+  own. The count is the number of tasks: one to three for most projects, at most seven on a day
+  that moved many separate tasks; small unrelated items go under a last "Other" point, which is
+  not counted.
+- **L3:** two to four per L2, the most important of that task's material: reasons and findings
+  first, then methods and results; a decision states its choice and its reason in the same point.
+  Turn anchors such as `[#S12.T5]` mostly live here. Version-control steps and routine checks are left to the
   anchors.
 - **No deeper levels.** The built-in prompts use only L2 and L3: when there are too many details
-  they are trimmed or split into another L2 point, never grouped under sub-topic headings.
+  the less important ones are left out, never split into another L2 point or grouped under
+  sub-topic headings.
 
 **Describe sessions; do not judge progress.** Lantai sees only sessions, not the work that happens
 after them, so reports describe what was done, changed and found, and never say "done",

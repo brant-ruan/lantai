@@ -31,7 +31,8 @@ stored data or exported IR is affected:
 
 ### Changed
 
-- Daily reports put what was decided, found out and produced at the top level, keep the reason
+- Daily reports give each task one top-level point that states what was decided, found out or
+  produced, with the task's decisions, findings and results folded under it, keep the reason
   next to each decision, and leave version-control steps, routine checks and file lists to the
   anchors. The standard daily prompt uses only two levels, with small unrelated items under a
   last "Other" point.
