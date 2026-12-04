@@ -1,3 +1,5 @@
+// Settings > Models: providers, model aliases, the default model, keys and connection tests.
+
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../../api";
 import { InfoTip } from "../../InfoTip";

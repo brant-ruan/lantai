@@ -1,3 +1,6 @@
+// Rendering report Markdown as an outline: anchor tokens (`[#S12.T3]`) become links, sections and
+// nested points fold, and the outline's expand state is shared with notes.
+
 import React, { useEffect, useMemo, useState } from "react";
 import { useT } from "./i18n";
 import type { LineEdit, ReportEdits } from "./types";

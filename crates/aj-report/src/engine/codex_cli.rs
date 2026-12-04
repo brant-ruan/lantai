@@ -8,8 +8,8 @@
 //!   feature stops generation instead of quietly bringing a tool back.
 //! - A read-only sandbox and `approval_policy = "never"` stop anything left from writing.
 //! - `model_instructions_file` replaces Codex's built-in instructions with Lantai's system prompt.
-//! - User configuration and execution-policy rules are ignored; it runs in a dedicated empty
-//!   directory.
+//! - User configuration and execution-policy rules are ignored; it runs in a dedicated directory
+//!   that holds only Lantai's own files.
 //! - Shell snapshots, usage analytics and the environment note are off: the first writes a copy
 //!   of the user's shell environment under `~/.codex` on every call, the second keeps the process
 //!   alive for seconds after the answer, the third is not needed for writing a report.
@@ -18,6 +18,8 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
@@ -89,6 +91,11 @@ pub struct CodexCliEngine {
     pub runner_dir: PathBuf,
     /// More `-c` overrides after the fixed ones; the tool audit points Codex at a stand-in server.
     pub(crate) extra_config: Vec<String>,
+    /// The list this engine fetched because the saved one lacked its model: fetched at most once,
+    /// so a model Codex accepts but does not list costs one `codex debug models`, not one per call.
+    fetched: OnceLock<Option<PathBuf>>,
+    /// Codex refused a model list during this engine's life: later calls run without one.
+    catalog_refused: AtomicBool,
 }
 
 impl CodexCliEngine {
@@ -104,6 +111,8 @@ impl CodexCliEngine {
             effort,
             runner_dir,
             extra_config: Vec::new(),
+            fetched: OnceLock::new(),
+            catalog_refused: AtomicBool::new(false),
         }
     }
 
@@ -118,14 +127,17 @@ impl CodexCliEngine {
     }
 
     /// The saved model list to pass to this call: the saved file when it lists the call's model,
-    /// else a freshly fetched one when that does. `None` runs the call without a list.
+    /// else one fetched (once per engine) when that does. `None` runs the call without a list.
     fn catalog(&self) -> Option<PathBuf> {
+        if self.catalog_refused.load(Ordering::Relaxed) {
+            return None;
+        }
         let path = catalog_path(&self.runner_dir, &self.binary);
         let saved = std::fs::read_to_string(&path).unwrap_or_default();
         if lists_model(&saved, self.model.as_deref()) {
             return Some(path);
         }
-        self.refresh_catalog()
+        self.fetched.get_or_init(|| self.refresh_catalog()).clone()
     }
 
     /// Fetch and save the model list again; `None` when that fails or it lacks the call's model.
@@ -215,10 +227,14 @@ impl Engine for CodexCliEngine {
         let mut output = self.run(&instructions, catalog.as_deref(), prompt)?;
         if catalog.is_some()
             && !output.status.success()
-            && output.stderr_text().contains("model_catalog_json")
+            && error_only(&output.stderr_text()).contains("model_catalog_json")
         {
-            // A Codex update can change the list's format: fetch it again and retry once.
-            output = self.run(&instructions, self.refresh_catalog().as_deref(), prompt)?;
+            // Codex cannot read the list (an update can change its format). Retry once without
+            // it, keep this engine's later calls off it, and drop the file so the next run
+            // saves a list the installed Codex wrote.
+            self.catalog_refused.store(true, Ordering::Relaxed);
+            let _ = std::fs::remove_file(catalog_path(&self.runner_dir, &self.binary));
+            output = self.run(&instructions, None, prompt)?;
         }
         if !output.status.success() {
             // stderr echoes the prompt, so only its error lines go into the message.
@@ -306,16 +322,9 @@ fn write_if_changed(path: &Path, content: &str) -> Result<()> {
 /// The lines of Codex's stderr that report errors; the last few lines when none do. Codex
 /// echoes the prompt on stderr, which must not end up in error messages.
 fn error_lines(stderr: &str) -> String {
-    let errors: Vec<&str> = stderr
-        .lines()
-        .map(str::trim)
-        .filter(|l| {
-            let lower = l.to_ascii_lowercase();
-            lower.starts_with("error") || lower.starts_with("fatal")
-        })
-        .collect();
+    let errors = error_only(stderr);
     if !errors.is_empty() {
-        return errors.join("\n");
+        return errors;
     }
     let lines: Vec<&str> = stderr
         .lines()
@@ -323,6 +332,19 @@ fn error_lines(stderr: &str) -> String {
         .filter(|l| !l.is_empty())
         .collect();
     lines[lines.len().saturating_sub(3)..].join("\n")
+}
+
+/// Only the lines of Codex's stderr that report errors, joined; empty when none do.
+fn error_only(stderr: &str) -> String {
+    stderr
+        .lines()
+        .map(str::trim)
+        .filter(|l| {
+            let lower = l.to_ascii_lowercase();
+            lower.starts_with("error") || lower.starts_with("fatal")
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// Parse `codex debug models`: `{"models": [{"slug", "visibility", "supported_reasoning_levels":

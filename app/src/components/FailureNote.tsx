@@ -1,3 +1,5 @@
+// Engine and command errors in plain words, with the raw text folded under Details.
+
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { useT } from "../i18n";

@@ -12,7 +12,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use aj_adapter::{ParseOutput, SourceAdapter, SourceFile, SourceProbe};
+use aj_adapter::{
+    CompatReason, Compatibility, ParseOutput, SourceAdapter, SourceFile, SourceProbe,
+};
 use aj_ir::AgentId;
 use anyhow::Result;
 use rusqlite::Connection;
@@ -117,12 +119,28 @@ impl SourceAdapter for OpenCodeAdapter {
         AgentId::OPENCODE
     }
 
+    /// A folder that fails (a database that keeps changing while it is copied, a file that is
+    /// not a database) does not keep the other folders from being read; the error is returned
+    /// only when no folder could be read.
     fn discover(&self) -> Result<Vec<SourceFile>> {
         let mut out = Vec::new();
+        let mut failure = None;
+        let mut read_any = false;
         for store in &self.stores {
-            out.extend(store.discover()?);
+            match store.discover() {
+                Ok(files) => {
+                    read_any = true;
+                    out.extend(files);
+                }
+                Err(e) => {
+                    failure.get_or_insert(e);
+                }
+            }
         }
-        Ok(out)
+        match failure {
+            Some(e) if !read_any => Err(e),
+            _ => Ok(out),
+        }
     }
 
     fn parse(&self, file: &SourceFile, _from_offset: u64) -> Result<ParseOutput> {
@@ -144,12 +162,35 @@ impl SourceAdapter for OpenCodeAdapter {
         Ok(out)
     }
 
+    /// As in `discover`, a folder that fails is reported (as a failed probe merged with the
+    /// others) rather than failing the whole agent, unless no folder could be probed.
     fn probe(&self) -> Result<SourceProbe> {
         let mut probes = Vec::new();
+        let mut failure = None;
+        let mut probed_any = false;
         for store in &self.stores {
-            probes.extend(store.probe()?);
+            match store.probe() {
+                Ok(probe) => {
+                    probed_any = true;
+                    probes.extend(probe);
+                }
+                Err(e) => {
+                    probes.push(SourceProbe {
+                        compatibility: Compatibility::Unchecked,
+                        versions: Vec::new(),
+                        reason: Some(CompatReason::ProbeFailed(format!(
+                            "{}: {e:#}",
+                            store.root.display()
+                        ))),
+                    });
+                    failure.get_or_insert(e);
+                }
+            }
         }
-        // No database anywhere: nothing to judge.
-        Ok(compat::merge(probes))
+        match failure {
+            Some(e) if !probed_any => Err(e),
+            // No database anywhere: nothing to judge.
+            _ => Ok(compat::merge(probes)),
+        }
     }
 }

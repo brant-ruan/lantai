@@ -1,3 +1,5 @@
+// The result of a model's connection test.
+
 import type { EngineTestResult } from "../../../types";
 import { useT } from "../../../i18n";
 

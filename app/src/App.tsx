@@ -48,7 +48,7 @@ const SIDEBAR_WIDTH = 240;
 
 const DAILY_LOADERS: PeriodLoaders = {
   workbench: api.dayWorkbench,
-  reportState: (date, engine) => api.getDailyReportState(date, null, engine),
+  reportState: (date, engine) => api.getDailyReportState(date, engine),
 };
 const WEEKLY_LOADERS: PeriodLoaders = {
   workbench: api.weekWorkbench,
@@ -335,7 +335,7 @@ export function App() {
     try {
       const r = await api.generatePeriodReport(mode, period, common);
       console.debug(`[report ${period}] completed`, r);
-      generationWarnings.setWarnings(period, r.warnings);
+      generationWarnings.setWarnings(period, r.warnings, r.versionId);
     } catch (err) {
       const msg = errorText(err);
       // A cancel the user asked for is not an error.
@@ -346,14 +346,31 @@ export function App() {
     await runAction(() => refreshAfterReport(mode, period));
   };
 
+  // One scan at a time: a scan asked for while one runs (a folder change in the settings) runs
+  // once more when it ends, so it still reads the new folders.
+  const scanState = useRef({ running: false, again: false });
   const handleScan = async () => {
+    const state = scanState.current;
+    if (state.running) {
+      state.again = true;
+      return;
+    }
+    state.running = true;
     setScanning(true);
-    await runAction(async () => {
-      const r = await api.scanSessions();
-      setScanStatus(tr.scan.result(r.filesParsed, r.newTurns, r.suggestionsPending));
-      await refreshCurrent();
-    });
-    setScanning(false);
+    try {
+      do {
+        state.again = false;
+        await runAction(async () => {
+          const r = await api.scanSessions();
+          setScanStatus(tr.scan.result(r.filesParsed, r.newTurns, r.suggestionsPending));
+          preDigest.reloadAgentSources(await api.agentSources());
+          await refreshCurrent();
+        });
+      } while (state.again);
+    } finally {
+      state.running = false;
+      setScanning(false);
+    }
   };
 
   const handleBatchAssign = (sessionIds: number[], projectId: number | null) =>
@@ -489,7 +506,7 @@ export function App() {
         }}
         generating={period in jobs.jobs}
         genStage={jobs.jobs[period] ?? null}
-        warnings={generationWarnings.byPeriod[period]}
+        generationWarnings={generationWarnings.byPeriod[period]}
         onDismissWarnings={() => generationWarnings.clearWarnings(period)}
         onGenerate={(update) => generatePeriod(mode, view, period, update)}
         onCancel={() => api.cancelReportGeneration(period)}
@@ -662,17 +679,13 @@ export function App() {
           : null
         : renderPeriod(viewMode, periodViews[viewMode]);
     if (content) return content;
-    const what =
-      viewMode === "projects"
-        ? "project"
-        : viewMode === "monthly"
-          ? "month"
-          : viewMode === "weekly"
-            ? "week"
-            : "day";
     return (
       <section className="panel">
-        <div className="empty-state">Select a {what}.</div>
+        <div className="empty-state">
+          {viewMode === "projects"
+            ? tr.workspace.selectProject
+            : tr.workspace.selectPeriod(viewMode)}
+        </div>
       </section>
     );
   };

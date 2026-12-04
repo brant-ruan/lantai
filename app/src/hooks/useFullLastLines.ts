@@ -1,3 +1,5 @@
+// Keeps each paragraph's last line at least half its width by nudging spacing (the About page).
+
 import { type RefObject, useLayoutEffect } from "react";
 
 /**

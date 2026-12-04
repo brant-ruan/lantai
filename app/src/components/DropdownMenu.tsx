@@ -1,3 +1,5 @@
+// Dropdown menus: a generic one anchored to a trigger, and the "More" menu built on it.
+
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MoreIcon } from "./icons";
 

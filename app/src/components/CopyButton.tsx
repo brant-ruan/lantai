@@ -1,3 +1,5 @@
+// A button that copies text built at click time and briefly confirms it.
+
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
 

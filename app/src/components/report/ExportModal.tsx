@@ -1,3 +1,5 @@
+// The dialog for exporting a report as Markdown: target file, anchor handling and overwrite checks.
+
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../../api";
 import { useT } from "../../i18n";

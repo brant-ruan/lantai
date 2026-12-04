@@ -575,6 +575,7 @@ export const zhHans = {
     digestTime: (time: string) => `生成于 ${time}`,
     digestTimeUnknown: "生成时间未记录",
     digestOtherModel: (current: string) => `用 ${current} 生成报告时会重新摘要这一段。`,
+    digestOutdated: "下次生成报告时会重新摘要这一段：记录或摘要格式已有变化。",
     goal: "目标：",
     decisions: "决策：",
     findings: "发现：",
@@ -1118,6 +1119,8 @@ export const zhHans = {
     sessions: (n: number) => `会话（${n}）`,
     rules: (n: number) => `归属规则（${n}）…`,
     selectProject: "从侧栏选择一个项目。",
+    selectPeriod: (mode: string) =>
+      mode === "monthly" ? "从侧栏选择一个月。" : mode === "weekly" ? "从侧栏选择一周。" : "从侧栏选择一天。",
     dismiss: "关闭",
   },
 

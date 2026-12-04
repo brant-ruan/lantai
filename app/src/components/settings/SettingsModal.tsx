@@ -1,3 +1,5 @@
+// The settings window: its sections and the pages each one shows.
+
 import { useEffect, useState } from "react";
 import { DENSITY_OPTIONS, THEMES } from "../../themes";
 import type {

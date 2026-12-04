@@ -13,9 +13,7 @@ use aj_store::{SessionRow, SliceRow, TurnItem};
 use anyhow::{Context, Result};
 use chrono::Local;
 
-use crate::app::{
-    adapters, clip, enabled_adapters, find_session, find_slice, short_id, title, App,
-};
+use crate::app::{clip, enabled_adapters, find_session, find_slice, short_id, title, App};
 
 pub(crate) fn cmd_scan(app: &mut App, since_days: Option<i64>) -> Result<()> {
     let adapters = enabled_adapters(app)?;
@@ -298,12 +296,19 @@ pub(crate) fn cmd_export(app: &App, session_prefix: Option<&str>) -> Result<()> 
     use std::io::Write;
     let stdout = std::io::stdout();
     let mut out = std::io::BufWriter::new(stdout.lock());
-    for adapter in adapters(app)? {
+    // Only what a scan would read: agents turned off in the settings are left out.
+    for adapter in enabled_adapters(app)? {
         for file in aj_core::scan::one_file_per_session(adapter.discover()?) {
             if session_prefix.is_some_and(|p| !file.source_session_id.starts_with(p)) {
                 continue;
             }
-            let parsed = adapter.parse(&file, 0)?;
+            let mut parsed = adapter.parse(&file, 0)?;
+            // Redacted like stored sessions, so the export never carries a secret the
+            // database would not hold.
+            parsed
+                .events
+                .iter_mut()
+                .for_each(aj_core::redact::redact_event);
             // The exchange format (docs/SPEC.md, "Exchange format"): a session header, then the
             // session's events, one per line.
             let header = aj_ir::SessionHeader {

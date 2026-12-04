@@ -1,3 +1,5 @@
+// The sidebar's project list, with its context menu and inline rename.
+
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "../../i18n";

@@ -1,3 +1,6 @@
+// A project's sessions over a date range on the project page: suggestions to accept, batch
+// assignment, and the project's rules and description.
+
 import React, { useEffect, useMemo, useState } from "react";
 import { AgentBadge } from "../AgentBadge";
 import type { ProjectRangeKey, ProjectWorkbench, SliceCard } from "../../types";

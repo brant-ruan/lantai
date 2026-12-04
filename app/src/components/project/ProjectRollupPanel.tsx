@@ -1,3 +1,6 @@
+// A project's progress gathered from its sections in daily or weekly reports, with its notes,
+// for one period on the project page.
+
 import React, { useEffect, useMemo, useState } from "react";
 import {
   MarkdownReport,

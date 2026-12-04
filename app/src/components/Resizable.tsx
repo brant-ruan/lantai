@@ -1,3 +1,5 @@
+// Resizable layout: a remembered, clamped size and the drag handle that changes it.
+
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "../i18n";
 import { readNumber, storeItem } from "../storage";

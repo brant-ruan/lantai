@@ -1,3 +1,6 @@
+// Settings > Projects: creating, renaming, describing, archiving and deleting projects, and
+// their assignment rules.
+
 import { useState } from "react";
 import type { ProjectCandidate, ProjectsOverview } from "../../types";
 import { InfoTip } from "../InfoTip";

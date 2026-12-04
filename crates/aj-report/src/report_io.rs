@@ -12,11 +12,12 @@ use aj_store::Store;
 use anyhow::{bail, Result};
 use chrono::{DateTime, Utc};
 
+use crate::anchors::{self, AnchorCheck};
 use crate::brief;
 use crate::engine::Engine;
 use crate::lang::Language;
 use crate::manifest::{self, project_id_of, project_key, CurrentInputs, Manifest, ProjectEntry};
-use crate::material::{Material, ProjectMaterial, UNASSIGNED};
+use crate::material::{self, Material, ProjectMaterial, UNASSIGNED};
 use crate::progress::Progress;
 use crate::stage1::is_cancelled;
 use crate::structure::{self, ProjectSection};
@@ -241,6 +242,25 @@ pub fn with_stats(section: ProjectSection, stats: &str) -> ProjectSection {
 }
 
 /// Ask for the sections of `expected`, with one structural repair attempt.
+/// Check the anchors of newly written sections, each against its own project's slices (a section
+/// is written from that project's material alone), and add the counts to `check`. Sections kept
+/// by Update were checked when they were written.
+pub fn verify_sections(
+    sections: &mut [ProjectSection],
+    materials: &[Material],
+    check: &mut AnchorCheck,
+) {
+    for section in sections {
+        let sources = materials
+            .iter()
+            .filter(|m| m.project_name == section.project);
+        let (body, c) = anchors::verify(&section.body, &material::valid_anchors(sources));
+        section.body = body;
+        check.total += c.total;
+        check.invalid += c.invalid;
+    }
+}
+
 pub fn write_sections(
     engine: &dyn Engine,
     prompt: &str,

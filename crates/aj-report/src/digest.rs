@@ -48,10 +48,13 @@ pub struct Digest {
     #[serde(default)]
     pub decisions: Vec<Point>,
     /// Root causes, measurements, conclusions, limits and risks, most important first.
-    #[serde(default)]
+    /// Digests stored before prompt version 6 named these `decisions_and_pitfalls` (decisions
+    /// and dead ends together); they are read here so stored digests still show their points.
+    #[serde(default, alias = "decisions_and_pitfalls")]
     pub findings: Vec<Point>,
-    /// What was produced, described by its effect, most important first.
-    #[serde(default)]
+    /// What was produced, described by its effect, most important first. Stored before prompt
+    /// version 6 as `key_changes`.
+    #[serde(default, alias = "key_changes")]
     pub changes: Vec<Point>,
     #[serde(default)]
     pub outcome: String,
@@ -207,6 +210,19 @@ pub fn parse_digest(output: &str) -> Result<Digest> {
 mod tests {
     use super::*;
     use crate::lang::{EN, ZH_HANS};
+
+    #[test]
+    fn reads_digests_stored_before_prompt_version_6() {
+        let json = r#"{"kind": "summary", "goal": "fix login",
+            "key_changes": [{"text": "add a lock", "turns": [3]}],
+            "decisions_and_pitfalls": [{"text": "debouncing lost the token", "turns": [2]}]}"#;
+        let StoredDigest::Summary(d) = serde_json::from_str(json).unwrap() else {
+            panic!("not a summary");
+        };
+        assert_eq!(d.changes[0].text, "add a lock");
+        assert_eq!(d.findings[0].turns, vec![2]);
+        assert!(d.decisions.is_empty());
+    }
 
     #[test]
     fn parses_fenced_json_with_missing_fields() {

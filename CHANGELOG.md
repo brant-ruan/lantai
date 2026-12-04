@@ -20,7 +20,7 @@ IR 0.3.0 · Schema 13.
 
 - **The database moves to schema 13** (session digests record when they were written). On first
   start, Lantai asks before upgrading and backs your data up first; on the command line, run
-  `aj migrate`. Nothing is lost: existing digests stay valid and show their time as not
+  `aj migrate`. Nothing is lost: existing digests are kept and show their time as not
   recorded. An older Lantai cannot open the upgraded database; to go back, restore the backup
   in it.
 - **The built-in concise daily prompt is removed.** The standard daily prompt now writes a
@@ -28,6 +28,10 @@ IR 0.3.0 · Schema 13.
   length. If concise was your default daily prompt, the standard one takes its place; reports
   you generated with it keep their text. If you had edited the concise prompt, your copy is yours
   and stays.
+- **`aj export` redacts secrets and leaves out agents that are turned off.** It used to write
+  session files as they are, including tokens and keys that Lantai redacts before storing, and
+  to read every supported agent. The format is unchanged. To export an agent's sessions, turn
+  that agent on in Settings → Agents (or `[agents.<key>] enabled` in `config.toml`).
 
 ### Added
 
@@ -39,8 +43,8 @@ IR 0.3.0 · Schema 13.
   for comparing, above each compared column and in the status badge's tooltip.
 - The session drawer and `aj digest` show when a session's digest was written.
 - Settings → Prompts lists the program's own prompts below the report prompts, read only: the
-  system prompt, the digest and task-cluster prompts and the report rules, for the report
-  language, with the version of their cached results. On the command line,
+  system prompt (English), and the digest and task-cluster prompts and the report rules in the
+  report language, with the version of their cached results. On the command line,
   `aj prompt list --internal` and `aj prompt show --internal <name>`.
 
 ### Changed
@@ -53,7 +57,8 @@ IR 0.3.0 · Schema 13.
 - Session digests list decisions, findings and changes separately, each ordered by importance,
   and the session drawer shows the three lists. Digests and clusters are written again with the
   new structure the next time a report needs them, so the first report of an already digested
-  day calls the model once per session.
+  day calls the model once per session. Until then, the drawer shows an older digest's points
+  and says it will be redone.
 - A digest whose turn numbers are written as text (such as `"T0"`) is read instead of failing.
 - Point-type marks such as `[decision]` that a model copies from its material into a report are
   removed before the report is saved.
@@ -62,14 +67,18 @@ IR 0.3.0 · Schema 13.
 - Generating with Claude Code skips telemetry and other background requests, skills and
   commands, so each call ends about a second and a half sooner.
 - Codex CLI calls reuse a saved model list instead of refreshing it from Codex's server every
-  time, which could wait up to five seconds. Fetch models in Settings → Models saves the list
-  again; the first call after installing or upgrading Codex saves it by itself.
+  time, which could wait up to five seconds. A generation saves the list when it is missing or
+  lacks the model (fetching it at most once), and runs without it if Codex cannot read it; after
+  upgrading Codex, Fetch models in Settings → Models saves a fresh one.
 - Regenerating a final report, or updating it, makes it a draft again, so finalized reports
   that changed stand out for review. Saving your own edit or restoring an older version keeps
   the report final. (Before, only Update did this, and a full regenerate stayed final.)
 
 ### Fixed
 
+- Background pre-digest now also redoes digests that the next report would not reuse (the
+  session grew, the digest format changed, or another model wrote it), and the session drawer
+  says when the next report will redo a digest.
 - Generating with Claude Code no longer offers the model tools from your MCP servers or
   claude.ai connectors: `--tools ""` only turned off Claude Code's built-in tools, so a tool
   you had allowed in an MCP server could be called while writing a report. No MCP server is
@@ -79,6 +88,26 @@ IR 0.3.0 · Schema 13.
 - Generating with Codex CLI no longer leaves copies of your shell environment in
   `~/.codex/shell_snapshots/`: Codex wrote one on every call and did not always remove it.
   Files left there by earlier versions are Codex's and can be deleted.
+- Weekly and monthly reports check each project's anchors against that project's sessions, as
+  daily reports do, so a link the model wrote into another project's session is dropped instead
+  of kept.
+- One OpenCode folder that cannot be read (a database that keeps changing while it is copied, a
+  file that is not a database) no longer stops the other OpenCode folders from being scanned,
+  and Settings → Agents can name the folder that failed.
+- Adding a session folder that cannot be read asks for confirmation and says why, instead of
+  doing nothing. A suggested subfolder that links somewhere Lantai must not read is no longer
+  offered.
+- Restoring a backup whose database does not match its manifest (an empty or damaged archive)
+  is refused, instead of replacing your data with an empty database.
+- The notice about what a generation worked around shows only while the version it describes is
+  current, not after you restore an older version or save an edit. A session whose digest was
+  put together without the final model call is no longer reported as written from its raw
+  record.
+- Settings → Agents shows the new session counts after a scan, and changing folders during a
+  scan runs one more scan afterwards instead of a second one at the same time.
+- A Codex CLI generation no longer retries with the same model list after Codex refuses it, and
+  no longer fetches the list before every call when it lacks the model.
+- The empty workspace text ("Select a day…") is translated.
 
 ## [0.5.0] - 2026-11-29
 

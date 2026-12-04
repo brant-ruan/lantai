@@ -24,6 +24,8 @@ mod cmd_update;
 mod error;
 mod menu;
 mod pickers;
+mod report_dto;
+mod report_jobs;
 mod shell_env;
 mod state;
 
@@ -148,6 +150,7 @@ pub fn run() {
             cmd_links::open_sponsor_page,
             menu::set_menu_labels,
             cmd_report::get_daily_report_state,
+            cmd_report::predigest_candidates,
             cmd_report::get_weekly_report_state,
             cmd_report::get_monthly_report_state,
             cmd_report::get_project_rollup,
@@ -162,7 +165,7 @@ pub fn run() {
             cmd_report::set_report_status,
             cmd_batch::set_reports_status,
             cmd_report::restore_report_version,
-            cmd_report::export_daily_report,
+            cmd_report::export_report,
             cmd_report::pick_export_directory,
             cmd_stats::get_stats,
             cmd_human::human_create,

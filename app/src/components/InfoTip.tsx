@@ -1,3 +1,5 @@
+// An info icon that shows a short explanation on hover or focus.
+
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "../i18n";
