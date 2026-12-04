@@ -185,6 +185,9 @@ pub struct SliceDetailDto {
     pub digest: Option<StoredDigest>,
     /// Which model wrote `digest`; `None` when unknown (written before this was recorded).
     pub digest_model: Option<ModelRefDto>,
+    /// When `digest` was written (RFC 3339); `None` when unknown (written before this was
+    /// recorded).
+    pub digest_generated_at: Option<String>,
     pub turns: Vec<TurnDetailDto>,
 }
 
@@ -757,6 +760,10 @@ pub fn slice_detail(state: tauri::State<'_, AppState>, slice_id: i64) -> CmdResu
         git_branch: session.git_branch,
         files_modified: slice.files_modified,
         dehydrated_chars,
+        digest_generated_at: digest
+            .as_ref()
+            .and(slice.digest_generated_at)
+            .map(|t| t.to_rfc3339()),
         digest,
         digest_model,
         turns,

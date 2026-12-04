@@ -582,6 +582,8 @@ export const en = {
     digestModel: (name: string) => `Written by ${name}`,
     digestModelUnknown: "Written by an unknown model (before Lantai recorded it)",
     digestNoModel: "Short enough to be used as it is; no model was involved",
+    digestTime: (time: string) => `written ${time}`,
+    digestTimeUnknown: "time not recorded",
     digestOtherModel: (current: string) =>
       `Generating with ${current} will digest this slice again.`,
     goal: "Goal:",

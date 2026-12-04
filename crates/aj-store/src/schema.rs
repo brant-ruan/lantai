@@ -13,7 +13,7 @@ use std::fmt;
 use anyhow::{bail, Result};
 use rusqlite::Connection;
 
-pub const SCHEMA_VERSION: i64 = 12;
+pub const SCHEMA_VERSION: i64 = 13;
 
 /// Human journal entries: day notes, project notes and annotations on generated report points
 /// (see `aj_store::human`), as the full schema creates them.
@@ -163,6 +163,8 @@ CREATE TABLE session_daily_slices (
     digest_update_count   INTEGER NOT NULL DEFAULT 0,
     -- Engine that wrote the cached digest (NULL for digests from before schema 12).
     digest_engine         TEXT,
+    -- When the cached digest was written (NULL for digests from before schema 13).
+    digest_generated_at   TEXT,
     UNIQUE (session_id, local_date)
 );
 CREATE INDEX slices_by_date ON session_daily_slices (local_date);
@@ -337,6 +339,12 @@ ALTER TABLE digest_chunks ADD COLUMN engine TEXT;
 ALTER TABLE project_briefs ADD COLUMN engine TEXT;
 "#;
 
+/// 12 -> 13: slice digests record when they were written. Earlier digests have no time (shown as
+/// not recorded).
+const MIGRATION_12_TO_13: &str = r#"
+ALTER TABLE session_daily_slices ADD COLUMN digest_generated_at TEXT;
+"#;
+
 const MIGRATIONS: &[Migration] = &[
     Migration {
         from: 8,
@@ -353,6 +361,10 @@ const MIGRATIONS: &[Migration] = &[
     Migration {
         from: 11,
         sql: MIGRATION_11_TO_12,
+    },
+    Migration {
+        from: 12,
+        sql: MIGRATION_12_TO_13,
     },
 ];
 
@@ -607,6 +619,11 @@ mod tests {
                  FROM session_daily_slices s, digest_chunks c, project_briefs b WHERE s.id = 1"
             ),
             "---"
+        );
+        // Digests from before schema 13 do not know when they were written.
+        assert_eq!(
+            one("SELECT ifnull(digest_generated_at, '-') FROM session_daily_slices WHERE id = 1"),
+            "-"
         );
 
         // Deleting a prompt now clears its default through the foreign key.

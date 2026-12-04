@@ -251,6 +251,13 @@ pub(crate) fn cmd_digest(app: &App, reference: &str) -> Result<()> {
                     .as_deref()
                     .unwrap_or("unknown (before this was recorded)")
             );
+            println!(
+                "Written at: {}",
+                slice.digest_generated_at.map_or_else(
+                    || "not recorded (before this was recorded)".to_string(),
+                    |t| t.with_timezone(&Local).format("%Y-%m-%d %H:%M").to_string()
+                )
+            );
             println!("{}", serde_json::to_string_pretty(&s)?)
         }
         Some(Ok(StoredDigest::Raw { .. })) => {
