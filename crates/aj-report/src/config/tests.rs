@@ -290,7 +290,12 @@ fn claude_cli_lists_shorthand_models_with_efforts() {
     let dir = temp_dir("cli");
     let cfg = AppConfig::load(&dir.join("none.toml"), file_store(&dir)).unwrap();
     let models = cfg
-        .list_provider_models(None, ProviderConfig::ClaudeCli { binary: None }, None)
+        .list_provider_models(
+            None,
+            ProviderConfig::ClaudeCli { binary: None },
+            None,
+            &dir.join("runner"),
+        )
         .unwrap();
     let sonnet = models.iter().find(|m| m.id == "sonnet").unwrap();
     assert!(sonnet.efforts.contains(&"max".to_string()));

@@ -13,6 +13,8 @@
 //! - Shell snapshots, usage analytics and the environment note are off: the first writes a copy
 //!   of the user's shell environment under `~/.codex` on every call, the second keeps the process
 //!   alive for seconds after the answer, the third is not needed for writing a report.
+//! - The model list is saved in the runner directory and passed with `model_catalog_json`, so
+//!   Codex does not refresh it from its server on every call; see [`catalog_path`].
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -71,6 +73,15 @@ pub(super) const INSTRUCTIONS_FILE: &str = "codex-instructions.md";
 /// How long listing models may take.
 const LIST_TIMEOUT: Duration = Duration::from_secs(20);
 
+/// Where the model list of the Codex command `binary` is saved: `codex-models-<hash>.json` in the
+/// runner directory, one file per command. It holds the output of `codex debug models`, saved
+/// by [`CodexCliEngine::models`] (Fetch models in the settings) and by a call that finds it
+/// missing, unreadable or without its model.
+pub fn catalog_path(runner_dir: &Path, binary: &str) -> PathBuf {
+    let hash = crate::digest::hash_parts(&[binary]);
+    runner_dir.join(format!("codex-models-{}.json", &hash[..12]))
+}
+
 pub struct CodexCliEngine {
     pub binary: String,
     pub model: Option<String>,
@@ -97,29 +108,49 @@ impl CodexCliEngine {
     }
 
     /// The models Codex offers (`codex debug models`, those listed in its picker), each with the
-    /// reasoning effort values it accepts.
-    pub fn models(binary: &str) -> Result<Vec<ModelInfo>> {
-        let mut cmd = Command::new(binary);
-        cmd.args(["debug", "models"])
-            .current_dir(std::env::temp_dir());
-        let output =
-            process::run(&mut cmd, None, Some(LIST_TIMEOUT), "Codex CLI")?.with_context(|| {
-                format!(
-                    "`codex debug models` did not answer within {} seconds",
-                    LIST_TIMEOUT.as_secs()
-                )
-            })?;
-        if !output.status.success() {
-            bail!(
-                "`codex debug models` exited with code {:?}: {}",
-                output.status.code(),
-                error_lines(&output.stderr_text())
-            );
-        }
-        parse_models(&output.stdout_text())
+    /// reasoning effort values it accepts. Also saves the list for later calls (see
+    /// [`catalog_path`]); a list that cannot be saved is fetched again by the next call.
+    pub fn models(binary: &str, runner_dir: &Path) -> Result<Vec<ModelInfo>> {
+        let json = fetch_catalog(binary)?;
+        let models = parse_models(&json)?;
+        let _ = save_catalog(runner_dir, binary, &json);
+        Ok(models)
     }
 
-    pub(super) fn command(&self, instructions: &Path) -> Command {
+    /// The saved model list to pass to this call: the saved file when it lists the call's model,
+    /// else a freshly fetched one when that does. `None` runs the call without a list.
+    fn catalog(&self) -> Option<PathBuf> {
+        let path = catalog_path(&self.runner_dir, &self.binary);
+        let saved = std::fs::read_to_string(&path).unwrap_or_default();
+        if lists_model(&saved, self.model.as_deref()) {
+            return Some(path);
+        }
+        self.refresh_catalog()
+    }
+
+    /// Fetch and save the model list again; `None` when that fails or it lacks the call's model.
+    fn refresh_catalog(&self) -> Option<PathBuf> {
+        let json = fetch_catalog(&self.binary).ok()?;
+        let path = save_catalog(&self.runner_dir, &self.binary, &json).ok()?;
+        lists_model(&json, self.model.as_deref()).then_some(path)
+    }
+
+    fn run(
+        &self,
+        instructions: &Path,
+        catalog: Option<&Path>,
+        prompt: &str,
+    ) -> Result<process::Finished> {
+        process::run(
+            &mut self.command(instructions, catalog),
+            Some(prompt.as_bytes()),
+            None,
+            "Codex CLI",
+        )?
+        .context("codex did not finish")
+    }
+
+    pub(super) fn command(&self, instructions: &Path, catalog: Option<&Path>) -> Command {
         let mut cmd = Command::new(&self.binary);
         cmd.current_dir(&self.runner_dir).args([
             "exec",
@@ -144,6 +175,12 @@ impl CodexCliEngine {
             "model_instructions_file={}",
             toml_string(&instructions.to_string_lossy())
         ));
+        if let Some(catalog) = catalog {
+            cmd.arg("-c").arg(format!(
+                "model_catalog_json={}",
+                toml_string(&catalog.to_string_lossy())
+            ));
+        }
         if let Some(effort) = &self.effort {
             cmd.arg("-c")
                 .arg(format!("model_reasoning_effort={}", toml_string(effort)));
@@ -174,13 +211,15 @@ impl Engine for CodexCliEngine {
             .with_context(|| format!("failed to create {}", self.runner_dir.display()))?;
         let instructions = self.runner_dir.join(INSTRUCTIONS_FILE);
         write_if_changed(&instructions, prompts::SYSTEM.trim())?;
-        let output = process::run(
-            &mut self.command(&instructions),
-            Some(prompt.as_bytes()),
-            None,
-            "Codex CLI",
-        )?
-        .context("codex did not finish")?;
+        let catalog = self.catalog();
+        let mut output = self.run(&instructions, catalog.as_deref(), prompt)?;
+        if catalog.is_some()
+            && !output.status.success()
+            && output.stderr_text().contains("model_catalog_json")
+        {
+            // A Codex update can change the list's format: fetch it again and retry once.
+            output = self.run(&instructions, self.refresh_catalog().as_deref(), prompt)?;
+        }
         if !output.status.success() {
             // stderr echoes the prompt, so only its error lines go into the message.
             bail!(
@@ -198,6 +237,50 @@ impl Engine for CodexCliEngine {
         }
         Ok(text)
     }
+}
+
+/// Run `codex debug models` and return its output.
+fn fetch_catalog(binary: &str) -> Result<String> {
+    let mut cmd = Command::new(binary);
+    cmd.args(["debug", "models"])
+        .current_dir(std::env::temp_dir());
+    let output =
+        process::run(&mut cmd, None, Some(LIST_TIMEOUT), "Codex CLI")?.with_context(|| {
+            format!(
+                "`codex debug models` did not answer within {} seconds",
+                LIST_TIMEOUT.as_secs()
+            )
+        })?;
+    if !output.status.success() {
+        bail!(
+            "`codex debug models` exited with code {:?}: {}",
+            output.status.code(),
+            error_lines(&output.stderr_text())
+        );
+    }
+    Ok(output.stdout_text())
+}
+
+/// Save a model list fetched for `binary` when it parses; returns where.
+fn save_catalog(runner_dir: &Path, binary: &str, json: &str) -> Result<PathBuf> {
+    parse_models(json)?;
+    std::fs::create_dir_all(runner_dir)
+        .with_context(|| format!("failed to create {}", runner_dir.display()))?;
+    let path = catalog_path(runner_dir, binary);
+    write_if_changed(&path, json)?;
+    Ok(path)
+}
+
+/// Whether a saved model list is usable for `model`: it parses and, when a model is named,
+/// lists it (hidden models included, which Codex still accepts).
+fn lists_model(json: &str, model: Option<&str>) -> bool {
+    let Ok(value) = serde_json::from_str::<Value>(json) else {
+        return false;
+    };
+    let Some(models) = value["models"].as_array() else {
+        return false;
+    };
+    model.is_none_or(|model| models.iter().any(|m| m["slug"].as_str() == Some(model)))
 }
 
 /// A TOML basic string, for `-c` values.
@@ -292,7 +375,10 @@ mod tests {
             Some("high".into()),
             PathBuf::from("/tmp/runner"),
         );
-        let a = args(&engine.command(Path::new("/tmp/runner/i \"x\".md")));
+        let a = args(&engine.command(
+            Path::new("/tmp/runner/i \"x\".md"),
+            Some(Path::new("/tmp/runner/codex-models-1.json")),
+        ));
         for flag in ["--ephemeral", "--ignore-user-config", "--strict-config"] {
             assert!(a.iter().any(|x| x == flag), "{flag} in {a:?}");
         }
@@ -311,15 +397,21 @@ mod tests {
         assert!(a
             .windows(2)
             .any(|w| w == ["-c", "model_reasoning_effort=\"high\""]));
+        assert!(a.windows(2).any(|w| {
+            w == [
+                "-c",
+                "model_catalog_json=\"/tmp/runner/codex-models-1.json\"",
+            ]
+        }));
         assert!(a.windows(2).any(|w| w == ["--model", "m1"]));
         assert_eq!(a.last().map(String::as_str), Some("-"));
         assert_eq!(engine.name(), "codex-cli:m1:high");
 
         let plain = CodexCliEngine::new("codex".into(), None, None, PathBuf::from("/r"));
-        let a = args(&plain.command(Path::new("/r/i.md")));
-        assert!(!a
-            .iter()
-            .any(|x| x == "--model" || x.starts_with("model_reasoning")));
+        let a = args(&plain.command(Path::new("/r/i.md"), None));
+        assert!(!a.iter().any(|x| {
+            x == "--model" || x.starts_with("model_reasoning") || x.starts_with("model_catalog")
+        }));
         assert_eq!(plain.name(), "codex-cli:default");
     }
 
@@ -345,6 +437,30 @@ mod tests {
         );
         assert!(parse_models("not json").is_err());
         assert!(parse_models("{}").is_err());
+    }
+
+    #[test]
+    fn saved_list_is_used_only_when_it_lists_the_model() {
+        let json = r#"{"models": [{"slug": "a"}, {"slug": "hidden", "visibility": "hide"}]}"#;
+        assert!(lists_model(json, None));
+        assert!(lists_model(json, Some("a")));
+        assert!(lists_model(json, Some("hidden")));
+        assert!(!lists_model(json, Some("b")));
+        assert!(!lists_model("", None));
+        assert!(!lists_model("{}", None));
+    }
+
+    #[test]
+    fn saved_lists_are_kept_per_command_and_only_when_they_parse() {
+        let dir = std::env::temp_dir().join(format!("aj-codex-list-{}", std::process::id()));
+        let a = catalog_path(&dir, "codex");
+        assert_eq!(a.parent(), Some(dir.as_path()));
+        assert_ne!(a, catalog_path(&dir, "/opt/codex"));
+        assert!(save_catalog(&dir, "codex", "not json").is_err());
+        let json = r#"{"models": [{"slug": "a"}]}"#;
+        assert_eq!(save_catalog(&dir, "codex", json).unwrap(), a);
+        assert_eq!(std::fs::read_to_string(&a).unwrap(), json);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
