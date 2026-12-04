@@ -1,3 +1,5 @@
+// The session drawer: a slice's turns, digest, assignment and note, opened from lists and anchors.
+
 import { useEffect, useRef, useState } from "react";
 import { AgentBadge } from "../AgentBadge";
 import { CopyButton } from "../CopyButton";
@@ -142,7 +144,11 @@ function DigestModel({
       {detail.digestGeneratedAt
         ? texts.digestTime(formatDateTime(lang, detail.digestGeneratedAt))
         : texts.digestTimeUnknown}
-      {other && <> · {texts.digestOtherModel(currentModel)}</>}
+      {detail.digestOutdated ? (
+        <> · {texts.digestOutdated}</>
+      ) : (
+        other && <> · {texts.digestOtherModel(currentModel)}</>
+      )}
     </div>
   );
 }

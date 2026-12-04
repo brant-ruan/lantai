@@ -18,7 +18,7 @@ use anyhow::{bail, Result};
 use chrono::{NaiveDate, TimeZone};
 use sha2::{Digest as _, Sha256};
 
-use crate::anchors::{self, AnchorCheck};
+use crate::anchors::AnchorCheck;
 use crate::brief::{self, CachedBrief};
 use crate::digest;
 use crate::engine::Engine;
@@ -310,9 +310,10 @@ where
     else {
         bail!("the report for {period} is already up to date");
     };
-    let (mut targets, others): (Vec<Material>, Vec<Material>) = materials
+    let mut targets: Vec<Material> = materials
         .into_iter()
-        .partition(|m| write_keys.contains(&project_key(m.project_id)));
+        .filter(|m| write_keys.contains(&project_key(m.project_id)))
+        .collect();
 
     // ---- Stage 1 ---------------------------------------------------------------
     stage1::run(
@@ -482,6 +483,7 @@ where
             failures.join("; ")
         );
     }
+    report_io::verify_sections(&mut sections, &targets, &mut result.anchors);
     let all_sections = match &base {
         None => sections,
         Some(b) => {
@@ -505,13 +507,7 @@ where
             structure::splice_sections(&b.sections, &sections, &removed_names)
         }
     };
-    let all_materials: Vec<Material> = targets.into_iter().chain(others).collect();
-    let (markdown, check) = anchors::verify(
-        &structure::compose_report(&title, &all_sections),
-        &material::valid_anchors(&all_materials),
-    );
-    result.anchors = check;
-    result.markdown = markdown;
+    result.markdown = structure::compose_report(&title, &all_sections);
     result.projects_written = expected;
 
     let new_manifest = report_io::new_manifest(

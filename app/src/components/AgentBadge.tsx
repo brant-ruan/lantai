@@ -1,3 +1,5 @@
+// A small label naming the coding agent a session came from.
+
 import { useT } from "../i18n";
 
 /** Small label naming the coding agent a session came from (Claude Code, Codex CLI, ...). */

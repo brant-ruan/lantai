@@ -1,6 +1,6 @@
 //! Structural validation, normalization, and per-project extraction for reports.
 //!
-//! Reports (daily and weekly) must follow a predictable outline (`# Title`, one `## <Project>`
+//! Reports (daily, weekly and monthly) must follow a predictable outline (`# Title`, one `## <Project>`
 //! heading per project, and `- ` bullet lists inside each section) so that Project
 //! Views can deterministically extract and roll up project entries across days.
 

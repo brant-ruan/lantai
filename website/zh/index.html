@@ -261,7 +261,7 @@
           <p>打开 <code>.dmg</code>，把兰台拖进「应用程序」。它还没有苹果开发者签名，第一次打开时，在「系统设置 → 隐私与安全性」里点<strong>仍要打开</strong>，或者在终端执行：</p>
           <div class="code" id="code-app"><button class="copy" type="button" data-target="code-app">复制</button><span class="cmd">xattr -dr com.apple.quarantine \</span>
 <span class="cmd">  /Applications/Lantai.app</span></div>
-          <p>然后在<strong>设置 → 模型</strong>里选好模型（<strong>查找本机工具</strong>可以添加已登录的 Claude Code），点<strong>扫描</strong>，把当天的会话归到项目里，再点<strong>生成</strong>。</p>
+          <p>然后在<strong>设置 → 模型</strong>里选好模型（<strong>查找本机工具</strong>可以添加已登录的 Claude Code 或 Codex CLI），点<strong>扫描</strong>，把当天的会话归到项目里，再点<strong>生成</strong>。</p>
         </div>
         <div class="start-card">
           <h3>命令行</h3>
@@ -275,7 +275,7 @@
       </div>
       <div class="requirements reveal">
         <div><strong>平台</strong>macOS 11 或更高版本，Apple 芯片或 Intel。</div>
-        <div><strong>模型</strong>OpenAI 兼容接口、本地模型，或已登录的 Claude Code。</div>
+        <div><strong>模型</strong>OpenAI 兼容接口、本地模型，或已登录的 Claude Code 或 Codex CLI。</div>
         <div><strong>从源码构建</strong>需要 Rust（stable）与 Node.js，在 <code>app/</code> 里执行 <code>npm run build:app</code>。详见 <a href="https://github.com/brant-ruan/lantai/blob/main/README.zh-CN.md#开始使用">README</a>。</div>
       </div>
     </div>
@@ -291,7 +291,7 @@
       </div>
       <blockquote class="story-quote reveal">这份记录对 Agent 也许没什么用，对项目的完成也许也没什么用，但对人有用。</blockquote>
       <p class="story-close reveal">翻开日报、周报、月报，能看到自己和 Agent 一起做成了许多事，有些是以前没想过能做到的。这份意义属于自己。</p>
-      <p class="story-coda reveal">兰台也是一次尝试：人和 Agent 怎样一起工作，又怎样一起留下记录。如果你对其中的分寸有想法，欢迎<a href="https://github.com/brant-ruan/lantai/issues">提 Issue</a>。</p>
+      <p class="story-coda reveal">兰台也是一次尝试：人和 Agent 怎样一起工作，又怎样一起留下记录。如果你对其中的分寸有想法，欢迎<a href="https://github.com/brant-ruan/lantai/discussions">在 Discussions 里聊聊</a>。</p>
     </div>
   </section>
 
@@ -319,6 +319,7 @@
       <a href="https://github.com/brant-ruan/lantai/blob/main/docs/SPEC.md">设计文档</a>
       <a href="https://github.com/brant-ruan/lantai/blob/main/docs/ROADMAP.md">路线图</a>
       <a href="https://github.com/brant-ruan/lantai/issues">问题反馈</a>
+      <a href="https://github.com/brant-ruan/lantai/discussions">讨论区</a>
       <a href="https://afdian.com/a/bonan">爱发电</a>
       <a href="https://github.com/sponsors/brant-ruan">GitHub Sponsors</a>
     </nav>

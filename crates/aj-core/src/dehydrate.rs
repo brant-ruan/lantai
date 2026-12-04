@@ -5,6 +5,7 @@
 
 use std::fmt::Write;
 
+use aj_adapter::text::truncate_middle;
 use aj_ir::ToolKind;
 use aj_store::{SessionRow, SliceRow, Store, TurnItem};
 use anyhow::Result;
@@ -262,16 +263,6 @@ fn one_line_tail(text: &str, max_chars: usize) -> String {
     }
     let tail: String = flat.chars().skip(count - max_chars).collect();
     format!("…{tail}")
-}
-
-pub fn truncate_middle(text: &str, max_chars: usize) -> String {
-    let count = text.chars().count();
-    if count <= max_chars {
-        return text.to_string();
-    }
-    let head: String = text.chars().take(max_chars * 2 / 3).collect();
-    let tail: String = text.chars().skip(count - max_chars / 3).collect();
-    format!("{head}\n…[{} chars omitted]…\n{tail}", count - max_chars)
 }
 
 #[cfg(test)]

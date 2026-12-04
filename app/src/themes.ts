@@ -1,3 +1,5 @@
+// The colour themes and spacing densities the appearance menu offers.
+
 import type { DensityId, ThemeId } from "./types";
 
 export interface ThemeMeta {

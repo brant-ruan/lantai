@@ -3,11 +3,11 @@
 // how the workbench and report state are loaded.
 
 import { useCallback, useRef, useState, type MutableRefObject } from "react";
-import type { DailyReportState, DayWorkbench } from "../types";
+import type { ReportState, DayWorkbench } from "../types";
 
 export interface PeriodLoaders {
   workbench: (period: string) => Promise<DayWorkbench>;
-  reportState: (period: string, engine: string | null) => Promise<DailyReportState>;
+  reportState: (period: string, engine: string | null) => Promise<ReportState>;
 }
 
 export type PeriodPane = "report" | "sessions";
@@ -19,7 +19,7 @@ export function usePeriodView(
 ) {
   const [selected, setSelected] = useState("");
   const [workbench, setWorkbench] = useState<DayWorkbench | null>(null);
-  const [reportState, setReportState] = useState<DailyReportState | null>(null);
+  const [reportState, setReportState] = useState<ReportState | null>(null);
   const [prompt, setPrompt] = useState("");
   const [pane, setPane] = useState<PeriodPane>("report");
   const selectedRef = useRef(selected);

@@ -10,7 +10,7 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use crate::sessions::{session_from_row, SESSION_COLS};
 use crate::sql::{ts, SLICE_PROJECT, SLICE_UNASSIGNED};
-use crate::{SessionRow, Store, SuggestionSource};
+use crate::{AssignmentSource, HumanPosition, SessionRow, Store, SuggestionSource};
 
 #[derive(Debug, Clone)]
 pub struct ProjectRow {
@@ -343,8 +343,8 @@ impl Store {
     pub fn delete_project(&mut self, id: i64, today: &str) -> Result<()> {
         let tx = self.conn.transaction()?;
         tx.execute(
-            "UPDATE sessions SET assignment_source = 'unassigned' WHERE project_id = ?1",
-            [id],
+            "UPDATE sessions SET assignment_source = ?2 WHERE project_id = ?1",
+            params![id, AssignmentSource::Unassigned],
         )?;
         tx.execute(
             "UPDATE sessions SET suggestion_source = NULL, suggestion_reason = NULL
@@ -355,8 +355,8 @@ impl Store {
         // have no top or bottom of a section. Annotations keep the section name in their
         // attachment and stay where they are.
         tx.execute(
-            "UPDATE human_nodes SET position = 'bottom' WHERE project_id = ?1",
-            [id],
+            "UPDATE human_nodes SET position = ?2 WHERE project_id = ?1",
+            params![id, HumanPosition::Bottom],
         )?;
         tx.execute(
             "UPDATE human_nodes
@@ -433,10 +433,10 @@ impl Store {
     /// Assign manually (`None` means explicitly no project). Rules never override this afterwards.
     pub fn assign_manual(&self, session_id: i64, project_id: Option<i64>) -> Result<()> {
         self.conn.execute(
-            "UPDATE sessions SET project_id = ?2, assignment_source = 'manual',
+            "UPDATE sessions SET project_id = ?2, assignment_source = ?3,
                     suggested_project_id = NULL, suggestion_source = NULL, suggestion_reason = NULL
              WHERE id = ?1",
-            params![session_id, project_id],
+            params![session_id, project_id, AssignmentSource::Manual],
         )?;
         Ok(())
     }
@@ -444,9 +444,13 @@ impl Store {
     /// Undo a manual assignment so that rules decide again.
     pub fn clear_manual(&self, session_id: i64) -> Result<()> {
         self.conn.execute(
-            "UPDATE sessions SET project_id = NULL, assignment_source = 'unassigned'
-             WHERE id = ?1 AND assignment_source = 'manual'",
-            [session_id],
+            "UPDATE sessions SET project_id = NULL, assignment_source = ?2
+             WHERE id = ?1 AND assignment_source = ?3",
+            params![
+                session_id,
+                AssignmentSource::Unassigned,
+                AssignmentSource::Manual
+            ],
         )?;
         Ok(())
     }
@@ -454,10 +458,15 @@ impl Store {
     /// Assign through an auto-apply rule. Manually assigned sessions are not affected.
     pub fn assign_by_rule(&self, session_id: i64, project_id: i64) -> Result<()> {
         self.conn.execute(
-            "UPDATE sessions SET project_id = ?2, assignment_source = 'rule',
+            "UPDATE sessions SET project_id = ?2, assignment_source = ?3,
                     suggested_project_id = NULL, suggestion_source = NULL, suggestion_reason = NULL
-             WHERE id = ?1 AND assignment_source != 'manual'",
-            params![session_id, project_id],
+             WHERE id = ?1 AND assignment_source != ?4",
+            params![
+                session_id,
+                project_id,
+                AssignmentSource::Rule,
+                AssignmentSource::Manual
+            ],
         )?;
         Ok(())
     }
@@ -465,9 +474,13 @@ impl Store {
     /// Undo an assignment made by a rule (when the rule is deleted or no longer matches).
     pub fn unassign_rule(&self, session_id: i64) -> Result<()> {
         self.conn.execute(
-            "UPDATE sessions SET project_id = NULL, assignment_source = 'unassigned'
-             WHERE id = ?1 AND assignment_source = 'rule'",
-            [session_id],
+            "UPDATE sessions SET project_id = NULL, assignment_source = ?2
+             WHERE id = ?1 AND assignment_source = ?3",
+            params![
+                session_id,
+                AssignmentSource::Unassigned,
+                AssignmentSource::Rule
+            ],
         )?;
         Ok(())
     }
@@ -493,10 +506,10 @@ impl Store {
     /// Accept the suggestion: the suggested project becomes a manually confirmed assignment. Returns whether there was one to accept.
     pub fn accept_suggestion(&self, session_id: i64) -> Result<bool> {
         Ok(self.conn.execute(
-            "UPDATE sessions SET project_id = suggested_project_id, assignment_source = 'manual',
+            "UPDATE sessions SET project_id = suggested_project_id, assignment_source = ?2,
                     suggested_project_id = NULL, suggestion_source = NULL, suggestion_reason = NULL
              WHERE id = ?1 AND project_id IS NULL AND suggested_project_id IS NOT NULL",
-            [session_id],
+            params![session_id, AssignmentSource::Manual],
         )? > 0)
     }
 
@@ -552,11 +565,11 @@ impl Store {
                     GROUP_CONCAT(COALESCE(title, fallback_title, ''), char(31))
              FROM sessions
              WHERE project_id IS NULL AND suggested_project_id IS NULL AND ignored = 0
-                   AND assignment_source != 'manual' AND COALESCE(git_root, detected_cwd) IS NOT NULL
+                   AND assignment_source != ?1 AND COALESCE(git_root, detected_cwd) IS NOT NULL
              GROUP BY root ORDER BY COUNT(*) DESC, root",
         )?;
         let rows = stmt
-            .query_map([], |r| {
+            .query_map([AssignmentSource::Manual], |r| {
                 let titles: Option<String> = r.get(4)?;
                 Ok(Candidate {
                     root: r.get(0)?,

@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use aj_adapter::{Compatibility, FolderSettings, SourceProbe};
+use aj_adapter::{CompatReason, Compatibility, FolderSettings, SourceProbe};
 use aj_ir::{AgentId, IrEvent};
 use anyhow::{Context, Result};
 
@@ -17,7 +17,7 @@ pub struct FolderCheck {
     /// Sessions the adapter finds in the folder.
     pub sessions: usize,
     /// Whether a sample of those sessions parses into events other than unknown records;
-    /// `None` without sessions.
+    /// `None` without sessions. `Some(false)` also when the folder could not be read at all.
     pub recognized: Option<bool>,
     /// The adapter's version check of the folder.
     pub probe: SourceProbe,
@@ -63,10 +63,10 @@ impl FolderCheck {
             FolderVerdict::Missing
         } else if self.probe.compatibility == Compatibility::Unsupported {
             FolderVerdict::Unsupported
-        } else if self.sessions == 0 {
-            FolderVerdict::NoSessions
         } else if self.recognized == Some(false) {
             FolderVerdict::Unrecognized
+        } else if self.sessions == 0 {
+            FolderVerdict::NoSessions
         } else {
             FolderVerdict::Ok
         }
@@ -89,7 +89,22 @@ pub fn check_folder(agent: &AgentId, folder: &Path, data_dir: &Path) -> Result<F
     }
     let adapter = (src.build)(vec![folder], data_dir);
     let probe = probe_or_failure(adapter.as_ref());
-    let mut files = adapter.discover()?;
+    let mut files = match adapter.discover() {
+        Ok(files) => files,
+        // Unreadable (macOS refuses access, a database that cannot be copied): the folder does
+        // not read as this agent's sessions, and the probe says why.
+        Err(e) => {
+            return Ok(FolderCheck {
+                exists: true,
+                sessions: 0,
+                recognized: Some(false),
+                probe: SourceProbe {
+                    reason: Some(CompatReason::ProbeFailed(format!("{e:#}"))),
+                    ..probe
+                },
+            })
+        }
+    };
     files.sort_by_key(|f| std::cmp::Reverse(f.mtime));
     let mut sample: Vec<_> = files.iter().take(SAMPLE_CANDIDATES).collect();
     sample.sort_by_key(|f| f.size);
@@ -159,7 +174,8 @@ pub fn vet_folder(
             .collect();
         leaves.dedup();
         leaves.iter().map(|leaf| path.join(leaf)).find_map(|sub| {
-            if already(&sub) {
+            // The subfolder can be a link elsewhere, so it is guarded like the folder itself.
+            if already(&sub) || guard.refusal(&sub).is_some() {
                 return None;
             }
             let c = check_folder(agent, &sub, data_dir).ok()?;
@@ -242,6 +258,14 @@ mod tests {
         assert_eq!(c.verdict(), FolderVerdict::NoSessions);
         let c = check_folder(&AgentId::CLAUDE, &base.join("missing"), &data).unwrap();
         assert_eq!(c.verdict(), FolderVerdict::Missing);
+
+        // A folder the adapter cannot read at all asks for confirmation and says why.
+        let broken = base.join("opencode");
+        std::fs::create_dir_all(&broken).unwrap();
+        std::fs::write(broken.join("opencode.db"), "not a database").unwrap();
+        let c = check_folder(&AgentId::OPENCODE, &broken, &data).unwrap();
+        assert_eq!(c.verdict(), FolderVerdict::Unrecognized);
+        assert!(matches!(c.probe.reason, Some(CompatReason::ProbeFailed(_))));
         std::fs::remove_dir_all(&base).ok();
     }
 

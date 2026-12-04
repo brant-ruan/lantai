@@ -1,3 +1,6 @@
+// Settings > Agents: which agents are scanned and pre-digested, each agent's session folders,
+// and the check before a folder is added.
+
 import { useState } from "react";
 import { api } from "../../api";
 import { useT } from "../../i18n";

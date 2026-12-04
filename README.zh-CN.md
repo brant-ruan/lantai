@@ -183,7 +183,7 @@ Agent 日志里有私有代码、文件路径，有时还有密钥。兰台按�
 
 ## 开始使用
 
-**需要：** macOS 11 或更新版本，Apple 芯片或 Intel 均可 · 一个模型：OpenAI 兼容接口、本地模型，或已登录的 [Claude Code](https://docs.anthropic.com/en/docs/claude-code)。
+**需要：** macOS 11 或更新版本，Apple 芯片或 Intel 均可 · 一个模型：OpenAI 兼容接口、本地模型，或已登录的 [Claude Code](https://docs.anthropic.com/en/docs/claude-code) 或 [Codex CLI](https://github.com/openai/codex)。
 
 ### 桌面应用
 
@@ -252,7 +252,7 @@ aj search <词...> [--layer reports|sessions] [--project ...] [--agent ...]   �
 aj note <会话> "一句话"           补充备注，生成报告时优先级最高
 aj ignore | include <会话>        在报告中忽略某个会话，或恢复
 aj project new <名称> [--path 目录] [--remote 仓库] [--regex 正则] [--auto]
-aj project list | candidates | rename | describe | delete
+aj project list | candidates | rename | describe | archive | unarchive | delete
 aj rule list | add | rm | auto   管理归属规则（--auto 命中后直接归属，否则只给建议）
 aj accept [--date ...] [--all]   接受归属建议
 aj assign <项目|none> <会话...>   人工指定归属；目标写 S12 则只改那一天

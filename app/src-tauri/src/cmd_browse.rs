@@ -11,6 +11,7 @@ use aj_core::project::uncovered_path;
 use aj_core::scan::{scan, ScanOptions};
 use aj_core::slice::local_date;
 use aj_report::lang::Language;
+use aj_report::material;
 use aj_report::monthly::month_overviews;
 use aj_report::period::{Month, Week};
 use aj_report::prompt_library::{self, KIND_DAILY, KIND_MONTHLY, KIND_WEEKLY};
@@ -89,7 +90,6 @@ pub struct SliceCardDto {
     pub ignored: bool,
     pub session_ignored: bool,
     pub ignore_state: String,
-    pub has_digest: bool,
     /// When the slice's last turn ended (UTC, RFC 3339); decides whether it is still live.
     pub ended_at: String,
 }
@@ -188,6 +188,9 @@ pub struct SliceDetailDto {
     /// When `digest` was written (RFC 3339); `None` when unknown (written before this was
     /// recorded).
     pub digest_generated_at: Option<String>,
+    /// Whether the next report writes `digest` again even with the model that wrote it (the
+    /// record or the digest prompt changed since).
+    pub digest_outdated: bool,
     pub turns: Vec<TurnDetailDto>,
 }
 
@@ -227,7 +230,6 @@ fn build_slice_card(
     session: &SessionRow,
     project_names: &HashMap<i64, String>,
     rules: &[aj_store::RuleRow],
-    lang: &Language,
 ) -> SliceCardDto {
     let project_id = slice.effective_project(session);
     let project_name = project_id.and_then(|id| project_names.get(&id).cloned());
@@ -277,7 +279,6 @@ fn build_slice_card(
         ignored: slice.is_ignored(session),
         session_ignored: session.ignored,
         ignore_state: slice.ignore_state.to_string(),
-        has_digest: digest_in(slice, lang).is_some(),
         ended_at: slice.slice_end_at.to_rfc3339(),
     }
 }
@@ -501,18 +502,11 @@ fn map_slice_cards(
     slices: Vec<SliceRow>,
     project_names: &HashMap<i64, String>,
     rules: &[aj_store::RuleRow],
-    lang: &Language,
 ) -> CmdResult<Vec<SliceCardDto>> {
     let mut out = Vec::with_capacity(slices.len());
     for slice in slices {
         if let Some(session) = store.session(slice.session_id)? {
-            out.push(build_slice_card(
-                &slice,
-                &session,
-                project_names,
-                rules,
-                lang,
-            ));
+            out.push(build_slice_card(&slice, &session, project_names, rules));
         }
     }
     Ok(out)
@@ -594,7 +588,7 @@ fn build_workbench(
         .collect();
     let rules = store.rules()?;
     let lang = state.report_language(&[])?;
-    let slices = map_slice_cards(store, slice_rows, &project_names, &rules, lang)?;
+    let slices = map_slice_cards(store, slice_rows, &project_names, &rules)?;
 
     let projects = project_rows
         .into_iter()
@@ -633,20 +627,17 @@ pub fn project_workbench(
     let project = ProjectDto::from(summary);
 
     let all_rules = store.rules()?;
-    let lang = state.report_language(&[])?;
     let slices = map_slice_cards(
         &store,
         store.slices_for_project(project_id, since_date.as_deref(), until_date.as_deref())?,
         &project_names,
         &all_rules,
-        lang,
     )?;
     let suggested_slices = map_slice_cards(
         &store,
         store.suggested_slices_for_project(project_id)?,
         &project_names,
         &all_rules,
-        lang,
     )?;
     let rules = all_rules
         .into_iter()
@@ -688,7 +679,16 @@ pub fn slice_detail(state: tauri::State<'_, AppState>, slice_id: i64) -> CmdResu
     let rules = store.rules()?;
     let lang = state.report_language(&[])?;
     let cfg = state.load_config()?;
-    let card = build_slice_card(&slice, &session, &project_names, &rules, lang);
+    let card = build_slice_card(&slice, &session, &project_names, &rules);
+    let digest_outdated = material::digest_outdated(
+        &store,
+        &Local,
+        slice.clone(),
+        session.clone(),
+        &cfg.budgets(),
+        lang,
+        Utc::now(),
+    )?;
 
     let dehydrated_chars = dehydrate_slice(&store, &session, &slice, &Local)?
         .text()
@@ -766,6 +766,7 @@ pub fn slice_detail(state: tauri::State<'_, AppState>, slice_id: i64) -> CmdResu
             .map(|t| t.to_rfc3339()),
         digest,
         digest_model,
+        digest_outdated,
         turns,
     })
 }

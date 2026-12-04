@@ -12,6 +12,7 @@ use regex::Regex;
 use sha2::{Digest as _, Sha256};
 
 use crate::digest::hex;
+use crate::prompt_library::{KIND_MONTHLY, KIND_WEEKLY};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum AnchorExportMode {
@@ -85,28 +86,31 @@ pub fn format_anchors(markdown: &str, mode: AnchorExportMode) -> String {
     }
 }
 
-pub fn default_daily_export_path(base_dir: &Path, date: &str) -> PathBuf {
-    base_dir.join("daily").join(format!("{date}.md"))
+/// What a default export path is for: a report of a kind, or a project page's roll-up.
+pub enum ExportTarget<'a> {
+    /// A daily, weekly or monthly report (`KIND_*`), named by its period key.
+    Report(&'a str),
+    /// A project page's roll-up, named by the project and its period key.
+    Project(&'a str),
 }
 
-pub fn default_weekly_export_path(base_dir: &Path, week: &str) -> PathBuf {
-    base_dir.join("weekly").join(format!("{week}.md"))
-}
-
-pub fn default_monthly_export_path(base_dir: &Path, month: &str) -> PathBuf {
-    base_dir.join("monthly").join(format!("{month}.md"))
-}
-
-pub fn default_project_export_path(
-    base_dir: &Path,
-    project_name: &str,
-    period_key: &str,
-) -> PathBuf {
-    let safe_project = project_name.replace(['/', '\\'], "-");
-    base_dir
-        .join("projects")
-        .join(safe_project)
-        .join(format!("{period_key}-summary.md"))
+/// Where an export goes when the user picks no file: `<base>/<kind>/<period>.md` for reports,
+/// `<base>/projects/<project>/<period>-summary.md` for a project page.
+pub fn default_export_path(base_dir: &Path, target: ExportTarget, period_key: &str) -> PathBuf {
+    match target {
+        ExportTarget::Report(kind) => {
+            let folder = match kind {
+                KIND_WEEKLY => "weekly",
+                KIND_MONTHLY => "monthly",
+                _ => "daily",
+            };
+            base_dir.join(folder).join(format!("{period_key}.md"))
+        }
+        ExportTarget::Project(name) => base_dir
+            .join("projects")
+            .join(name.replace(['/', '\\'], "-"))
+            .join(format!("{period_key}-summary.md")),
+    }
 }
 
 /// Export `markdown` to `target_path`, returning `Conflict` if `target_path` exists and was modified externally.
@@ -182,6 +186,7 @@ fn save_manifest(path: &Path, manifest: &BTreeMap<String, String>) -> Result<()>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::prompt_library::KIND_DAILY;
 
     #[test]
     fn formats_anchors_for_keep_strip_and_footnotes() {
@@ -202,7 +207,11 @@ mod tests {
         let root = std::env::temp_dir().join(format!("aj-export-test-{}", std::process::id()));
         std::fs::remove_dir_all(&root).ok();
         let data_dir = root.join("data");
-        let out_path = default_daily_export_path(&root.join("WorkJournal"), "2026-11-16");
+        let out_path = default_export_path(
+            &root.join("WorkJournal"),
+            ExportTarget::Report(KIND_DAILY),
+            "2026-11-16",
+        );
 
         // Initial export writes the file cleanly.
         let first = export_markdown(

@@ -18,7 +18,7 @@ use anyhow::{bail, Result};
 use chrono::{Datelike, TimeZone};
 use sha2::{Digest as _, Sha256};
 
-use crate::anchors::{self, AnchorCheck};
+use crate::anchors::AnchorCheck;
 use crate::digest;
 use crate::engine::Engine;
 use crate::manifest::{self, project_key, CurrentInputs, ProjectEntry};
@@ -518,6 +518,7 @@ where
             failures.join("; ")
         );
     }
+    report_io::verify_sections(&mut sections, &collected.materials, &mut result.anchors);
 
     let all_sections = match &base {
         None => sections,
@@ -542,12 +543,7 @@ where
             structure::splice_sections(&b.sections, &sections, &removed_names)
         }
     };
-    let (markdown, check) = anchors::verify(
-        &structure::compose_report(&title, &all_sections),
-        &material::valid_anchors(&collected.materials),
-    );
-    result.anchors = check;
-    result.markdown = markdown;
+    result.markdown = structure::compose_report(&title, &all_sections);
     result.projects_written = expected;
 
     let new_manifest = report_io::new_manifest(

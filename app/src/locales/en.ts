@@ -599,6 +599,8 @@ export const en = {
     digestTimeUnknown: "time not recorded",
     digestOtherModel: (current: string) =>
       `Generating with ${current} will digest this slice again.`,
+    digestOutdated:
+      "The next report will digest this slice again: its record or the digest format changed since.",
     goal: "Goal:",
     decisions: "Decisions:",
     findings: "Findings:",
@@ -1173,6 +1175,12 @@ export const en = {
     sessions: (n: number) => `Sessions (${n})`,
     rules: (n: number) => `Assignment rules (${n})\u2026`,
     selectProject: "Select a project from the sidebar.",
+    selectPeriod: (mode: string): string =>
+      mode === "monthly"
+        ? "Select a month from the sidebar."
+        : mode === "weekly"
+          ? "Select a week from the sidebar."
+          : "Select a day from the sidebar.",
     dismiss: "Dismiss",
   },
 

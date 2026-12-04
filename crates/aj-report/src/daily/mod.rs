@@ -17,7 +17,7 @@ use anyhow::{bail, Result};
 use chrono::TimeZone;
 use sha2::{Digest as _, Sha256};
 
-use crate::anchors::{self, AnchorCheck};
+use crate::anchors::AnchorCheck;
 use crate::brief::{self, CachedBrief};
 use crate::digest::{self, StoredDigest};
 use crate::engine::Engine;
@@ -259,13 +259,7 @@ where
     };
 
     // ---- Verify, assemble and save -----------------------------------------
-    for section in &mut written {
-        let sources = targets.iter().filter(|m| m.project_name == section.project);
-        let (body, check) = anchors::verify(&section.body, &material::valid_anchors(sources));
-        section.body = body;
-        result.anchors.total += check.total;
-        result.anchors.invalid += check.invalid;
-    }
+    report_io::verify_sections(&mut written, &targets, &mut result.anchors);
     let all_sections = match &base {
         None => written,
         Some(b) => {

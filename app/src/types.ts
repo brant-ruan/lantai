@@ -1,3 +1,5 @@
+// Types of the data the Tauri commands send and receive; they mirror the Rust DTOs.
+
 export interface ScanResult {
   filesSeen: number;
   filesParsed: number;
@@ -71,7 +73,7 @@ export type ReportWarning =
   | { kind: "noPreviousVersion" }
   | { kind: "weeksWithoutReport"; weeks: string[] };
 
-export interface WeeklyResult {
+export interface PeriodResult {
   slicesUsed: number;
   projectsWritten: string[];
   sectionsKept: number;
@@ -113,7 +115,6 @@ export interface SliceCard {
   ignored: boolean;
   sessionIgnored: boolean;
   ignoreState: "inherit" | "ignored" | "included";
-  hasDigest: boolean;
   /** When the slice's last turn ended (RFC 3339); recent slices are still live. */
   endedAt: string;
 }
@@ -235,7 +236,16 @@ export interface SliceDetail {
   digestModel: ModelRef | null;
   /** When `digest` was written (ISO 8601); null when unknown (before Lantai recorded it). */
   digestGeneratedAt: string | null;
+  /** The next report writes the digest again even with the model that wrote it. */
+  digestOutdated: boolean;
   turns: TurnDetail[];
+}
+
+/** A slice background pre-digest may digest (`predigest_candidates`). */
+export interface PreDigestCandidate {
+  sliceId: number;
+  agent: string;
+  endedAt: string;
 }
 
 /** An engine name as stored with a digest, and the model aliases that produce it now. */
@@ -373,7 +383,7 @@ export interface RemovedLines {
   lines: string[];
 }
 
-export interface DailyReportState {
+export interface ReportState {
   estimate: DailyEstimate;
   meta: ReportMeta | null;
   versions: ReportVersion[];

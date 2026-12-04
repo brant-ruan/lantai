@@ -183,13 +183,13 @@ pub fn provider_presets() -> Vec<ProviderPresetDto> {
         .collect()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn model_settings(state: tauri::State<'_, AppState>) -> CmdResult<ModelSettingsDto> {
     let cfg = state.load_config()?;
     Ok(settings_dto(&state, &cfg))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_provider(
     state: tauri::State<'_, AppState>,
     original_name: Option<String>,
@@ -208,7 +208,7 @@ pub fn save_provider(
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_provider(
     state: tauri::State<'_, AppState>,
     name: String,
@@ -239,7 +239,7 @@ pub fn save_model(
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_model(
     state: tauri::State<'_, AppState>,
     alias: String,
@@ -247,7 +247,7 @@ pub fn delete_model(
     modify(&state, |cfg| cfg.remove_model(&alias))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn set_default_model(
     state: tauri::State<'_, AppState>,
     alias: String,

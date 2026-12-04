@@ -32,7 +32,7 @@ pub fn data_files(dir: &Path) -> DataFiles<'_> {
 pub struct AppState {
     pub data_dir: PathBuf,
     pub export_dir: PathBuf,
-    /// Running report generations, keyed by report scope (see `cmd_report::job_key`),
+    /// Running report generations, keyed by report scope (a date, week or month key; see `report_jobs`),
     /// each with its own cancellation flag.
     pub report_jobs: Mutex<HashMap<String, Arc<AtomicBool>>>,
     /// Serializes read-modify-write cycles on `config.toml` / `secrets.toml`.

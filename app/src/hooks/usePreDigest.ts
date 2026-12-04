@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { useT } from "../i18n";
-import type { AgentSource, DayWorkbench } from "../types";
+import type { AgentSource, DayWorkbench, PreDigestCandidate } from "../types";
 import { errorText } from "../errors";
 
 export interface PreDigestInputs {
@@ -40,14 +40,33 @@ export function usePreDigest({ allowed, workbench, engine, refreshDailyView, run
     return () => window.clearInterval(id);
   }, []);
 
+  // The day's slices that still need a digest, judged by the backend as generating would judge
+  // them for the model pre-digest uses (an outdated digest counts as none). Fetched again
+  // whenever the day's view is refreshed.
+  const [pendingSlices, setPendingSlices] = useState<{
+    date: string;
+    slices: PreDigestCandidate[];
+  } | null>(null);
+  useEffect(() => {
+    if (agents.size === 0 || !workbench) return;
+    let stale = false;
+    const date = workbench.date;
+    api
+      .predigestCandidates(date, engine || null)
+      .then((slices) => !stale && setPendingSlices({ date, slices }))
+      .catch(() => !stale && setPendingSlices(null));
+    return () => {
+      stale = true;
+    };
+  }, [agents, workbench, engine]);
+
   useEffect(() => {
     if (agents.size === 0 || paused || !allowed || digesting || !workbench) return;
+    if (pendingSlices?.date !== workbench.date) return;
     // Slices whose session may still be growing are left for later: a digest made now
     // would be outdated by the next turn.
     const quietMs = workbench.quietMinutes * 60_000;
-    const candidates = workbench.slices.filter(
-      (s) => !s.ignored && !s.hasDigest && agents.has(s.agent),
-    );
+    const candidates = pendingSlices.slices.filter((s) => agents.has(s.agent));
     const pending = candidates.find((s) => clock - Date.parse(s.endedAt) >= quietMs);
     if (!pending) {
       setIdleStatus(
@@ -60,11 +79,11 @@ export function usePreDigest({ allowed, workbench, engine, refreshDailyView, run
     const timer = window.setTimeout(() => {
       void (async () => {
         setDigesting(true);
-        setIdleStatus(t.running(pending.id));
+        setIdleStatus(t.running(pending.sliceId));
         try {
-          await api.digestSliceNow(pending.id, engine || null);
+          await api.digestSliceNow(pending.sliceId, engine || null);
           await refreshDailyView(workbench.date);
-          setIdleStatus(t.cached(pending.id));
+          setIdleStatus(t.cached(pending.sliceId));
         } catch (err) {
           setIdleStatus(t.paused(errorText(err)));
           setPaused(true);
@@ -74,7 +93,7 @@ export function usePreDigest({ allowed, workbench, engine, refreshDailyView, run
       })();
     }, 2500);
     return () => window.clearTimeout(timer);
-  }, [agents, paused, allowed, digesting, workbench, engine, refreshDailyView, clock, t]);
+  }, [agents, paused, allowed, digesting, workbench, pendingSlices, engine, refreshDailyView, clock, t]);
 
   /** Apply new agent settings; a paused pre-digest gets another chance. */
   const updateAgentSources = (next: AgentSource[]) => {
@@ -83,5 +102,13 @@ export function usePreDigest({ allowed, workbench, engine, refreshDailyView, run
     if (!next.some((a) => a.preDigest)) setIdleStatus(null);
   };
 
-  return { agentSources, updateAgentSources, idleStatus, digesting, setDigesting };
+  return {
+    agentSources,
+    updateAgentSources,
+    /** Show fresh counts (after a scan) without touching the settings or a pause. */
+    reloadAgentSources: setAgentSources,
+    idleStatus,
+    digesting,
+    setDigesting,
+  };
 }

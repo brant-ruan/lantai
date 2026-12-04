@@ -1,3 +1,6 @@
+// Settings > Prompts: report prompts to add, edit and set as default, and the program's internal
+// prompts shown read only.
+
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../../api";
 import { useLanguage } from "../../i18n";

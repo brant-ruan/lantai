@@ -1,3 +1,5 @@
+// Settings > About: the About text in the interface language, with version and links.
+
 import { getVersion } from "@tauri-apps/api/app";
 import { useEffect, useRef, useState } from "react";
 import defaultIcon from "../../../src-tauri/icons/128x128@2x.png";

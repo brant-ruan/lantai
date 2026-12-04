@@ -1,3 +1,5 @@
+// Entry point: mounts the app inside the database gate and the language provider.
+
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { App } from "./App";

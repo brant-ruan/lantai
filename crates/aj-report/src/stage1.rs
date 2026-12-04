@@ -184,10 +184,13 @@ pub(crate) fn record_outcome(
         result.parts_cached += outcome.parts_cached;
     }
     match (&outcome.stored, &outcome.error) {
-        (_, Some(e)) => result.warnings.push(Warning::DigestFailed {
+        (StoredDigest::Raw { .. }, Some(e)) => result.warnings.push(Warning::DigestFailed {
             slice_id: m.slice.id,
             error: e.clone(),
         }),
+        // Only the merge failed: the parts were combined without the model, which reads as a
+        // digest, not a raw record. It is not cached, so the next run retries the merge.
+        (StoredDigest::Summary(_), Some(_)) => result.digests_generated += 1,
         (StoredDigest::Raw { .. }, None) => result.digests_passthrough += 1,
         (StoredDigest::Summary(_), None) if outcome.incremental => result.digests_incremental += 1,
         (StoredDigest::Summary(_), None) => result.digests_generated += 1,

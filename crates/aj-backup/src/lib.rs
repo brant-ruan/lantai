@@ -205,6 +205,14 @@ pub fn restore(data: &DataFiles, archive: &Path, now: DateTime<Utc>) -> Result<R
             "the backup's database is at schema {version} but this Lantai knows {SCHEMA_VERSION}"
         );
     }
+    // An empty or damaged database reads as schema 0, which opening would fill with an empty
+    // schema and the restore would then put in place of the user's data.
+    if version != manifest.schema_version {
+        bail!(
+            "the backup's database is at schema {version} but its manifest says {}; the archive is damaged",
+            manifest.schema_version
+        );
+    }
     {
         Store::migrate(&incoming).context("the backup's database cannot be upgraded")?;
         let store = Store::open(&incoming).context("the backup's database cannot be opened")?;
@@ -475,6 +483,38 @@ mod tests {
         zip.finish().unwrap();
         let err = read_manifest(&newer).unwrap_err().to_string();
         assert!(err.contains("update Lantai"), "{err}");
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn restore_refuses_a_database_that_does_not_match_its_manifest() {
+        let root = temp_dir("mismatch");
+        let dir = root.join("data");
+        std::fs::create_dir_all(&dir).unwrap();
+        Store::open(&dir.join("journal.sqlite"))
+            .unwrap()
+            .create_project("kept", None)
+            .unwrap();
+        let archive = root.join("empty-db.zip");
+        let mut zip = ZipWriter::new(File::create(&archive).unwrap());
+        zip.start_file(MANIFEST, SimpleFileOptions::default())
+            .unwrap();
+        let manifest = Manifest {
+            format: FORMAT,
+            app_version: "0.6.0".into(),
+            schema_version: SCHEMA_VERSION,
+            created_at: "2026-12-04T00:00:00Z".into(),
+            database: "journal.sqlite".into(),
+            files: vec![],
+        };
+        serde_json::to_writer(&mut zip, &manifest).unwrap();
+        // A zero-byte database entry reads as schema 0.
+        zip.start_file("journal.sqlite", SimpleFileOptions::default())
+            .unwrap();
+        zip.finish().unwrap();
+        let err = restore(&data(&dir), &archive, Utc::now()).unwrap_err();
+        assert!(err.to_string().contains("damaged"), "{err}");
+        assert_eq!(projects(&dir), vec!["kept".to_string()]);
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

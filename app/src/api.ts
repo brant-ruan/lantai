@@ -1,7 +1,10 @@
+// Typed wrappers around every Tauri command the front end calls; the only place that invokes them.
+
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   BackupInfo,
+  PreDigestCandidate,
   DatabaseStatus,
   UpgradedDatabase,
   CliToolStatus,
@@ -17,7 +20,7 @@ import type {
   AppIcon,
   BatchPlan,
   BatchStatusResult,
-  DailyReportState,
+  ReportState,
   HumanMove,
   HumanNewPlace,
   HumanScope,
@@ -43,7 +46,7 @@ import type {
   ReportType,
   PeriodMode,
   RollupGranularity,
-  WeeklyResult,
+  PeriodResult,
   WeeksResponse,
   ProjectWorkbench,
   ProjectsOverview,
@@ -236,16 +239,8 @@ export const api = {
   setMenuLabels: (labels: Record<string, string>) =>
     invoke<void>("set_menu_labels", { labels }),
 
-  getDailyReportState: (
-    date: string,
-    project: string | null,
-    engine: string | null,
-  ) =>
-    invoke<DailyReportState>("get_daily_report_state", {
-      date,
-      project,
-      engine,
-    }),
+  getDailyReportState: (date: string, engine: string | null) =>
+    invoke<ReportState>("get_daily_report_state", { date, engine }),
   getProjectRollup: (params: {
     projectId: number;
     periodKey: string;
@@ -255,10 +250,13 @@ export const api = {
   }) => invoke<ProjectRollup>("get_project_rollup", params),
   digestSliceNow: (sliceId: number, engine: string | null) =>
     invoke<StoredDigest>("digest_slice_now", { sliceId, engine }),
+  /** Slices of a day with no digest `engine` would reuse, as generating would judge them. */
+  predigestCandidates: (date: string, engine: string | null) =>
+    invoke<PreDigestCandidate[]>("predigest_candidates", { date, engine }),
   getWeeklyReportState: (week: string, engine: string | null) =>
-    invoke<DailyReportState>("get_weekly_report_state", { week, engine }),
+    invoke<ReportState>("get_weekly_report_state", { week, engine }),
   getMonthlyReportState: (month: string, engine: string | null) =>
-    invoke<DailyReportState>("get_monthly_report_state", { month, engine }),
+    invoke<ReportState>("get_monthly_report_state", { month, engine }),
   generatePeriodReport: (
     mode: PeriodMode,
     key: string,
@@ -266,17 +264,17 @@ export const api = {
   ) => {
     switch (mode) {
       case "daily":
-        return invoke<DailyResult>("generate_daily_report", { date: key, project: null, ...options });
+        return invoke<DailyResult>("generate_daily_report", { date: key, ...options });
       case "weekly":
-        return invoke<WeeklyResult>("generate_weekly_report", { week: key, ...options });
+        return invoke<PeriodResult>("generate_weekly_report", { week: key, ...options });
       case "monthly":
-        return invoke<WeeklyResult>("generate_monthly_report", { month: key, ...options });
+        return invoke<PeriodResult>("generate_monthly_report", { month: key, ...options });
     }
   },
   /** Cancel the job of a period: a date or a week key. */
-  cancelReportGeneration: (period: string, project: string | null = null) =>
-    invoke<void>("cancel_report_generation", { period, project }),
-  /** Keys (a date, a week key, or "date|project") of report jobs running in the backend. */
+  cancelReportGeneration: (period: string) =>
+    invoke<void>("cancel_report_generation", { period }),
+  /** Keys (a date, week or month key) of report jobs running in the backend. */
   runningReportJobs: () => invoke<string[]>("running_report_jobs"),
   saveReportEdit: (params: {
     reportType: ReportType;
@@ -288,7 +286,6 @@ export const api = {
       reportType: params.reportType,
       periodKey: params.periodKey,
       projectId: params.projectId,
-      project: null,
       markdown: params.markdown,
     }),
   setReportStatus: (params: {
@@ -301,7 +298,6 @@ export const api = {
       reportType: params.reportType,
       periodKey: params.periodKey,
       projectId: params.projectId,
-      project: null,
       status: params.status,
     }),
   planBatch: (reportType: PeriodMode, periodKeys: string[], includeFinal: boolean) =>
@@ -318,7 +314,6 @@ export const api = {
       reportType: params.reportType,
       periodKey: params.periodKey,
       projectId: params.projectId,
-      project: null,
       versionId: params.versionId,
     }),
   exportReport: (params: {
@@ -329,7 +324,7 @@ export const api = {
     customPath: string | null;
     anchorMode: "keep" | "footnotes" | "strip";
     force: boolean;
-  }) => invoke<ExportResult>("export_daily_report", params),
+  }) => invoke<ExportResult>("export_report", params),
   /** Asks where to save; `null` when the user cancels. */
   exportBackup: (prompt: string) => invoke<BackupInfo | null>("export_backup", { prompt }),
   /** Asks for a backup file and describes it; `null` when the user cancels. */

@@ -300,7 +300,7 @@ impl Store {
     ) -> Result<Vec<ReportSummaryRow>> {
         let mut stmt = self.conn.prepare(
             "SELECT r.period_key, r.status, COUNT(v.id),
-                    MAX(v.origin = 'user_edit'),
+                    MAX(v.origin = ?4),
                     MAX(v.id = r.current_version_id AND v.input_manifest_json IS NOT NULL)
              FROM reports r
              JOIN report_versions v ON v.report_id = r.id
@@ -313,15 +313,18 @@ impl Store {
              ORDER BY r.period_key",
         )?;
         let rows = stmt
-            .query_map(params![since_key, until_key, report_type], |r| {
-                Ok(ReportSummaryRow {
-                    period_key: r.get(0)?,
-                    status: r.get(1)?,
-                    versions: r.get::<_, i64>(2)? as u64,
-                    edited: r.get::<_, i64>(3)? != 0,
-                    has_manifest: r.get::<_, i64>(4)? != 0,
-                })
-            })?
+            .query_map(
+                params![since_key, until_key, report_type, ReportOrigin::UserEdit],
+                |r| {
+                    Ok(ReportSummaryRow {
+                        period_key: r.get(0)?,
+                        status: r.get(1)?,
+                        versions: r.get::<_, i64>(2)? as u64,
+                        edited: r.get::<_, i64>(3)? != 0,
+                        has_manifest: r.get::<_, i64>(4)? != 0,
+                    })
+                },
+            )?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(rows)
     }

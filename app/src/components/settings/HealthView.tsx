@@ -1,3 +1,5 @@
+// Settings > System: local corpus statistics and each source adapter's parse health.
+
 import { useT } from "../../i18n";
 import type { Diagnostics } from "../../types";
 

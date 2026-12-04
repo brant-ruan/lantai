@@ -211,6 +211,37 @@ pub fn pending_from_other_engine(materials: &[Material], engine_name: &str) -> u
         .count()
 }
 
+/// Whether the slice's cached digest (in `language`) would be written again by the engine that
+/// wrote it: its record, note or the digest prompt changed since, or an incremental digest waits
+/// for its full refresh. A switch to another model is not counted here. `false` without a digest.
+pub fn digest_outdated<Tz: TimeZone>(
+    store: &Store,
+    tz: &Tz,
+    slice: SliceRow,
+    session: SessionRow,
+    budgets: &Budgets,
+    language: &'static Language,
+    now: DateTime<Utc>,
+) -> Result<bool>
+where
+    Tz::Offset: std::fmt::Display,
+{
+    let Some(engine_name) = slice.digest_engine.clone() else {
+        return Ok(false);
+    };
+    if slice.digest_json.is_none() || slice.digest_language.as_deref() != Some(language.tag) {
+        return Ok(false);
+    }
+    let projects = candidate_projects(store)?;
+    let ctx = MaterialContext {
+        engine_name: &engine_name,
+        language,
+        budgets,
+        now,
+    };
+    Ok(build_one(store, tz, slice, session, &projects, &ctx)?.is_some_and(|m| m.digest.is_none()))
+}
+
 /// Gather the slices of a day that take part in the report, with cached digests attached.
 pub fn collect<Tz: TimeZone>(
     store: &Store,
@@ -244,6 +275,24 @@ where
         out.materials.push(material);
     }
     Ok(out)
+}
+
+/// The slices of a day that take part in reports and have no digest `ctx`'s engine would reuse:
+/// what background pre-digest works through, judged as generating would judge them.
+pub fn pending_digests<Tz: TimeZone>(
+    store: &Store,
+    tz: &Tz,
+    date: &str,
+    ctx: &MaterialContext,
+) -> Result<Vec<Material>>
+where
+    Tz::Offset: std::fmt::Display,
+{
+    Ok(collect(store, tz, date, None, ctx)?
+        .materials
+        .into_iter()
+        .filter(|m| m.digest.is_none())
+        .collect())
 }
 
 /// Slice ID to the turn indexes it contains: the set of anchors a report may use.

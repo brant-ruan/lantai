@@ -10,7 +10,8 @@
 //! Nothing here touches the database: cached parts come in with the input, and the
 //! parts to persist go out with the outcome.
 
-use aj_core::dehydrate::{join_turns, truncate_middle, DehydratedTurn};
+use aj_adapter::text::truncate_middle;
+use aj_core::dehydrate::{join_turns, DehydratedTurn};
 
 use crate::chunk::plan_chunks;
 use crate::digest::{

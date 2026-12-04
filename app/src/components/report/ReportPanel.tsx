@@ -1,3 +1,6 @@
+// The report panel of a day, week or month: generate and update, versions and compare, edit,
+// status, export, and the human notes drawn over the report.
+
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   MarkdownReport,
@@ -6,12 +9,12 @@ import {
 } from "../../anchors";
 import type {
   GenStage,
-  DailyReportState,
+  ReportState,
   ExportResult,
   PromptOption,
   ReportVersion,
-  ReportWarning,
 } from "../../types";
+import type { GenerationWarnings } from "../../hooks/useGenerationWarnings";
 import { writerName } from "../../modelName";
 import { CopyButton } from "../CopyButton";
 import { MoreMenu } from "../DropdownMenu";
@@ -39,7 +42,7 @@ interface ReportPanelProps {
   kind?: "daily" | "weekly" | "monthly";
   scopeKey: string;
   workspaceSwitcher?: React.ReactNode;
-  reportState: DailyReportState | null;
+  reportState: ReportState | null;
   prompts: PromptOption[];
   engines: string[];
   /** Null when no model is configured. */
@@ -51,7 +54,7 @@ interface ReportPanelProps {
   generating: boolean;
   genStage: GenStage | null;
   /** What the latest generation of this period worked around, shown above the report. */
-  warnings?: ReportWarning[];
+  generationWarnings?: GenerationWarnings;
   onDismissWarnings?: () => void;
   /** `update` rewrites only the projects whose material changed since the current version. */
   onGenerate: (update?: boolean) => Promise<void>;
@@ -104,7 +107,7 @@ export function ReportPanel({
   onSelectEngine,
   generating,
   genStage,
-  warnings = [],
+  generationWarnings,
   onDismissWarnings,
   onGenerate,
   onCancel,
@@ -538,9 +541,12 @@ export function ReportPanel({
           {mode === "preview" && (
             <div className="report-document">
               {unreportedBanner}
-              {!generating && (
+              {!generating && generationWarnings && (
+                generationWarnings.versionId === null ||
+                generationWarnings.versionId === currentVersion?.id
+              ) && (
                 <GenerationNotice
-                  warnings={warnings}
+                  warnings={generationWarnings.warnings}
                   onOpenSlice={(id) => onSelectAnchor(id)}
                   onDismiss={() => onDismissWarnings?.()}
                 />

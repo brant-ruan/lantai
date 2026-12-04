@@ -1,3 +1,5 @@
+// Confirming the deletion of a model alias or provider.
+
 import { ConfirmModal } from "../../ConfirmModal";
 import { useT } from "../../../i18n";
 

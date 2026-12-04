@@ -181,3 +181,22 @@ fn several_folders_each_keep_their_own_copy() {
     std::fs::remove_dir_all(&a).ok();
     std::fs::remove_dir_all(&b).ok();
 }
+
+#[test]
+fn a_folder_that_fails_does_not_stop_the_others() {
+    let good = data_dir("fail-good");
+    let bad = good.join("bad");
+    std::fs::create_dir_all(&bad).unwrap();
+    std::fs::write(bad.join("opencode.db"), "not a database").unwrap();
+    let adapter = OpenCodeAdapter::new(vec![bad.clone(), good.join("src")], &good.join("cache"));
+    assert_eq!(adapter.discover().unwrap().len(), 3);
+    let probe = adapter.probe().unwrap();
+    assert!(matches!(
+        probe.reason,
+        Some(aj_adapter::CompatReason::ProbeFailed(_))
+    ));
+    // Alone, the failing folder still fails.
+    let alone = OpenCodeAdapter::new(vec![bad], &good.join("cache2"));
+    assert!(alone.discover().is_err());
+    std::fs::remove_dir_all(&good).ok();
+}

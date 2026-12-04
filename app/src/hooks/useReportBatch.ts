@@ -17,7 +17,7 @@ interface BatchInputs {
   startJob: (key: string, stage: GenStage, keepStage?: boolean) => void;
   finishJob: (key: string) => void;
   refreshAfterReport: (type: PeriodMode, key: string) => Promise<void>;
-  setWarnings: (key: string, warnings: ReportWarning[]) => void;
+  setWarnings: (key: string, warnings: ReportWarning[], versionId: number | null) => void;
   refreshCurrent: () => Promise<void>;
 }
 
@@ -179,13 +179,13 @@ export function useReportBatch(inputs: BatchInputs) {
           ownsJob = true;
           activeKeys.current.add(key);
           cur.startJob(key, reportType === "monthly" ? "stage2" : "stage1", true);
-          cur.setWarnings(key, []);
+          cur.setWarnings(key, [], null);
           const result = await api.generatePeriodReport(reportType, key, {
             prompt: prompt || null,
             engine: engine || null,
             update,
           });
-          cur.setWarnings(key, result.warnings);
+          cur.setWarnings(key, result.warnings, result.versionId);
           if (result.updated) updated += 1;
           else generated += 1;
         } catch (err) {

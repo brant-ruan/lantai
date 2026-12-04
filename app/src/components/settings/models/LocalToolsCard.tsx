@@ -1,3 +1,5 @@
+// Settings > Models: finding local agent CLIs (Claude Code, Codex CLI) and adding them as providers.
+
 import { useState } from "react";
 import { api } from "../../../api";
 import { InfoTip } from "../../InfoTip";

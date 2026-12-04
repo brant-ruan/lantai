@@ -1,3 +1,5 @@
+// Settings > Appearance: choosing the app icon shown in the Dock.
+
 import { useEffect, useState } from "react";
 import { api } from "../../api";
 import { useT } from "../../i18n";

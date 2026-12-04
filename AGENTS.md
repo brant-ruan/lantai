@@ -123,8 +123,15 @@ What the code does not make obvious. The design behind each is in the spec.
   display form (`versions::display_text`). Stage 1's worker pool is `stage1.rs`;
   only the main thread touches the database. Titles come from `structure::report_title` (rewritten
   on validation and on read; the model's title is dropped); weekly and monthly stats lines (`> `)
-  come from `report_io::stats_line`. Daily generation checks each new section's anchors against that
-  project's slices before splicing in sections kept by Update.
+  come from `report_io::stats_line`. Every kind checks each new section's anchors against that
+  project's slices only (`report_io::verify_sections`) before splicing in sections kept by Update.
+  What a generation worked around is a typed `aj_report::Warning`; the app shows the ones a
+  reader needs (`components/report/generationWarnings.ts`, `hooks/useGenerationWarnings.ts`) above
+  the version that generation wrote, until dismissed. Kind marks a model copies from its material
+  (`[decision]`) are removed by `structure::strip_marks` before validation. Saving a generated
+  version sets a final report back to draft in the same transaction
+  (`Store::save_report_version`); user edits and restores keep the status, so never reset it in
+  a shell.
 - **Prompts:** built-in prompts are synced into the database at startup; once a user edits one it
   becomes theirs and is no longer overwritten. Which prompts a language offers (its own plus the
   built-in language's) and which are defaults are `prompt_library::offered` and `default_ids`.
@@ -202,8 +209,9 @@ What the code does not make obvious. The design behind each is in the spec.
   slices moving to another date inherit ignore state and project override. The front end's
   `hooks/useDateRollover.ts` refreshes "today" on the hour (the app lives in the Dock and would
   otherwise stay on an old date).
-- **Parallel generation:** `AppState.report_jobs` has one job per key (date, `date|project`, week
-  key, month key), each with its own cancel flag; `report-progress` events carry the key.
+- **Parallel generation:** `AppState.report_jobs` has one job per key (date, week key, month key),
+  each with its own cancel flag; `report-progress` events carry the key. The registry and the job
+  thread are `app/src-tauri/src/report_jobs.rs`; what report commands send is `report_dto.rs`.
   `Store::open` sets a 15-second `busy_timeout` so concurrent writers wait.
 - **Sidebar report batches:** `useReportBatch` owns each view's selection and queue, and
   `aj_report::batch` plans from the same inputs as single reports. Monthly generation requires
@@ -219,8 +227,10 @@ What the code does not make obvious. The design behind each is in the spec.
   sharing `aj-report/src/process.rs` with finding local tools). Codex's switches go through
   `--disable` and `--strict-config`, which fail on an unknown name: keep it that way (fail
   closed), and after a CLI update run `cargo test -p aj-report -- --ignored tool_audit` and
-  refresh the README table from its output. Codex echoes the prompt on stderr, so its errors keep
-  only error lines. Engine error text is sorted by `aj_report::diagnose`; when changing an
+  refresh the README table from its output. Codex echoes the prompt on stderr, so its errors (and
+  the check for a refused model list) look at error lines only. Codex calls pass a saved model list
+  (`codex_cli::catalog_path`, in the runner folder) with `model_catalog_json`; it also fixes each
+  model's tool settings until Fetch models saves it again, and the tool audit runs without it. Engine error text is sorted by `aj_report::diagnose`; when changing an
   engine's error messages, keep its markers (`COMMAND_NOT_FOUND`) and its tests.
 - **Packaging:** `npm run build:app` (in `app/`) builds only the `.app` and copies it to `build/`
   (ignored). Tauri's `beforeBuildCommand` runs `scripts/bundle-cli.sh`, which builds `aj` and
@@ -313,8 +323,8 @@ What the code does not make obvious. The design behind each is in the spec.
   components and no end-to-end runs: note placement and copying (`components/human/layout.ts`,
   `journalMarkdown.ts`, shared data in `fixture.ts` and `testing.ts`), where dragged notes land
   (`components/human/noteDrop.ts`, kept apart from the DOM work in `hooks/useNoteDrag.ts` for
-  this), and assignment menus (`projectOptions.ts`). Logic worth a test moves into a pure
-  module first.
+  this), assignment menus (`projectOptions.ts`) and which generation warnings show
+  (`components/report/generationWarnings.ts`). Logic worth a test moves into a pure module first.
 - **Tauri commands** that touch the database or call a model are `#[tauri::command(async)]` or
   `async fn`: synchronous commands run on the main thread in Tauri v2, and a query or a wait on the
   write lock (`busy_timeout` of 15 seconds) would freeze the UI. Only commands that need the main

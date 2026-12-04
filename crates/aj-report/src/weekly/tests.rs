@@ -94,11 +94,13 @@ fn writes_one_section_per_project_with_program_statistics() {
 
     assert_eq!(r.slices_used, 4);
     assert_eq!(engine.call_count(), 2, "one request per project");
+    // [#S99] does not exist, and lib's [#S3] is one of app's slices: each section is checked
+    // against its own project's slices only.
     assert_eq!(
         r.anchors,
         AnchorCheck {
             total: 4,
-            invalid: 1
+            invalid: 2
         }
     );
     assert!(

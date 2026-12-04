@@ -183,7 +183,7 @@ Agent logs hold private code, file paths and sometimes secrets. Lantai treats th
 
 ## Get started
 
-**Requirements:** macOS 11 or later, on Apple silicon or Intel · a model: any OpenAI-compatible API, a local model server, or a signed-in [Claude Code](https://docs.anthropic.com/en/docs/claude-code).
+**Requirements:** macOS 11 or later, on Apple silicon or Intel · a model: any OpenAI-compatible API, a local model server, or a signed-in [Claude Code](https://docs.anthropic.com/en/docs/claude-code) or [Codex CLI](https://github.com/openai/codex).
 
 ### Desktop app
 
@@ -252,7 +252,7 @@ aj search <terms...> [--layer reports|sessions] [--project ...] [--agent ...]   
 aj note <session> "text"         Attach a one-line note (highest priority in reports)
 aj ignore | include <session>    Exclude a session from reports, or bring it back
 aj project new <name> [--path dir] [--remote repo] [--regex re] [--auto]
-aj project list | candidates | rename | describe | delete
+aj project list | candidates | rename | describe | archive | unarchive | delete
 aj rule list | add | rm | auto   Manage assignment rules (--auto files without asking)
 aj accept [--date ...] [--all]   Accept assignment suggestions
 aj assign <project|none> <session...>   Assign by hand; target S12 to change one day only

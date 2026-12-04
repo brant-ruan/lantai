@@ -71,7 +71,9 @@ crates/
   aj-store/               SQLite persistence, migrations, queries, statistics queries
   aj-core/                scanning, slicing, dehydration, redaction, statistics; projects split
                           into rule matching (pure), Git detection (read only) and assignment
-  aj-report/              digests, report generation, engines, anchors, export, human journal
+  aj-report/              digests, report generation and batches, engines, configuration and
+                          keys, prompt library, anchors, export, search, project roll-ups,
+                          Lantai's own statistics, human journal
   aj-backup/              backup archives (export, validation, restore) and upgrading the
                           database after one
   aj-update/              update check against GitHub Releases: parsing and comparison (pure)
@@ -83,7 +85,9 @@ website/                  the project site (static)
 ```
 
 Dependencies point one way: `aj-ir` ← adapters / `aj-store` ← `aj-core` ← `aj-report` ← `aj-cli`
-/ `app`. Nothing above the adapters reads an agent's files.
+/ `app`. Beside that line, `aj-sources` builds on the adapters and serves `aj-core`'s callers
+(`aj-report`, `aj-cli`, `app`); `aj-backup` builds on `aj-store` alone; `aj-update` depends on no
+workspace crate and only the app uses it. Nothing above the adapters reads an agent's files.
 
 ```mermaid
 flowchart TD
@@ -121,7 +125,9 @@ flowchart TD
 - Two layers: the **event layer** (what adapters emit, streamable) and the **storage layer**
   (merged tables in SQLite). Adapters only produce events.
 - External consumers either open the SQLite database read-only or use `aj export`, which writes
-  the event layer in the exchange format below.
+  the event layer in the exchange format below. It reads the session files of the agents turned
+  on in `config.toml` and redacts events as a scan does, so the export holds no secret the
+  database would not.
 
 ### Agent identifiers
 
@@ -210,16 +216,17 @@ SQLite, in the app data directory. Main tables (`crates/aj-store/src/schema.rs`,
 
 | Table | Holds |
 | :--- | :--- |
-| `sessions` | agent, `source_session_id` (unique per agent), parent, project and how it was assigned (`manual` / `rule` / `unassigned`), suggestion and its source and reason, detected folder, Git root and normalized remote, title, user note, ignore state, first and last activity, agent version |
+| `sessions` | agent, `source_session_id` (unique per agent), parent, project and how it was assigned (`manual` / `rule` / `unassigned`), suggestion and its source and reason, detected folder, Git root, branch and normalized remote, title and a fallback title, tags, user note, ignore state, first and last activity, agent version |
 | `turns` | session, index, source ID, start and end, user prompt |
 | `turn_items` | ordered items in a turn (messages and tool calls in one table to keep order): type, text, tool kind and name, target, summary, error flag, lines added and removed, output summary |
 | `token_usage` | per model call: session, turn, source ID, time, model, four counts. Usage before any turn is not stored |
-| `session_daily_slices` | session × local date: turn range, active intervals, changed files, ignore state, per-day project override, cached digest with its input hash, engine, time written, covered turn and incremental update count |
+| `session_daily_slices` | session × local date: turn range, active intervals, changed files, ignore state, per-day project override, cached digest with its input hash, language, engine, time written, covered turn and incremental update count |
 | `logical_projects` | name, description, color, archived flag, privacy mode (stored; not enforced yet), sort order |
 | `project_match_rules` | project, type (`path_prefix` / `git_remote` / `regex`), regex field (`title` / `first_prompt` / `cwd` / `any`), pattern, `auto_apply` |
 | `source_files` | scan cursors: agent, session ID, current path, size, mtime, byte offset, head hash (or revision), unknown type counts, last error |
-| `reports` / `report_versions` | a report per type, period and (optional) project, with draft / final status and current version; each version stores origin (`generated` / `user_edit`), Markdown, prompt name and full text, engine, language, input hash and input manifest |
-| `prompts` | kind, language, name (unique per kind and language), body, default flag, built-in flag |
+| `reports` / `report_versions` | a report per type, period and (optional) project, with draft / final status and current version; each version stores origin (`generated` / `user_edit`), Markdown, prompt name and full text, engine, language, input hash, input manifest and creation time |
+| `prompts` | kind, language, name (unique per kind and language), body, built-in flag |
+| `prompt_defaults` | the default prompt of each kind and language |
 | `digest_chunks` | cached digests of parts of long slices, with their engine |
 | `project_briefs` | cached per-project, per-day clusters, with their engine |
 | `human_nodes` | the human journal (see [Human journal](#human-journal)) |
@@ -262,7 +269,8 @@ format, unverified version, unexpected structure, check failed). The Agents sett
 Sources with known incompatible major versions (today: OpenCode) must implement `probe`.
 
 **Turning an agent off only stops collection.** `[agents.<key>] enabled` in `config.toml` decides
-which agents are scanned and pre-digested; by default only Claude Code is on. Sessions already
+which agents are scanned; by default only Claude Code is on. `pre_digest` (default `false`, for
+every agent) turns on background pre-digest for an agent that is also enabled. Sessions already
 stored stay visible in lists, reports and statistics: assignments, notes, caches and report
 anchors point at them, and their source files may be gone. The settings page says how many
 sessions are kept and that they no longer update.
@@ -274,6 +282,7 @@ sessions are kept and that they no longer update.
 ```toml
 [agents.claude]
 enabled = true
+pre_digest = false                         # optional; background pre-digest
 roots = ["/Volumes/Work/claude/projects"]  # optional; extra session folders
 include_default = true                     # optional; false scans only `roots`
 ```
@@ -295,8 +304,8 @@ include_default = true                     # optional; false scans only `roots`
   (then the larger), so the cursor's path does not flip between scans.
 - **The guard.** A configured folder is never read when it contains any registered agent's
   default folder (the home folder, `/`, `~/.dsh`, `~/.workbuddy`, …), because such folders keep
-  credentials and settings next to the sessions (hard constraint 1 reads only the session
-  folders), or when it is inside Lantai's data directory or contains it (Lantai's own copies).
+  credentials and settings next to the sessions (AGENTS.md, "Hard constraints": only the session
+  folders are read), or when it is inside Lantai's data directory or contains it (Lantai's own copies).
   The rule applies when folders are resolved, so a hand-edited `config.toml` cannot get around
   it: such a folder is listed with the reason and not read. The environment variable is not
   guarded (it is a debugging tool).
@@ -310,10 +319,12 @@ include_default = true                     # optional; false scans only `roots`
   agent's default folders (`projects`, `sessions`, `brain`, …) does, the subfolder is offered
   instead. Added folders keep their verdict shown next to them.
 - **Changing folders** saves the setting and rescans; sessions already stored stay, as when an
-  agent is turned off. Whatever folder the user picks is read only (hard constraint 1).
+  agent is turned off. Whatever folder the user picks is read only (AGENTS.md, "Hard constraints").
 
 **One failing source does not stop the others.** If an adapter's `discover` fails, one error is
-recorded and the scan continues.
+recorded and the scan continues. Within an agent, one folder that fails does not stop its other
+folders: OpenCode reads each database on its own and fails only when none could be read, and its
+`probe` reports a failing folder as a failed check merged with the others.
 
 ### Incremental scanning
 
@@ -450,7 +461,8 @@ Markdown lists. Project sections are displayed in sidebar order without changing
   tab that extracts the project's `## <project>` sections from daily, weekly or monthly reports
   (`aj-report/src/rollup.rs`) without calling a model. Active periods without a report link to
   generating one.
-- **Statistics** (`aj-core/src/stats/`, `aj-store/src/stats.rs`): windows of 7, 30, 90 days or
+- **Statistics** (`aj-core/src/stats/`, `aj-store/src/stats.rs`; the "Lantai itself" panel is
+  `aj-report/src/self_stats/`): windows of 7, 30, 90 days or
   all, optionally including ignored sessions. KPIs (active time as an interval union, active days
   and streak, sessions and turns, changed files and lines deduplicated across agents and
   worktrees); activity trend stacked by project; distribution by project, agent and five tool
@@ -460,7 +472,8 @@ Markdown lists. Project sections are displayed in sidebar order without changing
   missing digests, i.e. how many model calls generating now would cost).
 - **Settings:** Appearance (six light and dark themes, density, app icon), Prompts, Projects and
   Rules, Models, Agents (folders, detection, compatibility, on/off), Language, System (day
-  boundary, background pre-digest per agent, backup, updates, command line tool), About.
+  boundary, background pre-digest per agent, backup, updates, command line tool, local data and
+  parse health), About.
 
 ### Running
 
@@ -567,7 +580,8 @@ edits and notes cannot, and they are what a backup protects.
 - **Export:** a save dialog defaulting to `lantai-backup-<local date>.zip` in Downloads; written to
   `<file>.partial` first, then renamed.
 - **Restore:** the manifest is read and its time and version shown before anything changes. A
-  newer format or schema is refused (update Lantai first); an older database is migrated in a
+  newer format or schema is refused (update Lantai first), and so is a database whose schema is
+  not the one its manifest names (an empty or damaged archive); an older database is migrated in a
   temporary folder (`Store::migrate`) and checked with `PRAGMA quick_check` first. The current
   database and the configuration files about to be replaced are saved to
   `backups/before-restore-<UTC time>/`. The database is written into the existing one with SQLite's
@@ -667,15 +681,16 @@ sequenceDiagram
 ```
 
 Generation shows progress, can be cancelled, survives failing slices (listed and retryable), and
-reports how many slices and how much input it will send. Each job (a date, `date|project`, a
+reports how many slices and how much input it will send. Each job (a date, a
 week, a month) has its own cancel flag and progress events carry the job key. Stage 1 runs on a
 worker pool (`stage1.rs`); only the main thread touches the database.
 
 ### Stage 1: dehydration, redaction, digest
 
-**Dehydration** (deterministic) keeps the full user input, one-line tool summaries (such as
-`Edited src/auth/token.ts (+45, -12)`, `Ran cargo test → exit 0`), the agent's conclusions (mostly
-the last text message of each turn), and the user note (highest priority). It drops file contents
+**Dehydration** (deterministic) keeps the user input (up to 3,000 characters, cut in the middle),
+one-line tool summaries (such as
+`Edited src/auth/token.ts (+45, -12)`, `Ran cargo test → exit 0`; at most 12 commands per turn, 160 characters each), the agent's
+conclusions (mostly the last text message of each turn, up to 1,500 characters), and the user note (highest priority). It drops file contents
 returned by reads, long command output and images. `aj report daily --dry-run` prints the result.
 
 **Redaction** (`aj-core/src/redact.rs`) replaces common key formats, assignments to secret-looking
@@ -687,7 +702,6 @@ bearer tokens and the like, once before storage and again before sending. It is 
 
 ```json
 {
-  "slice_id": "S12",
   "goal": "Fix logouts caused by concurrent OAuth token refreshes",
   "decisions": [{ "text": "Share one refresh promise rather than debouncing, which left callers without the new token", "turns": [5] }],
   "findings": [{ "text": "Two tabs refreshing at once invalidated each other's refresh token", "turns": [2] }],
@@ -711,9 +725,13 @@ bearer tokens and the like, once before storage and again before sending. It is 
   `suggested_project` field.
 - **Background pre-digest** (per agent, optional) digests slices whose last turn ended more than
   `[budgets] quiet_minutes` (default 20) ago, so suggestions and digests are ready in the evening.
+  Which slices still need one is judged as generation judges it, for the model pre-digest uses:
+  a digest that would not be reused (its slice changed, the digest prompt changed, or another
+  model wrote it) counts as none. The slice drawer says when the next report will redo a digest.
 
 **Cache key:** `digest_input_hash` covers the dehydrated text, user note, whether a previous digest
-exists, prompt version, model, chunk budget and language. The previous digest's content is not
+exists, prompt version, model and chunk budget. The language is stored beside it
+(`digest_language`): only a digest in the report language is reused. The previous digest's content is not
 part of the hash: model output varies, and including it would invalidate every later day of a
 session whenever an earlier digest is redone.
 
@@ -721,7 +739,8 @@ session whenever an earlier digest is redone.
 40,000): split at turn boundaries (a single oversized turn keeps its head and tail), digest each
 chunk with the earlier chunks' goals and open items as background, then merge with one more call.
 Chunks are cached in `digest_chunks`, so a growing session redoes only its last chunk and the
-merge.
+merge. When only the merge call fails, the chunks are combined without the model; that digest is
+used but not cached, so the next run tries the merge again.
 
 **Live slices update incrementally.** If an unchunked slice only gained turns (the hash of the
 prefix up to `digest_covered_turn` still matches) and is still active, Lantai sends the old digest
@@ -786,8 +805,9 @@ turns → chunk digests → slice digests (previous day as background; live slic
   record (not cached, so the next run tries again), a project whose clustering failed keeps its
   full material, a report may have needed the structural repair, a monthly report may leave out
   weeks without a weekly report. Each is a typed warning (`aj_report::Warning`); `aj` prints them,
-  and the app shows them above the report it just generated (in memory, until the next
-  generation of that period), in plain words with the technical details folded away.
+  and the app shows them above the version that generation wrote, while that version is current
+  (in memory, until the reader dismisses them or that period is generated again), in plain words
+  with the technical details folded away.
 - **Titles** are written by the program (`structure::report_title`), on validation and on read; the
   model's title is not kept.
 - **Periods:** ISO weeks (Monday to Sunday); period keys look like `2026-11-16`, `2026-W47`,
@@ -839,9 +859,10 @@ Daily, weekly and monthly reports share versions, manifests, staleness and Updat
 - Models write variants: `[#S12.T3,T5]`, `[#S12.T3, S12.T5]`, `[S12.T3]` without `#`.
   `anchors.rs` splits and checks each, rewrites them to the canonical form, and drops anything
   else.
-- **Valid set:** the slices and turns of the project whose section is being written (daily), the
-  week's slices and turns (weekly), the union of the month's weeks (monthly). Invalid anchors are
-  dropped and counted. Daily updates leave links in carried-over sections as saved.
+- **Valid set:** the slices and turns of the project whose section is being written, within the
+  period (its day, its week, or the union of the month's weeks); a section is written from that
+  project's material alone, so an anchor into another project is invalid. Invalid anchors are
+  dropped and counted. Updates leave links in carried-over sections as saved.
 - Slice digest points are rendered with full slice-and-turn anchors so the report writer can copy
   the source reference directly.
 
@@ -878,7 +899,7 @@ Daily, weekly and monthly reports share versions, manifests, staleness and Updat
   - Estimate: when some slices waiting for a digest already have one from another model (in the
     report language), the estimate says how many, since switching models is what makes them
     pending.
-  - `aj digest <S12>` prints the engine of the cached digest.
+  - `aj digest <S12>` prints the engine of the cached digest and when it was written.
 - **Export is one way** (app → Markdown files), with anchors kept, turned into footnotes, or
   stripped. The hash of each exported file is kept in `exports.json`; if the file was edited
   outside Lantai, re-exporting asks first. Layout:
@@ -1016,8 +1037,9 @@ each prompt folder's `locale.toml`):
 
 - **Tuned** (`zh-Hans`, `en`): a full set of prompts tuned for the language (length limits, date
   prefixes, example wording).
-- **Generic:** any other language in the table uses the English prompts plus an output language
-  instruction. Adding a prompt set promotes it.
+- **Generic:** a language added to the table without its own prompts would use the English
+  prompts plus an output language instruction; adding a prompt set promotes it. None is
+  registered yet.
 
 **Prompts:**
 
@@ -1288,8 +1310,8 @@ allows; what is left differs between CLIs and versions, and the README lists it 
    tool that only waits or asks a question that never reaches anyone. Session content is data: a
    prompt built from someone's sessions must not be able to act.
 
-Every CLI also runs in a dedicated empty folder, ignores user and project configuration where it
-can, uses a read-only sandbox where it has one, and never approves anything. Switches that turn
+Every CLI also runs in a dedicated folder (`runner/` in the data directory) that holds only
+Lantai's own files, ignores user and project configuration where it can, uses a read-only sandbox where it has one, and never approves anything. Switches that turn
 features off are passed so that an unknown name stops the call (fail closed): when an update
 renames a feature, generation fails with the CLI's message instead of quietly getting a tool back.
 After updating a CLI, rerun the tool audit (`cargo test -p aj-report -- --ignored tool_audit`),
@@ -1320,8 +1342,6 @@ claude -p --tools "" --strict-mcp-config --disable-slash-commands
 - `CLAUDE_CODE_ENTRYPOINT` is removed from the environment: when `aj` runs inside a Claude Code
   session it inherits that session's value, and Claude Code then adds requests of its own (a
   classifier call to a large model after every answer).
-- Besides the prompt, a call carries about 600 input tokens; a short request with Haiku takes
-  about 1.5 to 2 seconds in all.
 
 **Codex CLI:**
 
@@ -1343,6 +1363,7 @@ codex exec --ephemeral --skip-git-repo-check --ignore-user-config --ignore-rules
   lists are `DISABLED_FEATURES` and `CONFIG_OVERRIDES` in `aj-report/src/engine/codex_cli.rs`.
 - `model_instructions_file` replaces Codex's built-in instructions (about 21,000 characters
   describing its tools) with Lantai's system prompt, written next to the call.
+- `--ignore-rules` ignores Codex's execution-policy rules files.
 - `--ignore-user-config` skips `~/.codex/config.toml`, so MCP servers, profiles and providers
   configured there are not used; sign-in (`codex login`) still is. Codex still adds the user's
   global `AGENTS.md` and its list of skills to the request; no setting turns them off.
@@ -1353,15 +1374,18 @@ codex exec --ephemeral --skip-git-repo-check --ignore-user-config --ignore-rules
 - **Saved model list.** On start Codex refreshes its model list from its server, which waits up
   to five seconds on a slow connection. Lantai saves the list instead and passes it with
   `model_catalog_json`, which skips the refresh. The file is the output of `codex debug models`,
-  in the runner folder, one per Codex command (`<hash>` is a hash of the command). It is updated
-  lazily:
+  in the runner folder, one per Codex command (`<hash>` is a hash of the configured binary path).
+  It is updated lazily:
   - **Fetch models** in the settings runs `codex debug models` and saves the list each time;
-  - a call saves it first when the file is missing or does not list the call's model;
-  - a call that fails because Codex cannot read the file (a new Codex version, say) fetches the
-    list again and retries once.
+  - a call saves it first when the file is missing, unreadable or does not list the call's model;
+    one engine (one generation) fetches at most once, so a model Codex accepts but does not list
+    costs one fetch, not one per call;
+  - a call that fails because Codex cannot read the file (a new Codex version, say) retries once
+    without it, runs the rest of that generation without one, and deletes the file, so the next
+    generation saves a list the installed Codex wrote.
 
-  When the list cannot be fetched or does not list the model, the call runs without it and Codex refreshes as it would
-  anyway. The list also carries each model's tool settings, so a saved list keeps them fixed
+  When the list cannot be fetched or does not list the model, the call runs without it and Codex
+  refreshes as it would anyway. The list also carries each model's tool settings, so a saved list keeps them fixed
   until the next fetch; the tool audit runs without one.
 - What a call costs besides the model: Codex opens a WebSocket on start, a few seconds on a slow
   connection; a short request takes about 5 to 6 seconds in all.
@@ -1376,7 +1400,7 @@ Checked against the versions current in December 2026:
 
 | Tool | Command | Engine | Tools left | Session | Why not |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Claude Code | `claude` | yes | none | none | |
+| Claude Code | `claude` (2.1) | yes | none | none | |
 | Codex CLI | `codex` (0.174) | yes | see above; none can act | none | |
 | Antigravity | `agy` | no | cannot be turned off | kept | tools stay on and conversations are kept |
 | OpenCode | `opencode` | no | not checked | kept | `run` always stores the session in its database |
@@ -1405,8 +1429,10 @@ already in `config.toml` are not checked on load, except Claude Code's fixed val
 
 No agent CLI has a temperature option, so the field only exists for OpenAI-compatible providers.
 `codex debug models` is a debugging command and may change; when it fails, the model ID can still
-be typed. An engine's name, which is part of cache keys, includes effort and temperature only when
-they are set, so an alias without them keeps its cached digests.
+be typed. An engine's name is part of cache keys. For agent CLIs it includes effort only when it is set;
+an OpenAI-compatible engine always has an effort slot (`default` when unset) and includes the
+temperature only when it is set. Adding an effort or temperature to an alias therefore redoes
+its digests.
 
 ### Finding local tools
 
