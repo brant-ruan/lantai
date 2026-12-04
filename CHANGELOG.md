@@ -45,12 +45,20 @@ stored data or exported IR is affected:
   removed before the report is saved.
 - Generating with Codex CLI no longer reports usage analytics or sends Codex's environment note,
   so each call ends as soon as the answer is in, about three seconds sooner than before.
+- Generating with Claude Code skips telemetry and other background requests, skills and
+  commands, so each call ends about a second and a half sooner.
 - Codex CLI calls reuse a saved model list instead of refreshing it from Codex's server every
   time, which could wait up to five seconds. Fetch models in Settings → Models saves the list
   again; the first call after installing or upgrading Codex saves it by itself.
 
 ### Fixed
 
+- Generating with Claude Code no longer offers the model tools from your MCP servers or
+  claude.ai connectors: `--tools ""` only turned off Claude Code's built-in tools, so a tool
+  you had allowed in an MCP server could be called while writing a report. No MCP server is
+  loaded now, and your Claude Code hooks no longer run on Lantai's calls.
+- Running `aj` inside a Claude Code session no longer makes each Claude Code call send an extra
+  request to a large model after the answer.
 - Generating with Codex CLI no longer leaves copies of your shell environment in
   `~/.codex/shell_snapshots/`: Codex wrote one on every call and did not always remove it.
   Files left there by earlier versions are Codex's and can be deleted.

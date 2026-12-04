@@ -1,9 +1,13 @@
 //! Generates through the local `claude` CLI, reusing an existing subscription.
 //!
 //! - The prompt goes through stdin and never appears in command-line arguments.
-//! - `--tools ""` disables every built-in tool, so session content is data only.
+//! - `--tools ""` disables every built-in tool and `--strict-mcp-config` every MCP server (the
+//!   user's own and claude.ai connectors, whose tools `--tools ""` does not reach), so session
+//!   content is data only. No skills, commands or user hooks are loaded either.
 //! - `--no-session-persistence` keeps the call off disk, so our own scanner never reads it.
 //! - It runs in a dedicated empty directory, unaffected by any project configuration.
+//! - Background traffic is off, so the process ends with the answer, and an entry point
+//!   inherited from a surrounding Claude Code session is dropped (`docs/SPEC.md`, "Agent CLIs").
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -18,6 +22,9 @@ pub const CLAUDE_MODELS: &[&str] = &["fable", "opus", "sonnet", "haiku"];
 
 /// Values `--effort` accepts.
 pub const CLAUDE_EFFORTS: &[&str] = &["low", "medium", "high", "xhigh", "max"];
+
+/// Settings added on top of the user's: their hooks do not run on Lantai's calls.
+const SETTINGS: &str = r#"{"disableAllHooks":true}"#;
 
 pub struct ClaudeCliEngine {
     pub binary: String,
@@ -39,13 +46,19 @@ impl ClaudeCliEngine {
             .collect()
     }
 
-    fn command(&self) -> Command {
+    pub(super) fn command(&self) -> Command {
         let mut cmd = Command::new(&self.binary);
         cmd.current_dir(&self.runner_dir)
+            .env("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1")
+            .env_remove("CLAUDE_CODE_ENTRYPOINT")
             .args([
                 "-p",
                 "--tools",
                 "",
+                "--strict-mcp-config",
+                "--disable-slash-commands",
+                "--settings",
+                SETTINGS,
                 "--no-session-persistence",
                 "--output-format",
                 "text",
@@ -118,8 +131,26 @@ mod tests {
     fn options_appear_only_when_set() {
         let plain = engine(None, None);
         assert_eq!(plain.name(), "claude-cli:default");
-        let a = args(&plain.command());
+        let cmd = plain.command();
+        let a = args(&cmd);
         assert!(a.windows(2).any(|w| w == ["--tools", ""]), "{a:?}");
+        assert!(a.iter().any(|x| x == "--strict-mcp-config"), "{a:?}");
+        assert!(a.iter().any(|x| x == "--disable-slash-commands"), "{a:?}");
+        let settings = a.iter().position(|x| x == "--settings").unwrap();
+        let settings: serde_json::Value = serde_json::from_str(&a[settings + 1]).unwrap();
+        assert_eq!(settings["disableAllHooks"], true);
+        let envs: Vec<(String, Option<String>)> = cmd
+            .get_envs()
+            .map(|(k, v)| {
+                let k = k.to_string_lossy().into_owned();
+                (k, v.map(|v| v.to_string_lossy().into_owned()))
+            })
+            .collect();
+        assert!(envs.contains(&(
+            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC".into(),
+            Some("1".into())
+        )));
+        assert!(envs.contains(&("CLAUDE_CODE_ENTRYPOINT".into(), None)));
         assert!(!a.iter().any(|x| x == "--model" || x == "--effort"));
 
         let set = engine(Some("opus"), Some("high"));

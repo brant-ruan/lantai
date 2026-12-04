@@ -323,16 +323,16 @@ The full reference is at the top of [`crates/aj-report/src/config/mod.rs`](crate
 
 ### Agent CLIs as the model
 
-Lantai can write with an agent CLI you already pay for. Not every CLI can switch all of its tools off, so each runs with the fewest tools it allows. Lantai uses a CLI only when the call leaves no session behind and nothing left can run commands, change files or go online. Checked in November 2026:
+Lantai can write with an agent CLI you already pay for. Not every CLI can switch all of its tools off, so each runs with the fewest tools it allows. Lantai uses a CLI only when the call leaves no session behind and nothing left can run commands, change files or go online. Checked in December 2026:
 
 | CLI | Version | How Lantai runs it | Tools still declared | Session |
 | :--- | :--- | :--- | :--- | :--- |
-| Claude Code | 2.1 | `claude -p --tools ""` | none | not saved |
+| Claude Code | 2.1 | `claude -p --tools "" --strict-mcp-config`, no skills, commands or hooks | none | not saved |
 | Codex CLI | 0.174 | `codex exec --ephemeral`, 23 features off, read-only sandbox, never approves | Codex's current models: `exec` (fails, its host is off) and the functions nested under it, such as MCP resources (no server is configured), `wait`, and with GPT-6.2 `send_message_to_user_async`. Other models: `apply_patch` (the read-only sandbox stops it). | not saved |
 | Antigravity | 1.4 | not used: its tools cannot be turned off | | kept |
 | OpenCode | 1.18 | not used: every run is stored | | kept |
 
-With Codex, the request still carries your global `~/.codex/AGENTS.md` and Codex's list of skills, and `~/.codex/config.toml` is ignored (MCP servers, profiles, custom providers). If a Codex update renames a feature Lantai turns off, generation stops with Codex's error rather than running with that tool back on; update Lantai then. The exact commands are in [docs/SPEC.md](docs/SPEC.md#agent-clis).
+With Claude Code, no MCP server is loaded (neither yours nor claude.ai connectors) and your hooks do not run; the rest of `~/.claude/settings.json` is still read, since it can hold sign-in and environment settings. With Codex, the request still carries your global `~/.codex/AGENTS.md` and Codex's list of skills, and `~/.codex/config.toml` is ignored (MCP servers, profiles, custom providers). If a Codex update renames a feature Lantai turns off, generation stops with Codex's error rather than running with that tool back on; update Lantai then. The exact commands are in [docs/SPEC.md](docs/SPEC.md#agent-clis).
 
 ### Shape the prompts
 

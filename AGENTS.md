@@ -93,7 +93,9 @@ decided by the owner.**
    (prompt on stdin, no session saved), so session content cannot act and Lantai's own calls never
    show up in scans. Nothing left may run commands, change files or go online; the bar and each
    CLI's invocation are in `docs/SPEC.md`, "Agent CLIs". For Claude Code, `--allowedTools ""` does
-   not disable tools; `--tools ""` does.
+   not disable tools; `--tools ""` does, but only built-in ones: MCP tools (the user's servers,
+   claude.ai connectors) stay unless `--strict-mcp-config` is passed. The tool audit checks both
+   CLIs with throwaway configuration.
 
 ## Layout
 
