@@ -22,7 +22,7 @@ import { detailsToggle, useNoteFolds } from "../../hooks/useDetailsToggle";
 import { OutlineToggle } from "./OutlineToggle";
 import { ReportCanvas } from "./ReportCanvas";
 import { GenerationNotice } from "./GenerationNotice";
-import { useLanguage } from "../../i18n";
+import { formatDateTime, useLanguage } from "../../i18n";
 import { readItem, storeItem } from "../../storage";
 import { useHumanJournal } from "../../hooks/useHumanJournal";
 import { useNoteMarquee } from "../../hooks/useNoteMarquee";
@@ -124,10 +124,12 @@ export function ReportPanel({
 }: ReportPanelProps) {
   const { lang, t: tr } = useLanguage();
   const t = tr.report;
-  // A version as listed in the history: number, origin, prompt and the language it is in.
+  // A version as listed in the history: number, when it was saved, origin, prompt and the
+  // language it is in.
   const versionLabel = (v: ReportVersion) =>
     [
       `v${v.number}`,
+      formatDateTime(lang, v.createdAt),
       t.origins[v.origin] ?? v.origin,
       v.promptName ?? "-",
       v.language,
@@ -301,7 +303,12 @@ export function ReportPanel({
       : t.digestingStage
     : [
         t.statusTitle(currentStatus, estimateSummary),
-        ...(currentVersion ? versionWriters(currentVersion) : []),
+        ...(currentVersion
+          ? [
+              t.versionCreated(formatDateTime(lang, currentVersion.createdAt)),
+              ...versionWriters(currentVersion),
+            ]
+          : []),
       ].join(" · ");
 
   // Draft / final and the version, or the generation stage; shown beside the report title.

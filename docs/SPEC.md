@@ -848,7 +848,8 @@ Daily, weekly and monthly reports share versions, manifests, staleness and Updat
 ### Versions and export
 
 - Every generation and every save creates a `report_versions` row; regenerating never overwrites
-  edits.
+  edits. The app shows when each version was created (local date and time) in the version
+  lists, the compare column heads and the status badge's tooltip.
 - `draft` → `final` is set by the user. A version the model writes (generate, regenerate,
   Update) sets a final report back to `draft`, in the same transaction that saves it, so a
   finalized report that changed asks for a fresh review. Saving an edit and restoring an older

@@ -850,6 +850,7 @@ export const zhHans = {
     versionModels: (writers: [model: string, projects: string[]][]) =>
       `由 ${writers.map(([m, p]) => `${m}（${p.join("、")}）`).join("；")} 生成`,
     unrecordedModel: "此前未记录的模型",
+    versionCreated: (time: string) => `创建于 ${time}`,
     statusTitle: (status: string, estimate: string) =>
       `报告状态：${status === "final" ? "定稿" : "草稿"}${estimate ? ` · ${estimate}` : ""}`,
     mode: "阅读或编辑",
