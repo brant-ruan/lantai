@@ -48,6 +48,7 @@ import type {
   ProjectWorkbench,
   ProjectsOverview,
   LanguageSettings,
+  InternalPrompt,
   PromptItem,
   ReportProgress,
   ScanResult,
@@ -210,6 +211,7 @@ export const api = {
 
   listPrompts: (kind?: string, allLanguages = false) =>
     invoke<PromptItem[]>("list_prompts", { kind: kind ?? null, allLanguages }),
+  internalPrompts: () => invoke<InternalPrompt[]>("internal_prompts"),
   previewPrompt: (id: number, date?: string, project?: string) =>
     invoke<string>("preview_prompt", {
       id,

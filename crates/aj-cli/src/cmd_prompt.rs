@@ -1,7 +1,8 @@
 //! Report prompts: prompt list/show/new/edit/rename/delete/default.
 //!
 //! Prompts belong to a report language; every command works on the prompts of the
-//! configured report language unless `--lang` names another.
+//! configured report language unless `--lang` names another. `--internal` lists or shows the
+//! program's own prompts, which cannot be edited.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -35,8 +36,12 @@ pub(crate) enum PromptCmd {
         #[arg(long)]
         lang: Option<String>,
         /// List the prompts of every language
-        #[arg(long)]
+        #[arg(long, conflicts_with = "internal")]
         all: bool,
+        /// List the program's own prompts (system, digests, clusters, report rules) instead;
+        /// they cannot be edited
+        #[arg(long, conflicts_with = "kind")]
+        internal: bool,
     },
     /// Print a prompt
     Show {
@@ -44,8 +49,11 @@ pub(crate) enum PromptCmd {
         #[command(flatten)]
         kind: KindArg,
         /// Also print the fixed rules the program appends
-        #[arg(long)]
+        #[arg(long, conflicts_with = "internal")]
         full: bool,
+        /// Print one of the program's own prompts (see `aj prompt list --internal`)
+        #[arg(long)]
+        internal: bool,
     },
     /// Create a prompt, by copying an existing one or reading a file
     New {
@@ -91,7 +99,31 @@ pub(crate) enum PromptCmd {
 
 pub(crate) fn cmd_prompt(app: &mut App, cmd: PromptCmd) -> Result<()> {
     match cmd {
-        PromptCmd::List { kind, lang, all } => {
+        PromptCmd::List {
+            lang,
+            internal: true,
+            ..
+        } => {
+            let lang = app.report_language(lang.as_deref())?;
+            println!(
+                "Report language: {} (internal prompts cannot be edited)",
+                lang.tag
+            );
+            for p in prompt_library::internal_prompts(lang) {
+                println!(
+                    "  {:<14} {:<8} {:>10} {:>6} chars",
+                    p.name,
+                    p.language,
+                    p.version
+                        .map_or_else(String::new, |v| format!("version {v}")),
+                    p.text.chars().count()
+                );
+            }
+            Ok(())
+        }
+        PromptCmd::List {
+            kind, lang, all, ..
+        } => {
             let lang = app.report_language(lang.as_deref())?;
             let prompts = if all {
                 app.store.list_prompts(kind.as_deref(), None)?
@@ -113,7 +145,20 @@ pub(crate) fn cmd_prompt(app: &mut App, cmd: PromptCmd) -> Result<()> {
             }
             Ok(())
         }
-        PromptCmd::Show { name, kind, full } => {
+        PromptCmd::Show {
+            name,
+            kind,
+            internal: true,
+            ..
+        } => {
+            let lang = app.report_language(kind.lang.as_deref())?;
+            let p = prompt_library::internal_prompt(&name, lang)?;
+            println!("{}", p.text);
+            Ok(())
+        }
+        PromptCmd::Show {
+            name, kind, full, ..
+        } => {
             let lang = app.report_language(kind.lang.as_deref())?;
             let p = find(app, &kind, &name)?;
             if full {

@@ -1,8 +1,8 @@
 //! Report prompt management commands.
 //!
 //! Lists, previews, creates, copies, edits, renames, deletes, and changes defaults
-//! for prompts stored in `prompts`. Defaults and previews are relative to the current
-//! report language.
+//! for prompts stored in `prompts`, and shows the program's own prompts read-only. Defaults
+//! and previews are relative to the current report language.
 
 use aj_report::lang::Language;
 use aj_report::prompt_library::{self, PromptVars};
@@ -26,6 +26,32 @@ pub struct PromptDto {
     pub is_builtin: bool,
     pub updated_at: String,
     pub assembled_preview: String,
+}
+
+/// One of the program's own prompts, which cannot be edited.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InternalPromptDto {
+    pub name: String,
+    pub language: String,
+    /// Version of its cached results; `None` when its results are not cached.
+    pub version: Option<String>,
+    pub text: String,
+}
+
+/// The program's own prompts for the current report language, in the order a report uses them.
+#[tauri::command(async)]
+pub fn internal_prompts(state: tauri::State<'_, AppState>) -> CmdResult<Vec<InternalPromptDto>> {
+    let lang = state.report_language(&[])?;
+    Ok(prompt_library::internal_prompts(lang)
+        .into_iter()
+        .map(|p| InternalPromptDto {
+            name: p.name.to_string(),
+            language: p.language.to_string(),
+            version: p.version.map(str::to_string),
+            text: p.text.to_string(),
+        })
+        .collect())
 }
 
 /// What is sent for `body` when writing in `lang`.

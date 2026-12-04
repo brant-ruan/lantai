@@ -135,6 +135,7 @@ pub fn run() {
             cmd_project::unassign_session,
             cmd_project::accept_suggestions,
             cmd_prompt::list_prompts,
+            cmd_prompt::internal_prompts,
             cmd_prompt::preview_prompt,
             cmd_prompt::create_prompt,
             cmd_prompt::update_prompt,

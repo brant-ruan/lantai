@@ -129,7 +129,9 @@ What the code does not make obvious. The design behind each is in the spec.
   becomes theirs and is no longer overwritten. Which prompts a language offers (its own plus the
   built-in language's) and which are defaults are `prompt_library::offered` and `default_ids`.
   Changing the digest or cluster prompts or their
-  structure bumps `DIGEST_PROMPT_VERSION` or `BRIEF_PROMPT_VERSION`.
+  structure bumps `DIGEST_PROMPT_VERSION` or `BRIEF_PROMPT_VERSION`. The read-only list of
+  internal prompts (Settings → Prompts, `aj prompt show --internal`) is
+  `prompt_library::internal_prompts`; a new internal prompt file goes there too.
 - **Edit marks:** `aj_report::edits` finds the model's original text per project section (the
   manifest's `section_hash` carries through edits and through Update for sections not rewritten).
   Never diff against "the latest generated version" as a whole: Update copies edited sections into

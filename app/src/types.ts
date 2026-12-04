@@ -292,6 +292,16 @@ export interface PromptItem {
   assembledPreview: string;
 }
 
+/** One of the program's own prompts (digests, clusters, report rules); shown read only. */
+export interface InternalPrompt {
+  name: string;
+  /** Language of the text; the system prompt is English for every language. */
+  language: string;
+  /** Version of its cached results; null when its results are not cached. */
+  version: string | null;
+  text: string;
+}
+
 export interface DailyEstimate {
   slicesUsed: number;
   slicesIgnored: number;

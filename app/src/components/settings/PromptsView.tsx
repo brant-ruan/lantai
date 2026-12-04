@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { api } from "../../api";
 import { useLanguage } from "../../i18n";
-import type { PromptItem, ReportLanguage } from "../../types";
+import type { InternalPrompt, PromptItem, ReportLanguage } from "../../types";
 
 /** Prompts offered for the report language: its own, the English built-ins it borrows when it
  * has no tuned prompts, and any default chosen from another language. */
@@ -57,6 +58,20 @@ export function PromptsView({
   const [newSourceId, setNewSourceId] = useState<number | "">("");
   const [showFull, setShowFull] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  // The program's own prompts for the report language, shown read only.
+  const [internal, setInternal] = useState<InternalPrompt[]>([]);
+  const [internalName, setInternalName] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    api
+      .internalPrompts()
+      .then((list) => live && setInternal(list))
+      .catch(() => live && setInternal([]));
+    return () => {
+      live = false;
+    };
+  }, [reportLanguage]);
+  const internalSelected = internal.find((p) => p.name === internalName) ?? null;
 
   const selected = prompts.find((p) => p.id === selectedId) ?? prompts[0] ?? null;
 
@@ -148,8 +163,13 @@ export function PromptsView({
             <button
               key={p.id}
               type="button"
-              className={`prompt-nav-item ${selected?.id === p.id ? "active" : ""}`}
-              onClick={() => setSelectedId(p.id)}
+              className={`prompt-nav-item ${
+                !internalSelected && selected?.id === p.id ? "active" : ""
+              }`}
+              onClick={() => {
+                setSelectedId(p.id);
+                setInternalName(null);
+              }}
             >
               <div className="slice-title-line">
                 <span className="prompt-nav-name">{p.name}</span>
@@ -165,10 +185,51 @@ export function PromptsView({
             </button>
           ))}
         </div>
+
+        {internal.length > 0 && (
+          <>
+            <div className="prompts-list-head">
+              <span className="section-label">{t.internalHeading}</span>
+            </div>
+            <div className="prompts-list">
+              {internal.map((p) => (
+                <button
+                  key={p.name}
+                  type="button"
+                  className={`prompt-nav-item ${internalName === p.name ? "active" : ""}`}
+                  onClick={() => setInternalName(p.name)}
+                >
+                  <div className="slice-title-line">
+                    <span className="prompt-nav-name">{p.name}</span>
+                    {p.version && <span className="badge">{t.version(p.version)}</span>}
+                  </div>
+                  <div className="muted-line">{t.purposes[p.name] ?? ""}</div>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
       </div>
 
       <div className="prompts-detail-pane">
-        {!selected ? (
+        {internalSelected ? (
+          <>
+            <div className="prompts-detail-head">
+              <div>
+                <h3>{internalSelected.name}</h3>
+                <div className="muted-line">
+                  {t.internalPrompt} · {languageName(internalSelected.language)} ·{" "}
+                  {internalSelected.version
+                    ? `${t.version(internalSelected.version)} · `
+                    : ""}
+                  {t.chars(internalSelected.text.length)}
+                </div>
+              </div>
+            </div>
+            <div className="warning-list">{t.internalNote}</div>
+            <pre className="compare-text full-height">{internalSelected.text}</pre>
+          </>
+        ) : !selected ? (
           <div className="empty-state">{t.selectHint}</div>
         ) : (
           <>
