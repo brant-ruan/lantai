@@ -60,6 +60,18 @@ decided by the owner.**
 - Never default to "delete the database and rescan": sessions can be rebuilt from agent files,
   the user's own data cannot.
 
+## Clean-ups after big steps
+
+After substantial progress (a release, a large feature, several features landing; the agent
+judges when), ask the owner whether to tidy the code and documentation. Ask; do not start one
+unasked. The aim is maintainability and readability:
+
+- **Code:** fix bugs and vulnerabilities, decouple along the two top principles, and remove poor
+  practices. Do not nitpick, and do not bring in practices only large projects need: Lantai is a
+  desktop client.
+- **Documentation:** remove what is outdated or wrong, and bring `docs/`, both READMEs, this
+  file and the website in line with the code and its features.
+
 ## Hard constraints
 
 1. **Agent data is read only.** Never write, move or delete anything under `~/.claude`,
