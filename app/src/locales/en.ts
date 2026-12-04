@@ -881,6 +881,7 @@ export const en = {
     versionModels: (writers: [model: string, projects: string[]][]) =>
       `written by ${writers.map(([m, p]) => `${m} (${p.join(", ")})`).join("; ")}`,
     unrecordedModel: "an earlier, unrecorded model",
+    versionCreated: (time: string) => `Created ${time}`,
     statusTitle: (status: string, estimate: string) =>
       `Report status: ${status}${estimate ? ` \u00b7 ${estimate}` : ""}`,
     mode: "Reading or editing",

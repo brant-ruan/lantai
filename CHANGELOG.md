@@ -28,6 +28,8 @@ stored data or exported IR is affected:
   digest failed and were written from their raw records (each one click away), projects that
   could not be grouped into tasks, and a first draft whose outline had to be repaired. Details
   are folded away; the notice stays until you dismiss it or generate that period again.
+- Report versions show when they were created, as a local date and time: in the version lists
+  for comparing, above each compared column and in the status badge's tooltip.
 
 ### Changed
 
@@ -50,7 +52,6 @@ stored data or exported IR is affected:
 - Codex CLI calls reuse a saved model list instead of refreshing it from Codex's server every
   time, which could wait up to five seconds. Fetch models in Settings → Models saves the list
   again; the first call after installing or upgrading Codex saves it by itself.
-
 - Regenerating a final report, or updating it, makes it a draft again, so finalized reports
   that changed stand out for review. Saving your own edit or restoring an older version keeps
   the report final. (Before, only Update did this, and a full regenerate stayed final.)
