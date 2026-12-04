@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use aj_core::slice::union_minutes;
 use aj_core::INTERNAL_TASK_FINGERPRINT;
-use aj_store::{ReportStatus, Store};
+use aj_store::Store;
 use anyhow::{bail, Result};
 use chrono::{DateTime, Utc};
 
@@ -120,7 +120,6 @@ pub fn project_name(store: &Store, key: &str, entry: &ProjectEntry) -> Result<St
 pub struct Base {
     pub sections: Vec<ProjectSection>,
     pub manifest: Manifest,
-    pub is_final: bool,
     /// The language the version is written in.
     pub language: &'static Language,
 }
@@ -148,13 +147,9 @@ pub fn load_base(
     ) else {
         return Ok(None);
     };
-    let is_final = store
-        .report_meta(kind, period, project_id)?
-        .is_some_and(|m| m.status == ReportStatus::Final);
     Ok(Some(Base {
         sections: parsed.sections,
         manifest,
-        is_final,
         language,
     }))
 }

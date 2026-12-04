@@ -831,8 +831,7 @@ under Options. Nothing regenerates by itself. CLI: `aj report daily --update`.
    material. It joins sections in project order, rewrites the title, and saves a new version.
 
 Daily, weekly and monthly reports share versions, manifests, staleness and Update in
-`report_io.rs`; `daily/`, `weekly/` and `monthly/` only orchestrate. Updating a final report
-creates a new draft version.
+`report_io.rs`; `daily/`, `weekly/` and `monthly/` only orchestrate.
 
 ### Anchors
 
@@ -850,7 +849,10 @@ creates a new draft version.
 
 - Every generation and every save creates a `report_versions` row; regenerating never overwrites
   edits.
-- `draft` → `final` is set by the user.
+- `draft` → `final` is set by the user. A version the model writes (generate, regenerate,
+  Update) sets a final report back to `draft`, in the same transaction that saves it, so a
+  finalized report that changed asks for a fresh review. Saving an edit and restoring an older
+  version keep the status.
 - **Edit marks:** the reading view marks lines a person changed (see
   [Human journal](#human-journal)).
 - **Which model wrote what:** report versions, slice digests, digest parts and project briefs
