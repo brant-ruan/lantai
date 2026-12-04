@@ -51,6 +51,10 @@ stored data or exported IR is affected:
   time, which could wait up to five seconds. Fetch models in Settings → Models saves the list
   again; the first call after installing or upgrading Codex saves it by itself.
 
+- Regenerating a final report, or updating it, makes it a draft again, so finalized reports
+  that changed stand out for review. Saving your own edit or restoring an older version keeps
+  the report final. (Before, only Update did this, and a full regenerate stayed final.)
+
 ### Fixed
 
 - Generating with Claude Code no longer offers the model tools from your MCP servers or

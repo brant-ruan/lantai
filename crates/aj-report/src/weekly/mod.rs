@@ -13,7 +13,7 @@ pub use overview::{group_days, week_overviews, WeekOverview};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
-use aj_store::{NewReportVersion, ReportOrigin, ReportStatus, Store};
+use aj_store::{NewReportVersion, ReportOrigin, Store};
 use anyhow::{bail, Result};
 use chrono::{NaiveDate, TimeZone};
 use sha2::{Digest as _, Sha256};
@@ -540,9 +540,6 @@ where
         input_manifest: Some(&new_manifest.to_json()),
         language: lang.tag,
     })?);
-    if base.as_ref().is_some_and(|b| b.is_final) {
-        store.set_report_status(KIND_WEEKLY, &period, report_pid, ReportStatus::Draft)?;
-    }
     Ok(result)
 }
 

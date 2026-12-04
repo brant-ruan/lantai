@@ -12,7 +12,7 @@
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
-use aj_store::{NewReportVersion, ReportOrigin, ReportStatus, Store};
+use aj_store::{NewReportVersion, ReportOrigin, Store};
 use anyhow::{bail, Result};
 use chrono::TimeZone;
 use sha2::{Digest as _, Sha256};
@@ -320,10 +320,6 @@ where
         input_manifest: Some(&new_manifest.to_json()),
         language: lang.tag,
     })?);
-    // A finalized report that gained new material needs a fresh review.
-    if base.as_ref().is_some_and(|b| b.is_final) {
-        store.set_report_status(KIND_DAILY, &opts.period, report_pid, ReportStatus::Draft)?;
-    }
     Ok(result)
 }
 

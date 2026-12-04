@@ -87,7 +87,8 @@ pub struct BatchStatusResult {
 }
 
 impl Store {
-    /// Save a new version and make it the current one.
+    /// Save a new version and make it the current one. A version the model wrote sets the report
+    /// back to draft; a user's edit keeps its status.
     pub fn save_report_version(&mut self, v: &NewReportVersion) -> Result<i64> {
         let tx = self.conn.transaction()?;
         let report_id: Option<i64> = tx
@@ -131,6 +132,12 @@ impl Store {
             "UPDATE reports SET current_version_id = ?2 WHERE id = ?1",
             params![report_id, version_id],
         )?;
+        if v.origin == ReportOrigin::Generated {
+            tx.execute(
+                "UPDATE reports SET status = ?2 WHERE id = ?1",
+                params![report_id, ReportStatus::Draft],
+            )?;
+        }
         tx.commit()?;
         Ok(version_id)
     }
@@ -489,6 +496,42 @@ mod tests {
         assert!(!store
             .set_current_report_version("daily", "2026-11-16", None, 9999)
             .unwrap());
+    }
+
+    #[test]
+    fn a_generated_version_returns_a_final_report_to_draft() {
+        let mut store = Store::open_in_memory().unwrap();
+        let status = |store: &Store| {
+            store
+                .report_meta("daily", "2026-11-16", None)
+                .unwrap()
+                .unwrap()
+                .status
+        };
+        let finalize = |store: &Store| {
+            store
+                .set_report_status("daily", "2026-11-16", None, ReportStatus::Final)
+                .unwrap();
+        };
+        let v1 = store.save_report_version(&version("v1", None)).unwrap();
+        finalize(&store);
+
+        // A user's edit and restoring an older version keep the status.
+        store
+            .save_report_version(&NewReportVersion {
+                origin: ReportOrigin::UserEdit,
+                ..version("edited", None)
+            })
+            .unwrap();
+        assert_eq!(status(&store), ReportStatus::Final);
+        store
+            .set_current_report_version("daily", "2026-11-16", None, v1)
+            .unwrap();
+        assert_eq!(status(&store), ReportStatus::Final);
+
+        // A version the model wrote asks for a fresh review.
+        store.save_report_version(&version("v3", None)).unwrap();
+        assert_eq!(status(&store), ReportStatus::Draft);
     }
 
     #[test]
