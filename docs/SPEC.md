@@ -1280,20 +1280,35 @@ can, uses a read-only sandbox where it has one, and never approves anything. Swi
 features off are passed so that an unknown name stops the call (fail closed): when an update
 renames a feature, generation fails with the CLI's message instead of quietly getting a tool back.
 After updating a CLI, rerun the tool audit (`cargo test -p aj-report -- --ignored tool_audit`),
-which runs the real command against a local stand-in server and prints the tools it declares; the
-README table comes from it. Prompts also start with the fingerprint described under
+which runs the real command against a local stand-in server, with a throwaway configuration
+folder, and prints the tools it declares; the README table comes from it. For Claude Code the
+throwaway configuration also holds an MCP server and hooks, which must not show up. Prompts also start with the fingerprint described under
 [Scanning and adapters](#scanning-and-adapters), as a second line of defence.
 
 **Claude Code:**
 
 ```text
-claude -p --tools "" --no-session-persistence --output-format text --system-prompt …
-       [--model M] [--effort E]
+CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 (CLAUDE_CODE_ENTRYPOINT removed)
+claude -p --tools "" --strict-mcp-config --disable-slash-commands
+       --settings '{"disableAllHooks":true}' --no-session-persistence --output-format text
+       --system-prompt … [--model M] [--effort E]
 ```
 
-- `--tools ""` disables all tools (`--allowedTools ""` does not).
+- `--tools ""` disables all built-in tools (`--allowedTools ""` does not). It does not reach
+  tools from MCP servers: those in the user's own configuration and claude.ai connectors are
+  still offered to the model, so `--strict-mcp-config` (with no `--mcp-config`) loads none.
+- `--disable-slash-commands` loads no skills or commands.
+- `disableAllHooks` keeps the user's hooks (SessionStart, Stop, SessionEnd and others) from
+  running on Lantai's calls. User settings are otherwise still read: they can hold sign-in and
+  environment settings a call needs.
 - `--no-session-persistence` keeps the call from leaving a session.
-- Each call has a fixed cost of about 8 seconds and about 4,500 input tokens.
+- `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` turns off telemetry and other background
+  requests, which otherwise keep the process running after the answer.
+- `CLAUDE_CODE_ENTRYPOINT` is removed from the environment: when `aj` runs inside a Claude Code
+  session it inherits that session's value, and Claude Code then adds requests of its own (a
+  classifier call to a large model after every answer).
+- Besides the prompt, a call carries about 600 input tokens; a short request with Haiku takes
+  about 1.5 to 2 seconds in all.
 
 **Codex CLI:**
 

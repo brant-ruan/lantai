@@ -6,8 +6,11 @@
 //! cargo test -p aj-report -- --ignored tool_audit --nocapture
 //! ```
 //!
-//! Codex gets a throwaway `CODEX_HOME`, so neither sign-in nor the user's own files are used or
-//! touched. The test fails when a tool outside the expected set is declared.
+//! Codex gets a throwaway `CODEX_HOME` and Claude Code a throwaway `CLAUDE_CONFIG_DIR` (with a
+//! stand-in API key), so neither sign-in nor the user's own files are used or touched. Claude
+//! Code's throwaway configuration holds what a user's own may: an MCP server (`claude mcp
+//! serve`, which offers Claude Code's own tools) and hooks. The test fails when a tool outside
+//! the expected set is declared, or a hook runs.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
@@ -16,12 +19,13 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::Value;
 
+use super::claude_cli::ClaudeCliEngine;
 use super::codex_cli::{CodexCliEngine, INSTRUCTIONS_FILE};
 use crate::process;
 
-/// Accept requests on a local port, keep each body, answer every POST with a short
-/// Responses-API stream ("OK") and everything else with 404.
-fn stand_in_server() -> (u16, Arc<Mutex<Vec<Vec<u8>>>>) {
+/// Accept requests on a local port, keep each body, answer every POST with the event stream
+/// `sse` and everything else with 404.
+fn stand_in_server(sse: String) -> (u16, Arc<Mutex<Vec<Vec<u8>>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let bodies = Arc::new(Mutex::new(Vec::new()));
@@ -55,21 +59,6 @@ fn stand_in_server() -> (u16, Arc<Mutex<Vec<Vec<u8>>>>) {
                 continue;
             }
             kept.lock().unwrap().push(body);
-            let events = [
-                r#"{"type":"response.created","response":{"id":"r1"}}"#,
-                r#"{"type":"response.output_item.done","output_index":0,"item":{"type":"message","id":"m1","role":"assistant","status":"completed","content":[{"type":"output_text","text":"OK","annotations":[]}]}}"#,
-                r#"{"type":"response.completed","response":{"id":"r1","usage":{"input_tokens":1,"output_tokens":1,"total_tokens":2}}}"#,
-            ];
-            let sse: String = events
-                .iter()
-                .map(|e| {
-                    let kind = serde_json::from_str::<Value>(e).unwrap()["type"]
-                        .as_str()
-                        .unwrap()
-                        .to_string();
-                    format!("event: {kind}\ndata: {e}\n\n")
-                })
-                .collect();
             let _ = stream.write_all(
                 format!(
                     "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{sse}",
@@ -80,6 +69,43 @@ fn stand_in_server() -> (u16, Arc<Mutex<Vec<Vec<u8>>>>) {
         }
     });
     (port, bodies)
+}
+
+/// A Responses-API stream that answers "OK" (Codex).
+fn responses_stream() -> String {
+    let events = [
+        r#"{"type":"response.created","response":{"id":"r1"}}"#,
+        r#"{"type":"response.output_item.done","output_index":0,"item":{"type":"message","id":"m1","role":"assistant","status":"completed","content":[{"type":"output_text","text":"OK","annotations":[]}]}}"#,
+        r#"{"type":"response.completed","response":{"id":"r1","usage":{"input_tokens":1,"output_tokens":1,"total_tokens":2}}}"#,
+    ];
+    sse_events(&events)
+}
+
+/// A Messages-API stream that answers "OK" (Claude Code).
+fn messages_stream() -> String {
+    let events = [
+        r#"{"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","model":"stand-in","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":1,"output_tokens":1}}}"#,
+        r#"{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}"#,
+        r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"OK"}}"#,
+        r#"{"type":"content_block_stop","index":0}"#,
+        r#"{"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":1}}"#,
+        r#"{"type":"message_stop"}"#,
+    ];
+    sse_events(&events)
+}
+
+/// Server-sent events, each named after its `type`.
+fn sse_events(events: &[&str]) -> String {
+    events
+        .iter()
+        .map(|e| {
+            let kind = serde_json::from_str::<Value>(e).unwrap()["type"]
+                .as_str()
+                .unwrap()
+                .to_string();
+            format!("event: {kind}\ndata: {e}\n\n")
+        })
+        .collect()
 }
 
 /// Callable tools a Responses request declares, as `namespace.name`, with tools nested in code
@@ -125,7 +151,7 @@ fn declared_tools(body: &Value) -> Vec<String> {
 }
 
 fn audit_codex(model: Option<&str>) -> Vec<String> {
-    let (port, bodies) = stand_in_server();
+    let (port, bodies) = stand_in_server(responses_stream());
     let scratch = std::env::temp_dir().join(format!(
         "aj-tool-audit-{}-{}",
         std::process::id(),
@@ -216,4 +242,89 @@ fn tool_audit_codex() {
             .collect();
         assert!(unexpected.is_empty(), "unexpected tools: {unexpected:?}");
     }
+}
+
+/// Run Claude Code as its engine does, with a throwaway configuration that holds an MCP server
+/// and hooks; returns the tools its requests declare and whether a hook ran.
+fn audit_claude() -> (Vec<String>, bool) {
+    let (port, bodies) = stand_in_server(messages_stream());
+    let scratch = std::env::temp_dir().join(format!("aj-tool-audit-{}-claude", std::process::id()));
+    let home = scratch.join("claude-home");
+    let runner: PathBuf = scratch.join("runner");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&runner).unwrap();
+    let mcp = serde_json::json!({"mcpServers": {"audit": {
+        "type": "stdio", "command": "claude", "args": ["mcp", "serve"]
+    }}});
+    std::fs::write(home.join(".claude.json"), mcp.to_string()).unwrap();
+    let marker = scratch.join("hook-ran");
+    let hook = serde_json::json!([{"hooks": [{
+        "type": "command",
+        "command": format!("touch '{}'", marker.display())
+    }]}]);
+    let settings = serde_json::json!({"hooks": {
+        "SessionStart": hook, "UserPromptSubmit": hook, "Stop": hook, "SessionEnd": hook
+    }});
+    std::fs::write(home.join("settings.json"), settings.to_string()).unwrap();
+
+    let engine = ClaudeCliEngine {
+        binary: "claude".into(),
+        model: None,
+        effort: None,
+        runner_dir: runner,
+    };
+    let mut cmd = engine.command();
+    cmd.env("CLAUDE_CONFIG_DIR", &home)
+        .env("ANTHROPIC_BASE_URL", format!("http://127.0.0.1:{port}"))
+        .env("ANTHROPIC_API_KEY", "audit")
+        .env_remove("ANTHROPIC_AUTH_TOKEN");
+    let done = process::run(&mut cmd, Some(b"Reply with OK"), None, "Claude Code")
+        .unwrap()
+        .unwrap();
+    assert!(
+        done.status.success(),
+        "claude failed: {}",
+        done.stderr_text()
+    );
+    assert_eq!(done.stdout_text().trim(), "OK");
+    let bodies = bodies.lock().unwrap();
+    assert!(!bodies.is_empty(), "no request reached the stand-in");
+    let mut tools: Vec<String> = bodies
+        .iter()
+        .filter_map(|b| serde_json::from_slice::<Value>(b).ok())
+        .flat_map(|body| {
+            body["tools"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|t| t["name"].as_str().unwrap_or("?").to_string())
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    tools.sort();
+    tools.dedup();
+    let hook_ran = marker.exists();
+    std::fs::remove_dir_all(&scratch).ok();
+    (tools, hook_ran)
+}
+
+#[test]
+#[ignore = "needs the claude CLI; run after updating it"]
+fn tool_audit_claude() {
+    let version = std::process::Command::new("claude")
+        .arg("--version")
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    let (tools, hook_ran) = audit_claude();
+    println!(
+        "claude {version}: {}",
+        if tools.is_empty() {
+            "no tools".to_string()
+        } else {
+            tools.join(", ")
+        }
+    );
+    assert!(tools.is_empty(), "unexpected tools: {tools:?}");
+    assert!(!hook_ran, "a user hook ran");
 }
