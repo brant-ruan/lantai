@@ -328,7 +328,7 @@ Lantai can write with an agent CLI you already pay for. Not every CLI can switch
 | CLI | Version | How Lantai runs it | Tools still declared | Session |
 | :--- | :--- | :--- | :--- | :--- |
 | Claude Code | 2.1 | `claude -p --tools ""` | none | not saved |
-| Codex CLI | 0.160 | `codex exec --ephemeral`, 22 features off, read-only sandbox, never approves | Codex's default models: `exec` (fails, its host is off), `wait`, `request_user_input_async`. Other models: `apply_patch` (the read-only sandbox stops it). | not saved |
+| Codex CLI | 0.174 | `codex exec --ephemeral`, 22 features off, read-only sandbox, never approves | Codex's current models: `exec` (fails, its host is off) and the functions nested under it, such as MCP resources (no server is configured), `wait`, and with GPT-6.2 `send_message_to_user_async`. Other models: `apply_patch` (the read-only sandbox stops it). | not saved |
 | Antigravity | 1.4 | not used: its tools cannot be turned off | | kept |
 | OpenCode | 1.18 | not used: every run is stored | | kept |
 

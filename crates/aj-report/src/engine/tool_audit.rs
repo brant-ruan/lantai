@@ -177,8 +177,10 @@ fn tool_audit_codex() {
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
         .unwrap_or_default();
-    // Code-mode models (Codex's default) keep `exec`, which fails because its host is off, and two
-    // harmless functions; other models keep `apply_patch`, which the read-only sandbox stops.
+    // Code-mode models (Codex's default) keep `exec`, which fails because its host is off, the
+    // functions nested under it (MCP resources among them, with no server configured), and
+    // functions that only wait or message a user nobody is; other models keep `apply_patch`,
+    // which the read-only sandbox stops. Which of the harmless ones appear depends on the version.
     let cases: [(Option<&str>, &[&str]); 2] = [
         (
             None,
@@ -186,8 +188,12 @@ fn tool_audit_codex() {
                 "functions.exec",
                 "exec/apply_patch",
                 "exec/clock__curr_time",
+                "exec/list_mcp_resources",
+                "exec/list_mcp_resource_templates",
+                "exec/read_mcp_resource",
                 "functions.wait",
                 "functions.request_user_input_async",
+                "functions.send_message_to_user_async",
             ],
         ),
         (Some("gpt-5.5"), &["apply_patch"]),
