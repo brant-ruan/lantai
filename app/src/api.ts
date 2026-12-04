@@ -214,7 +214,8 @@ export const api = {
 
   listPrompts: (kind?: string, allLanguages = false) =>
     invoke<PromptItem[]>("list_prompts", { kind: kind ?? null, allLanguages }),
-  internalPrompts: () => invoke<InternalPrompt[]>("internal_prompts"),
+  internalPrompts: (allLanguages: boolean) =>
+    invoke<InternalPrompt[]>("internal_prompts", { allLanguages }),
   previewPrompt: (id: number, date?: string, project?: string) =>
     invoke<string>("preview_prompt", {
       id,

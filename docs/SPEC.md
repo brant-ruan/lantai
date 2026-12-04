@@ -934,9 +934,11 @@ Prompts set a report's detail, structure and tone, and users refine them over ti
   digest prompts (`digest`, `digest_merge`, `digest_update`), the cluster prompt
   (`project_brief`) and the report rules (`report_rules`). Settings → Prompts lists them below
   the report prompts, read only, for the report language, with the version of their cached
-  results (`DIGEST_PROMPT_VERSION`, `BRIEF_PROMPT_VERSION`); `aj prompt list --internal` and
-  `aj prompt show --internal <name>` print them. The list is
-  `prompt_library::internal_prompts`.
+  results (`DIGEST_PROMPT_VERSION`, `BRIEF_PROMPT_VERSION`). "Show all languages" lists the
+  other languages' too, marked with their language; the English system prompt, shared by every
+  language, appears once. `aj prompt list --internal` and `aj prompt show --internal <name>`
+  print them (`--lang` for another language). The lists are `prompt_library::internal_prompts`
+  and `internal_prompts_all`.
 
 ## Weekly and monthly reports
 

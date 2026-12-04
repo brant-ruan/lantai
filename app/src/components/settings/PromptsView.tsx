@@ -61,20 +61,22 @@ export function PromptsView({
   const [newSourceId, setNewSourceId] = useState<number | "">("");
   const [showFull, setShowFull] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
-  // The program's own prompts for the report language, shown read only.
+  // The program's own prompts for the report language (every language's with "Show all
+  // languages"), shown read only. A name alone is not unique across languages.
   const [internal, setInternal] = useState<InternalPrompt[]>([]);
-  const [internalName, setInternalName] = useState<string | null>(null);
+  const [internalKey, setInternalKey] = useState<string | null>(null);
+  const keyOf = (p: InternalPrompt) => `${p.language}/${p.name}`;
   useEffect(() => {
     let live = true;
     api
-      .internalPrompts()
+      .internalPrompts(showAll)
       .then((list) => live && setInternal(list))
       .catch(() => live && setInternal([]));
     return () => {
       live = false;
     };
-  }, [reportLanguage]);
-  const internalSelected = internal.find((p) => p.name === internalName) ?? null;
+  }, [reportLanguage, showAll]);
+  const internalSelected = internal.find((p) => keyOf(p) === internalKey) ?? null;
 
   const selected = prompts.find((p) => p.id === selectedId) ?? prompts[0] ?? null;
 
@@ -171,7 +173,7 @@ export function PromptsView({
               }`}
               onClick={() => {
                 setSelectedId(p.id);
-                setInternalName(null);
+                setInternalKey(null);
               }}
             >
               <div className="slice-title-line">
@@ -197,13 +199,16 @@ export function PromptsView({
             <div className="prompts-list">
               {internal.map((p) => (
                 <button
-                  key={p.name}
+                  key={keyOf(p)}
                   type="button"
-                  className={`prompt-nav-item ${internalName === p.name ? "active" : ""}`}
-                  onClick={() => setInternalName(p.name)}
+                  className={`prompt-nav-item ${internalKey === keyOf(p) ? "active" : ""}`}
+                  onClick={() => setInternalKey(keyOf(p))}
                 >
                   <div className="slice-title-line">
                     <span className="prompt-nav-name">{p.name}</span>
+                    {p.language !== reportLanguage && (
+                      <span className="badge">{languageName(p.language)}</span>
+                    )}
                     {p.version && <span className="badge">{t.version(p.version)}</span>}
                   </div>
                   <div className="muted-line">{t.purposes[p.name] ?? ""}</div>
