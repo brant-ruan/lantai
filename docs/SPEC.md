@@ -1318,17 +1318,18 @@ codex exec --ephemeral --skip-git-repo-check --ignore-user-config --ignore-rules
   configured there are not used; sign-in (`codex login`) still is. Codex still adds the user's
   global `AGENTS.md`, its list of skills and a short environment note to the request.
 - stdout carries only the final message.
-- What remains depends on the model. Models that use Codex's code mode (its default models in
-  November 2026) still declare `exec`, which fails because its host is off, `wait` and
-  `request_user_input_async`; other models still declare `apply_patch`, which the read-only
-  sandbox and "never approve" stop from writing.
+- What remains depends on the model. Models that use Codex's code mode (all its current models in
+  December 2026) still declare `exec`, which fails because its host is off, the functions nested
+  under it (including MCP resource reads, with no MCP server configured), `wait`, and with GPT-6.2
+  `send_message_to_user_async`, which only messages a user nobody is; other models still declare
+  `apply_patch`, which the read-only sandbox and "never approve" stop from writing.
 
-Checked against the versions current in November 2026:
+Checked against the versions current in December 2026:
 
 | Tool | Command | Engine | Tools left | Session | Why not |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Claude Code | `claude` | yes | none | none | |
-| Codex CLI | `codex` (0.160) | yes | see above; none can act | none | |
+| Codex CLI | `codex` (0.174) | yes | see above; none can act | none | |
 | Antigravity | `agy` | no | cannot be turned off | kept | tools stay on and conversations are kept |
 | OpenCode | `opencode` | no | not checked | kept | `run` always stores the session in its database |
 
