@@ -233,6 +233,8 @@ export interface SliceDetail {
   digest: StoredDigest | null;
   /** Which model wrote `digest`; null when unknown (written before Lantai recorded it). */
   digestModel: ModelRef | null;
+  /** When `digest` was written (ISO 8601); null when unknown (before Lantai recorded it). */
+  digestGeneratedAt: string | null;
   turns: TurnDetail[];
 }
 

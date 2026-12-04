@@ -559,6 +559,8 @@ export const zhHans = {
     digestModel: (name: string) => `由 ${name} 生成`,
     digestModelUnknown: "生成模型未知（兰台记录模型之前生成）",
     digestNoModel: "内容较短，直接使用原文，没有经过模型",
+    digestTime: (time: string) => `生成于 ${time}`,
+    digestTimeUnknown: "生成时间未记录",
     digestOtherModel: (current: string) => `用 ${current} 生成报告时会重新摘要这一段。`,
     goal: "目标：",
     decisions: "决策：",

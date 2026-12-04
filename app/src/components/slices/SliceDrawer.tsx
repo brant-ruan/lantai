@@ -3,7 +3,7 @@ import { AgentBadge } from "../AgentBadge";
 import { CopyButton } from "../CopyButton";
 import type { ProjectOption, SliceDetail, TurnDetail } from "../../types";
 import { SplitHandle } from "../Resizable";
-import { useT } from "../../i18n";
+import { formatDateTime, useLanguage, useT } from "../../i18n";
 import type { Messages } from "../../locales/en";
 import { modelName } from "../../modelName";
 import { assignableProjects } from "../../projectOptions";
@@ -117,7 +117,8 @@ function TurnItemCard({
   );
 }
 
-/** Which model wrote the digest, and whether generating now would digest the slice again. */
+/** Which model wrote the digest and when, and whether generating now would digest the slice
+ * again. */
 function DigestModel({
   detail,
   currentModel,
@@ -127,6 +128,7 @@ function DigestModel({
   currentModel: string | null;
   texts: Messages["drawer"];
 }) {
+  const { lang } = useLanguage();
   if (detail.digest?.kind === "raw") {
     return <div className="muted-line digest-model">{texts.digestNoModel}</div>;
   }
@@ -136,6 +138,10 @@ function DigestModel({
   return (
     <div className="muted-line digest-model">
       {m ? texts.digestModel(modelName(m.engine, m.aliases)) : texts.digestModelUnknown}
+      {" · "}
+      {detail.digestGeneratedAt
+        ? texts.digestTime(formatDateTime(lang, detail.digestGeneratedAt))
+        : texts.digestTimeUnknown}
       {other && <> · {texts.digestOtherModel(currentModel)}</>}
     </div>
   );

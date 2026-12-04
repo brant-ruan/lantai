@@ -14,8 +14,15 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+IR 0.3.0 · Schema 13.
+
 ### Breaking
 
+- **The database moves to schema 13** (session digests record when they were written). On first
+  start, Lantai asks before upgrading and backs your data up first; on the command line, run
+  `aj migrate`. Nothing is lost: existing digests stay valid and show their time as not
+  recorded. An older Lantai cannot open the upgraded database; to go back, restore the backup
+  in it.
 - **The built-in concise daily prompt is removed.** The standard daily prompt now writes a
   two-level outline with a conclusion on every top-level point, so the two differed only in
   length. If concise was your default daily prompt, the standard one takes its place; reports
@@ -30,6 +37,7 @@ stored data or exported IR is affected:
   are folded away; the notice stays until you dismiss it or generate that period again.
 - Report versions show when they were created, as a local date and time: in the version lists
   for comparing, above each compared column and in the status badge's tooltip.
+- The session drawer and `aj digest` show when a session's digest was written.
 
 ### Changed
 

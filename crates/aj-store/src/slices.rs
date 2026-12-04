@@ -50,6 +50,8 @@ pub struct SliceRow {
     pub digest_update_count: u32,
     /// Engine that wrote the cached digest (`None` before schema 12).
     pub digest_engine: Option<String>,
+    /// When the cached digest was written (`None` before schema 13).
+    pub digest_generated_at: Option<DateTime<Utc>>,
 }
 
 impl SliceRow {
@@ -98,7 +100,7 @@ pub struct DayCounts {
 const SLICE_COLS: &str = "id, session_id, local_date, start_turn_index, end_turn_index, slice_start_at, \
      slice_end_at, active_minutes, files_modified_json, ignore_state, digest_json, digest_input_hash, \
      project_id_override, digest_covered_turn, digest_update_count, active_intervals_json, digest_language, \
-     digest_engine";
+     digest_engine, digest_generated_at";
 
 /// [`SLICE_COLS`] qualified with a table alias, for queries that join other tables.
 fn slice_cols_of(alias: &str) -> String {
@@ -130,6 +132,10 @@ fn slice_from_row(r: &Row) -> rusqlite::Result<SliceRow> {
         digest_update_count: r.get(14)?,
         digest_language: r.get(16)?,
         digest_engine: r.get(17)?,
+        digest_generated_at: r
+            .get::<_, Option<String>>(18)?
+            .map(|t| parse_ts(&t))
+            .transpose()?,
     })
 }
 
@@ -307,11 +313,12 @@ impl Store {
         Ok(())
     }
 
+    /// Cache a slice's digest, stamped with the current time.
     pub fn save_digest(&self, slice_id: i64, digest: &SliceDigestRow) -> Result<()> {
         self.conn.execute(
             "UPDATE session_daily_slices SET digest_json = ?2, digest_input_hash = ?3,
                  digest_covered_turn = ?4, digest_update_count = ?5, digest_language = ?6,
-                 digest_engine = ?7
+                 digest_engine = ?7, digest_generated_at = ?8
              WHERE id = ?1",
             params![
                 slice_id,
@@ -320,7 +327,8 @@ impl Store {
                 digest.covered_turn,
                 digest.update_count,
                 digest.language,
-                digest.engine
+                digest.engine,
+                ts(Utc::now())
             ],
         )?;
         Ok(())
@@ -404,6 +412,7 @@ mod tests {
         assert_eq!(row.end_turn_index, 3);
         assert_eq!(row.digest_input_hash.as_deref(), Some("h"));
         assert_eq!(row.digest_engine.as_deref(), Some("mock"));
+        assert!(row.digest_generated_at.is_some());
         assert_eq!(
             (row.digest_covered_turn, row.digest_update_count),
             (Some(0), 1)
