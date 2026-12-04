@@ -476,6 +476,19 @@ export const zhHans = {
     editView: "编辑",
     fullAssembled: "完整提示词",
     savePrompt: "保存提示词",
+    internalHeading: "内部提示词（只读）",
+    internalPrompt: "内部提示词，只读",
+    internalNote:
+      "兰台用这段提示词完成自己的中间步骤。它不能修改，这样摘要、任务聚类和锚点检查才能保持可靠；报告写成什么样，由上面的报告提示词决定。",
+    version: (v: string) => `版本 ${v}`,
+    purposes: {
+      system: "每次调用模型都会带上，只设定角色",
+      digest: "把一个会话一天的内容提炼成要点",
+      digest_merge: "把长会话各段的摘要合成一份",
+      digest_update: "把会话新增的轮次并入已有摘要",
+      project_brief: "项目素材多时，先把一天的工作归成几件事",
+      report_rules: "附在每个报告提示词之后：锚点、只依据素材等",
+    } as Record<string, string>,
     otherLanguage: (promptLang: string, reportLang: string) =>
       `这份提示词按${promptLang}调优，而报告用${reportLang}书写，长度限制与措辞可能不合适。报告语言在「设置 > 通用」中修改。`,
   },

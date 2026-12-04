@@ -499,6 +499,19 @@ export const en = {
     editView: "Edit",
     fullAssembled: "Full prompt",
     savePrompt: "Save prompt",
+    internalHeading: "Internal (read only)",
+    internalPrompt: "Internal prompt, read only",
+    internalNote:
+      "Lantai uses this prompt for its own steps and it cannot be edited, so digests, task clusters and anchor checks stay reliable. What reports look like is decided by the report prompts above.",
+    version: (v: string) => `version ${v}`,
+    purposes: {
+      system: "Sent with every model call; sets the role only",
+      digest: "Condenses one session's day into points",
+      digest_merge: "Joins the digests of a long session's parts",
+      digest_update: "Folds a session's new turns into its digest",
+      project_brief: "Groups a busy project's day into tasks before writing",
+      report_rules: "Appended to every report prompt: anchors, sticking to the material",
+    } as Record<string, string>,
     otherLanguage: (promptLang: string, reportLang: string) =>
       `This prompt is tuned for ${promptLang}; reports are written in ${reportLang}. Length limits and wording may not fit. The report language is set in Settings > General.`,
   },

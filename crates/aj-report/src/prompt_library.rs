@@ -5,6 +5,9 @@
 //! detail, tone. The rules in `prompts/<language>/report_rules.md` are appended by the
 //! program and cannot be edited, so anchor verification and the data-only rule always
 //! hold. After them comes the instruction to write in the report language.
+//!
+//! The program's own steps (the system prompt, digests, clusters, the report rules) use
+//! internal prompts that cannot be edited; [`internal_prompts`] lists them for display.
 
 use aj_store::{BuiltinPrompt, PromptRow, Store};
 use anyhow::{bail, Result};
@@ -144,10 +147,90 @@ pub fn with_language(instructions: &str, lang: &Language) -> String {
     format!("{instructions}\n{}", lang.report_instruction())
 }
 
+/// A prompt the program uses for its own steps. It cannot be edited; Settings → Prompts and
+/// `aj prompt show --internal` show it read-only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InternalPrompt {
+    /// Stable name, as in `aj prompt show --internal <name>`.
+    pub name: &'static str,
+    /// Language tag of the text (the system prompt is English for every language).
+    pub language: &'static str,
+    /// Version of the prompt's cached results, bumped when the text or its structure changes;
+    /// `None` for prompts whose results are not cached.
+    pub version: Option<&'static str>,
+    pub text: &'static str,
+}
+
+/// Names of the internal prompts, in the order a report uses them.
+pub const INTERNAL_NAMES: [&str; 6] = [
+    "system",
+    "digest",
+    "digest_merge",
+    "digest_update",
+    "project_brief",
+    "report_rules",
+];
+
+/// The internal prompts used when writing in `lang`, in the order of [`INTERNAL_NAMES`].
+pub fn internal_prompts(lang: &Language) -> [InternalPrompt; 6] {
+    let set = lang.prompts();
+    let digest = Some(crate::digest::DIGEST_PROMPT_VERSION);
+    let item = |name, version, text: &'static str| InternalPrompt {
+        name,
+        language: set.tag,
+        version,
+        text: text.trim(),
+    };
+    [
+        InternalPrompt {
+            language: crate::lang::EN.tag,
+            ..item("system", None, prompts::SYSTEM)
+        },
+        item("digest", digest, set.digest),
+        item("digest_merge", digest, set.digest_merge),
+        item("digest_update", digest, set.digest_update),
+        item(
+            "project_brief",
+            Some(crate::brief::BRIEF_PROMPT_VERSION),
+            set.project_brief,
+        ),
+        item("report_rules", None, set.report_rules),
+    ]
+}
+
+/// One internal prompt by name; the error lists the names.
+pub fn internal_prompt(name: &str, lang: &Language) -> Result<InternalPrompt> {
+    match internal_prompts(lang).into_iter().find(|p| p.name == name) {
+        Some(p) => Ok(p),
+        None => bail!(
+            "no internal prompt named {name}; available: {}",
+            INTERNAL_NAMES.join(", ")
+        ),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::lang::{EN, ZH_HANS};
+
+    #[test]
+    fn internal_prompts_follow_the_language_and_carry_cache_versions() {
+        let zh = internal_prompts(&ZH_HANS);
+        assert_eq!(zh.map(|p| p.name), INTERNAL_NAMES);
+        assert_eq!(zh[0].language, "en");
+        assert_eq!(zh[1].language, "zh-Hans");
+        assert_eq!(zh[1].text, prompts::ZH_HANS.digest.trim());
+        assert_eq!(zh[1].version, Some(crate::digest::DIGEST_PROMPT_VERSION));
+        assert_eq!(zh[4].version, Some(crate::brief::BRIEF_PROMPT_VERSION));
+        assert_eq!(zh[5].version, None);
+        assert_eq!(
+            internal_prompt("report_rules", &EN).unwrap().text,
+            prompts::EN.report_rules.trim()
+        );
+        let err = internal_prompt("nope", &EN).unwrap_err().to_string();
+        assert!(err.contains("digest_merge"), "{err}");
+    }
 
     #[test]
     fn assemble_fills_variables_and_always_appends_the_rules() {

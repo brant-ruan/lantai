@@ -38,6 +38,10 @@ IR 0.3.0 · Schema 13.
 - Report versions show when they were created, as a local date and time: in the version lists
   for comparing, above each compared column and in the status badge's tooltip.
 - The session drawer and `aj digest` show when a session's digest was written.
+- Settings → Prompts lists the program's own prompts below the report prompts, read only: the
+  system prompt, the digest and task-cluster prompts and the report rules, for the report
+  language, with the version of their cached results. On the command line,
+  `aj prompt list --internal` and `aj prompt show --internal <name>`.
 
 ### Changed
 

@@ -909,6 +909,13 @@ Prompts set a report's detail, structure and tone, and users refine them over ti
   `prompts` table at startup: daily, weekly and monthly standard. A built-in no longer
   shipped is removed from the table; a copy the user edited is theirs and stays. If the default is deleted, the first built-in prompt of that kind becomes the
   default.
+- **Internal prompts** are the program's own and cannot be edited: the system prompt, the
+  digest prompts (`digest`, `digest_merge`, `digest_update`), the cluster prompt
+  (`project_brief`) and the report rules (`report_rules`). Settings → Prompts lists them below
+  the report prompts, read only, for the report language, with the version of their cached
+  results (`DIGEST_PROMPT_VERSION`, `BRIEF_PROMPT_VERSION`); `aj prompt list --internal` and
+  `aj prompt show --internal <name>` print them. The list is
+  `prompt_library::internal_prompts`.
 
 ## Weekly and monthly reports
 

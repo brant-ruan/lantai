@@ -336,7 +336,7 @@ With Claude Code, no MCP server is loaded (neither yours nor claude.ai connector
 
 ### Shape the prompts
 
-The prompt decides a report's structure, length and tone. Built-in prompts for daily, weekly and monthly reports can be edited in **Settings → Prompts**, or kept as several variants on the command line (`aj prompt new mine --from standard`, then `aj prompt default mine`). Anchor rules and the "stick to the material" instructions are appended by the program, so editing a prompt can't break traceability. Every report version saves the prompt it was written with, and because digests are cached, trying a new prompt costs a single model call.
+The prompt decides a report's structure, length and tone. Built-in prompts for daily, weekly and monthly reports can be edited in **Settings → Prompts**, or kept as several variants on the command line (`aj prompt new mine --from standard`, then `aj prompt default mine`). Anchor rules and the "stick to the material" instructions are appended by the program, so editing a prompt can't break traceability. The program's own prompts (digests, task clusters, the report rules) are listed read only below them, and `aj prompt show --internal digest` prints one. Every report version saves the prompt it was written with, and because digests are cached, trying a new prompt costs a single model call.
 
 ### Your data
 
