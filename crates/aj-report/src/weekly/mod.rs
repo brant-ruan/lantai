@@ -181,6 +181,7 @@ fn render_week(name: &str, days: &[(NaiveDate, ProjectMaterial)], hints: &str) -
         text,
         slice_count: days.iter().map(|(_, m)| m.slice_count).sum(),
         identity: String::new(),
+        compact: None,
     }
 }
 

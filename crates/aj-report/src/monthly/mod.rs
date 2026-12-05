@@ -292,6 +292,7 @@ fn render_month(name: &str, weeks: &[(Week, String)]) -> ProjectMaterial {
         text,
         slice_count: weeks.len(),
         identity: String::new(),
+        compact: None,
     }
 }
 

@@ -516,24 +516,22 @@ pub fn order_project_sections(markdown: &str, order: &[String]) -> String {
     if sections.windows(2).all(|w| w[0].0 <= w[1].0) {
         return markdown.to_string();
     }
-    // The last section may lack a trailing newline; give every section one so
-    // that moving it does not glue it to the next heading.
-    let ends_with_newline = markdown.ends_with('\n');
+    // The last section usually ends without the blank line the others end with; give every
+    // section one so that moving it does not glue it to the next heading. The document keeps
+    // its own ending.
+    let trailing = markdown.len() - markdown.trim_end_matches('\n').len();
     for (_, text) in &mut sections {
-        if !text.ends_with('\n') {
-            text.push('\n');
-        }
+        let trimmed = text.trim_end_matches('\n').len();
+        text.truncate(trimmed);
+        text.push_str("\n\n");
     }
     sections.sort_by_key(|(rank, _)| *rank);
     let mut out = preamble;
     for (_, text) in sections {
         out.push_str(&text);
     }
-    if !ends_with_newline {
-        while out.ends_with('\n') {
-            out.pop();
-        }
-    }
+    out.truncate(out.trim_end_matches('\n').len());
+    out.push_str(&"\n".repeat(trailing));
     out
 }
 
@@ -632,10 +630,17 @@ mod tests {
         let md = "# 2026-11-17 工作日志\n\n## Alpha\n- a\n  - detail\n\n## Other\n- o\n\n## **beta**\n- b";
         assert_eq!(
             order_project_sections(md, &order),
-            "# 2026-11-17 工作日志\n\n## **beta**\n- b\n## Alpha\n- a\n  - detail\n\n## Other\n- o"
+            "# 2026-11-17 工作日志\n\n## **beta**\n- b\n\n## Alpha\n- a\n  - detail\n\n## Other\n- o"
         );
         let sorted = "# T\n## Beta\n- b\n## Alpha\n- a\n";
         assert_eq!(order_project_sections(sorted, &order), sorted);
+        // A stored report ends right after its last section, which moves up here; it must not
+        // be glued to the heading that follows it.
+        let stored = "# W\n\n## Alpha\n- a\n\n## Beta\n- b\n";
+        assert_eq!(
+            order_project_sections(stored, &order),
+            "# W\n\n## Beta\n- b\n\n## Alpha\n- a\n"
+        );
     }
 
     #[test]

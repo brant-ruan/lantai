@@ -314,7 +314,16 @@ pub struct ProjectMaterial {
     /// Hash of the slices and their digests: changes only when what the model would
     /// summarize changes, not when display details such as active minutes do.
     pub identity: String,
+    /// The same material shortened without a model ([`COMPACT_POINTS`] points per digest list,
+    /// raw records clipped), for when clustering failed and it does not fit the budget.
+    /// `None` when there is no shorter form.
+    pub compact: Option<String>,
 }
+
+/// Points kept from each digest list in the compact form; lists are ordered by importance.
+pub const COMPACT_POINTS: usize = 2;
+/// Characters kept from a raw record in the compact form.
+pub const COMPACT_RAW_CHARS: usize = 1_500;
 
 /// Render the material grouped by project, sorted by project name.
 pub fn render_by_project<Tz: TimeZone>(materials: &[&Material], tz: &Tz) -> Vec<ProjectMaterial>
@@ -329,10 +338,12 @@ where
         .into_iter()
         .map(|(project, items)| {
             let mut text = String::new();
+            let mut compact = String::new();
             let mut identity_parts: Vec<String> = Vec::new();
             let links = same_task_links(&items);
             for m in &items {
-                render_slice(&mut text, m, tz);
+                render_slice(&mut text, m, tz, None);
+                render_slice(&mut compact, m, tz, Some(COMPACT_POINTS));
                 identity_parts.push(m.slice.id.to_string());
                 identity_parts.push(match &m.digest {
                     Some(d) => serde_json::to_string(d).unwrap_or_default(),
@@ -342,13 +353,16 @@ where
             }
             let hints = render_links(&links, &items);
             text.push_str(&hints);
+            compact.push_str(&hints);
             identity_parts.push(hints);
             let refs: Vec<&str> = identity_parts.iter().map(String::as_str).collect();
+            let compact = (compact.len() < text.len()).then_some(compact);
             ProjectMaterial {
                 project: project.to_string(),
                 text,
                 slice_count: items.len(),
                 identity: hash_parts(&refs),
+                compact,
             }
         })
         .collect()
@@ -422,7 +436,9 @@ fn render_links(links: &[TaskLink], items: &[&Material]) -> String {
     out
 }
 
-fn render_slice<Tz: TimeZone>(p: &mut String, m: &Material, tz: &Tz)
+/// Render one slice; with `max_points`, the compact form (each digest list cut to that many
+/// points, a raw record clipped to [`COMPACT_RAW_CHARS`]).
+fn render_slice<Tz: TimeZone>(p: &mut String, m: &Material, tz: &Tz, max_points: Option<usize>)
 where
     Tz::Offset: std::fmt::Display,
 {
@@ -449,15 +465,27 @@ where
         let _ = writeln!(p, "User note: {}", note.trim());
     }
     match m.digest.as_ref() {
-        Some(StoredDigest::Summary(d)) => render_digest(p, m.slice.id, d),
+        Some(StoredDigest::Summary(d)) => render_digest(p, m.slice.id, d, max_points),
         Some(StoredDigest::Raw { text }) => {
+            let text = match max_points {
+                Some(_) => clip_chars(text, COMPACT_RAW_CHARS),
+                None => text.as_str().into(),
+            };
             let _ = writeln!(p, "Raw record (T<n> are turn numbers):\n{text}");
         }
         None => {}
     }
 }
 
-fn render_digest(p: &mut String, slice_id: i64, d: &Digest) {
+/// The first `max` characters of `text`, with an ellipsis when cut.
+fn clip_chars(text: &str, max: usize) -> std::borrow::Cow<'_, str> {
+    match text.char_indices().nth(max) {
+        Some((end, _)) => format!("{}…", &text[..end]).into(),
+        None => text.into(),
+    }
+}
+
+fn render_digest(p: &mut String, slice_id: i64, d: &Digest, max_points: Option<usize>) {
     let render_point = |p: &mut String, point: &crate::digest::Point| {
         let _ = write!(p, "- {}", point.text);
         for turn in &point.turns {
@@ -476,11 +504,48 @@ fn render_digest(p: &mut String, slice_id: i64, d: &Digest) {
     ] {
         if !points.is_empty() {
             let _ = writeln!(p, "{label}:");
-            for point in points {
+            for point in points.iter().take(max_points.unwrap_or(usize::MAX)) {
                 render_point(p, point);
             }
         }
     }
     // `outcome` and `open_items` stay in the digest for incremental merging, but are
     // not shown to the report stage: reports describe what happened, not progress.
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::digest::Point;
+
+    fn point(text: &str, turn: i64) -> Point {
+        Point {
+            text: text.into(),
+            turns: vec![turn],
+        }
+    }
+
+    #[test]
+    fn compact_digest_keeps_the_first_points_of_each_list() {
+        let d = Digest {
+            goal: "ship it".into(),
+            decisions: vec![point("d1", 1), point("d2", 2), point("d3", 3)],
+            changes: vec![point("c1", 4)],
+            ..Default::default()
+        };
+        let mut full = String::new();
+        render_digest(&mut full, 7, &d, None);
+        let mut compact = String::new();
+        render_digest(&mut compact, 7, &d, Some(2));
+        assert!(full.contains("- d3 [#S7.T3]"));
+        assert!(compact.contains("- d2 [#S7.T2]"));
+        assert!(!compact.contains("d3"));
+        assert!(compact.contains("Goal: ship it") && compact.contains("- c1 [#S7.T4]"));
+    }
+
+    #[test]
+    fn clipping_counts_characters_not_bytes() {
+        assert_eq!(clip_chars("短文本", 5), "短文本");
+        assert_eq!(clip_chars("一二三四五六", 3), "一二三…");
+    }
 }

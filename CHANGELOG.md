@@ -19,6 +19,19 @@ stored data or exported IR is affected:
 - **Show all languages** in Settings → Prompts now also lists the other languages' internal
   prompts (digests, task clusters, report rules), each marked with its language. Before, only
   the report language's were shown, as if the others did not exist.
+- A model server that answers with an error or drops the connection gets more time before
+  Lantai gives up: four attempts with 5, 15 and 30 seconds between them, instead of three
+  attempts a few seconds apart. A busy server (a full queue, an overloaded backend) often
+  recovers within that time.
+
+### Fixed
+
+- When grouping a busy day into tasks fails, the report no longer sends that day's whole
+  material regardless of size: if it does not fit the material budget (`stage2_chars`), the
+  sessions' digests are shortened to their most important points first. Before, a failed
+  grouping could make the report request itself too large for the model server.
+- Reports shown in the app, printed by `aj` and exported no longer glue a project section to the
+  next heading when sections are put in your sidebar order.
 
 ## [0.6.0] - 2026-12-04
 

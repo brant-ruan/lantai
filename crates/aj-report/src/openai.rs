@@ -99,6 +99,14 @@ pub struct OpenAiCompatEngine {
     pub timeout: Duration,
 }
 
+/// Waits before each retry of a failed request. A busy or overloaded server (a full queue, a
+/// dropped connection) needs time, not a quick second try.
+const RETRY_WAITS: [Duration; 3] = [
+    Duration::from_secs(5),
+    Duration::from_secs(15),
+    Duration::from_secs(30),
+];
+
 /// Network errors, rate limits and server errors are worth retrying; anything else is not.
 enum Failure {
     Retryable(anyhow::Error),
@@ -175,22 +183,22 @@ impl Engine for OpenAiCompatEngine {
     }
 
     fn send(&self, prompt: &str) -> Result<String> {
-        const ATTEMPTS: u32 = 3;
+        let attempts = RETRY_WAITS.len() + 1;
         let mut last = None;
-        for attempt in 1..=ATTEMPTS {
+        for attempt in 0..attempts {
             match self.request(prompt) {
                 Ok(text) => return Ok(text),
                 Err(Failure::Fatal(e)) => return Err(e),
                 Err(Failure::Retryable(e)) => {
                     last = Some(e);
-                    if attempt < ATTEMPTS {
-                        std::thread::sleep(Duration::from_secs(2 * attempt as u64));
+                    if let Some(wait) = RETRY_WAITS.get(attempt) {
+                        std::thread::sleep(*wait);
                     }
                 }
             }
         }
         match last {
-            Some(e) => Err(e).with_context(|| format!("still failing after {ATTEMPTS} attempts")),
+            Some(e) => Err(e).with_context(|| format!("still failing after {attempts} attempts")),
             None => bail!("no request was sent"),
         }
     }

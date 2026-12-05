@@ -14,7 +14,8 @@ use serde::Serialize;
 pub enum Warning {
     /// A slice's digest failed; its truncated raw record stood in and was not cached.
     DigestFailed { slice_id: i64, error: String },
-    /// Clustering a project's day failed; the report used its full material.
+    /// Clustering a project's day failed; the report used its digests instead (shortened when
+    /// they did not fit).
     ClusteringFailed { project: String, error: String },
     /// Clustering one day of a project failed while writing a weekly report.
     DayClusteringFailed { project: String, error: String },
@@ -33,13 +34,13 @@ impl fmt::Display for Warning {
             Self::ClusteringFailed { project, error } => {
                 write!(
                     f,
-                    "task clustering failed, full material kept: {project}: {error}"
+                    "task clustering failed, digests used instead: {project}: {error}"
                 )
             }
             Self::DayClusteringFailed { project, error } => {
                 write!(
                     f,
-                    "day clustering failed, full material kept: {project}: {error}"
+                    "day clustering failed, digests used instead: {project}: {error}"
                 )
             }
             Self::StructureRepaired { errors } => {
