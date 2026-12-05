@@ -167,6 +167,10 @@
 /* No bold when active: a segment never changes width when clicked. */
 .dm-pill.active { background: var(--dm-surface); color: var(--dm-text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
 .dm-pill:disabled { opacity: 0.45; cursor: default; }
+/* With a hover label, dim the icon and background instead, so the label stays crisp and on top. */
+.dm-pill[data-tip]:disabled { opacity: 1; }
+.dm-pill[data-tip]:disabled > * { opacity: 0.45; }
+.dm-pill.active[data-tip]:disabled { background: color-mix(in srgb, var(--dm-surface) 45%, transparent); box-shadow: none; }
 .dm-pills svg { display: block; flex-shrink: 0; }
 .dm-icon-pills .dm-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 24px; padding: 0 6px; }
 .dm-source .dm-pill.active .dm-g-agent { color: var(--dm-accent); }
