@@ -16,6 +16,14 @@ stored data or exported IR is affected:
 
 ### Changed
 
+- Weekly and monthly reports read like daily ones and say less. Each top-level point is one task
+  with what came of it; under it are the few points worth knowing (decisions with their reasons,
+  conclusions, main results), ordered by importance rather than as a timeline, each ending with
+  its date or date range in parentheses. How many points a task gets follows how many sessions
+  it took; commits, routine checks, durations and counts are left to the anchors, and "Other"
+  needs at least two items. Monthly reports are more general than weekly ones and never cite
+  week numbers. Regenerate a week or month to get the new form. If you edited the built-in
+  weekly or monthly prompt, your version is kept as is.
 - **Show all languages** in Settings → Prompts now also lists the other languages' internal
   prompts (digests, task clusters, report rules), each marked with its language. Before, only
   the report language's were shown, as if the others did not exist.
