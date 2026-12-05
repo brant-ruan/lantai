@@ -32,6 +32,11 @@ stored data or exported IR is affected:
   grouping could make the report request itself too large for the model server.
 - Reports shown in the app, printed by `aj` and exported no longer glue a project section to the
   next heading when sections are put in your sidebar order.
+- Hover hints of disabled icon buttons are no longer faded and drawn under what follows them:
+  the calendar's "jump to today / this week / this month" button when you are already on the
+  current period, and the report toolbar's preview, edit and source filter buttons before a
+  report exists or while editing. The calendar's hint now opens above the arrows, so it never
+  covers the dates.
 
 ## [0.6.0] - 2026-12-04
 

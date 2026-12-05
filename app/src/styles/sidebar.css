@@ -79,8 +79,25 @@
 }
 
 .calendar-today-btn:disabled {
-  opacity: 0.48;
   cursor: default;
+  border-color: color-mix(in srgb, var(--border) 48%, transparent);
+  background: color-mix(in srgb, var(--surface) 48%, transparent);
+}
+/* Dim the icon, not the button: opacity on the button would fade its hover hint too and paint
+   the hint under the calendar cells that follow. */
+.calendar-today-btn:disabled > svg { opacity: 0.48; }
+
+/* Its hover hint opens above the arrows, flush with their right edge, so it never covers the
+   dates below; a hint beside them would not fit the sidebar's width in every language. */
+.calendar-nav { position: relative; }
+.calendar-nav > .calendar-today-btn[data-tip] { position: static; }
+.calendar-nav > .calendar-today-btn[data-tip]:hover::after,
+.calendar-nav > .calendar-today-btn[data-tip]:focus-visible::after {
+  top: auto;
+  bottom: calc(100% + 4px);
+  left: auto;
+  right: 0;
+  transform: none;
 }
 
 /* View switch at the top of the sidebar: day, week and month, then projects. */

@@ -156,6 +156,14 @@ textarea {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 .pill:disabled { cursor: default; opacity: 0.45; }
+/* A pill with a hover label dims its icon and background instead of itself, so the label stays
+   crisp and on top (see "Hover labels" below). */
+.pill[data-tip]:disabled { opacity: 1; }
+.pill[data-tip]:disabled > * { opacity: 0.45; }
+.pill.active[data-tip]:disabled {
+  background: color-mix(in srgb, var(--surface) 45%, transparent);
+  box-shadow: none;
+}
 
 .badge {
   display: inline-block;
@@ -288,7 +296,8 @@ textarea {
 }
 
 /* Hover labels for icon buttons: set data-tip on the button (and data-tip-align="end" near the
-   right edge). Shown below the button after a short delay. */
+   right edge). Shown below the button after a short delay. Do not dim such a button with
+   opacity: the label would fade with it and paint under positioned elements that follow. */
 [data-tip] { position: relative; }
 [data-tip]:hover::after,
 [data-tip]:focus-visible::after {

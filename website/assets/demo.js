@@ -665,7 +665,7 @@
     var atCurrent = mode === "monthly" ? state.month === CUR_MONTH : mode === "weekly" ? state.week === CUR_WEEK : state.date === TODAY;
     html += '<div class="dm-cal-head"><span class="dm-cal-title">' + label + '</span><div class="dm-cal-nav">';
     html += '<button type="button" class="dm-iconbtn" disabled title="The demo stays on this ' + (mode === "monthly" ? "year" : "month") + '">&lt;</button>';
-    html += '<button type="button" class="dm-iconbtn dm-today" data-act="jump"' + tip(jump, "end") + (atCurrent ? " disabled" : "") + ">" + IC.target + "</button>";
+    html += '<button type="button" class="dm-iconbtn dm-today" data-act="jump"' + tip(jump) + (atCurrent ? " disabled" : "") + ">" + IC.target + "</button>";
     html += '<button type="button" class="dm-iconbtn" disabled title="The demo stays on this ' + (mode === "monthly" ? "year" : "month") + '">&gt;</button>';
     html += "</div></div>";
 
