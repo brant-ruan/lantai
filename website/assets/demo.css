@@ -209,11 +209,28 @@
 
 .dm-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .dm-cal-title { font-size: 12px; font-weight: 600; }
-.dm-cal-nav { display: inline-flex; gap: 3px; }
+.dm-cal-nav { position: relative; display: inline-flex; gap: 3px; }
 .dm-iconbtn { border: 1px solid var(--dm-border); border-radius: 4px; background: var(--dm-surface); padding: 1px 6px; font-size: 12px; }
 .dm-iconbtn:disabled { opacity: 0.45; }
 .dm-today { display: inline-flex; align-items: center; justify-content: center; padding: 1px 6px; color: var(--dm-muted); }
 .dm-today:not(:disabled):hover { color: var(--dm-text); background: var(--dm-alt); }
+/* Dim the icon, not the button, so its hover hint stays crisp and above the calendar cells. */
+.dm-today:disabled {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--dm-border) 45%, transparent);
+  background: color-mix(in srgb, var(--dm-surface) 45%, transparent);
+}
+.dm-today:disabled > svg { opacity: 0.45; }
+/* Its hint opens above the arrows, flush with their right edge, never over the dates. */
+.lt-demo .dm-cal-nav > .dm-today[data-tip] { position: static; }
+.lt-demo .dm-cal-nav > .dm-today[data-tip]:hover::after,
+.lt-demo .dm-cal-nav > .dm-today[data-tip]:focus-visible::after {
+  top: auto;
+  bottom: calc(100% + 4px);
+  left: auto;
+  right: 0;
+  transform: none;
+}
 
 .dm-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
 .dm-wd { text-align: center; font-size: 10px; color: var(--dm-muted); }

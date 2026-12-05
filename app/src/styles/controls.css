@@ -288,7 +288,8 @@ textarea {
 }
 
 /* Hover labels for icon buttons: set data-tip on the button (and data-tip-align="end" near the
-   right edge). Shown below the button after a short delay. */
+   right edge). Shown below the button after a short delay. Do not dim such a button with
+   opacity: the label would fade with it and paint under positioned elements that follow. */
 [data-tip] { position: relative; }
 [data-tip]:hover::after,
 [data-tip]:focus-visible::after {

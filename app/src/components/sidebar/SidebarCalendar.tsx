@@ -266,7 +266,6 @@ export function SidebarCalendar(props: SidebarCalendarProps) {
             }}
             aria-label={jump.title}
             data-tip={jump.title}
-            data-tip-align="end"
           >
             <TargetIcon />
           </button>
