@@ -3,7 +3,7 @@
 What Lantai does today, what comes next, and what was set aside. The design of what exists is in
 [SPEC.md](SPEC.md); the formats of each agent are in [ADAPTERS.md](ADAPTERS.md).
 
-## Where it stands (0.6.0)
+## Where it stands (0.7.0)
 
 - **Sources:** Claude Code, Codex CLI, Antigravity, DeepSeek Harness, WorkBuddy and OpenCode 1.x,
   read into one versioned IR, with a compatibility check per source; agents are named by open
@@ -18,11 +18,11 @@ What Lantai does today, what comes next, and what was set aside. The design of w
 - **Evening review:** a day's sessions laid out by project, assignment rules and suggestions,
   ignoring sessions, batch operations across days, a configurable day boundary.
 - **Reports:** daily, weekly and monthly reports as multi-level outlines with checked anchors,
-  each task led by what was decided, found out or produced; digests that separate decisions,
-  findings and changes; cached digests, staleness detection and per-project updates; batch
-  generation in every sidebar list; a notice when a generation had to work around something;
-  several prompts per report type, with the program's own prompts readable; Chinese and English
-  reports.
+  each task led by what was decided, found out or produced, its points ordered by importance;
+  digests that separate decisions, findings and changes; cached digests (kept per report
+  language), staleness detection and per-project updates; batch generation in every sidebar
+  list; a notice when a generation had to work around something; several prompts per report
+  type, with the program's own prompts readable; Chinese and English reports.
 - **Human journal:** day notes, project notes, annotations on report points, project-page notes;
   marks where a person edited the model's text; source filter (both, agent only, human only);
   copy as Markdown.
