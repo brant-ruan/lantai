@@ -13,7 +13,7 @@ use std::fmt;
 use anyhow::{bail, Result};
 use rusqlite::Connection;
 
-pub const SCHEMA_VERSION: i64 = 13;
+pub const SCHEMA_VERSION: i64 = 14;
 
 /// Human journal entries: day notes, project notes and annotations on generated report points
 /// (see `aj_store::human`), as the full schema creates them.
@@ -154,20 +154,26 @@ CREATE TABLE session_daily_slices (
     files_modified_json   TEXT NOT NULL,
     ignore_state          TEXT NOT NULL DEFAULT 'inherit',
     project_id_override   INTEGER REFERENCES logical_projects(id) ON DELETE SET NULL,
-    digest_json           TEXT,
-    digest_input_hash     TEXT,
-    -- Report language the cached digest is written in; a digest in another language is not reused.
-    digest_language       TEXT,
-    -- Last turn the digest covers, and how many incremental updates it has had since a full digest.
-    digest_covered_turn   INTEGER,
-    digest_update_count   INTEGER NOT NULL DEFAULT 0,
-    -- Engine that wrote the cached digest (NULL for digests from before schema 12).
-    digest_engine         TEXT,
-    -- When the cached digest was written (NULL for digests from before schema 13).
-    digest_generated_at   TEXT,
     UNIQUE (session_id, local_date)
 );
 CREATE INDEX slices_by_date ON session_daily_slices (local_date);
+
+-- A slice's cached digest, one per report language, so writing in one language keeps the other's.
+CREATE TABLE slice_digests (
+    slice_id     INTEGER NOT NULL REFERENCES session_daily_slices(id) ON DELETE CASCADE,
+    language     TEXT NOT NULL,
+    digest_json  TEXT NOT NULL,
+    input_hash   TEXT NOT NULL,
+    -- Last turn the digest covers (NULL for digests from before incremental updates), and how many
+    -- incremental updates it has had since a full digest.
+    covered_turn INTEGER,
+    update_count INTEGER NOT NULL DEFAULT 0,
+    -- Engine that wrote the digest (NULL for digests from before schema 12).
+    engine       TEXT,
+    -- When the digest was written (NULL for digests from before schema 13).
+    generated_at TEXT,
+    PRIMARY KEY (slice_id, language)
+);
 
 -- Digests of the parts of a slice that was too long to summarize in one request.
 CREATE TABLE digest_chunks (
@@ -179,7 +185,7 @@ CREATE TABLE digest_chunks (
     digest_json      TEXT NOT NULL,
     language         TEXT NOT NULL,
     engine           TEXT,
-    UNIQUE (slice_id, start_turn_index)
+    UNIQUE (slice_id, language, start_turn_index)
 );
 
 -- A project's daily material condensed into task clusters (JSON) before the report is written.
@@ -191,7 +197,7 @@ CREATE TABLE project_briefs (
     clusters_json TEXT NOT NULL,
     language      TEXT NOT NULL,
     engine        TEXT,
-    UNIQUE (local_date, project)
+    UNIQUE (local_date, project, language)
 );
 
 CREATE TABLE source_files (
@@ -345,6 +351,68 @@ const MIGRATION_12_TO_13: &str = r#"
 ALTER TABLE session_daily_slices ADD COLUMN digest_generated_at TEXT;
 "#;
 
+/// 13 -> 14: caches are kept per language. Slice digests move to `slice_digests` (keyed by slice
+/// and language); part digests and project briefs get the language in their unique keys. Existing
+/// caches keep the language they were written in.
+const MIGRATION_13_TO_14: &str = r#"
+CREATE TABLE slice_digests (
+    slice_id     INTEGER NOT NULL REFERENCES session_daily_slices(id) ON DELETE CASCADE,
+    language     TEXT NOT NULL,
+    digest_json  TEXT NOT NULL,
+    input_hash   TEXT NOT NULL,
+    covered_turn INTEGER,
+    update_count INTEGER NOT NULL DEFAULT 0,
+    engine       TEXT,
+    generated_at TEXT,
+    PRIMARY KEY (slice_id, language)
+);
+INSERT INTO slice_digests
+    (slice_id, language, digest_json, input_hash, covered_turn, update_count, engine, generated_at)
+SELECT id, ifnull(digest_language, '{legacy}'), digest_json, ifnull(digest_input_hash, ''),
+       digest_covered_turn, digest_update_count, digest_engine, digest_generated_at
+FROM session_daily_slices WHERE digest_json IS NOT NULL;
+ALTER TABLE session_daily_slices DROP COLUMN digest_json;
+ALTER TABLE session_daily_slices DROP COLUMN digest_input_hash;
+ALTER TABLE session_daily_slices DROP COLUMN digest_language;
+ALTER TABLE session_daily_slices DROP COLUMN digest_covered_turn;
+ALTER TABLE session_daily_slices DROP COLUMN digest_update_count;
+ALTER TABLE session_daily_slices DROP COLUMN digest_engine;
+ALTER TABLE session_daily_slices DROP COLUMN digest_generated_at;
+
+CREATE TABLE digest_chunks_new (
+    id               INTEGER PRIMARY KEY,
+    slice_id         INTEGER NOT NULL REFERENCES session_daily_slices(id) ON DELETE CASCADE,
+    start_turn_index INTEGER NOT NULL,
+    end_turn_index   INTEGER NOT NULL,
+    input_hash       TEXT NOT NULL,
+    digest_json      TEXT NOT NULL,
+    language         TEXT NOT NULL,
+    engine           TEXT,
+    UNIQUE (slice_id, language, start_turn_index)
+);
+INSERT INTO digest_chunks_new
+    (id, slice_id, start_turn_index, end_turn_index, input_hash, digest_json, language, engine)
+SELECT id, slice_id, start_turn_index, end_turn_index, input_hash, digest_json, language, engine
+FROM digest_chunks;
+DROP TABLE digest_chunks;
+ALTER TABLE digest_chunks_new RENAME TO digest_chunks;
+
+CREATE TABLE project_briefs_new (
+    id            INTEGER PRIMARY KEY,
+    local_date    TEXT NOT NULL,
+    project       TEXT NOT NULL,
+    input_hash    TEXT NOT NULL,
+    clusters_json TEXT NOT NULL,
+    language      TEXT NOT NULL,
+    engine        TEXT,
+    UNIQUE (local_date, project, language)
+);
+INSERT INTO project_briefs_new (id, local_date, project, input_hash, clusters_json, language, engine)
+SELECT id, local_date, project, input_hash, clusters_json, language, engine FROM project_briefs;
+DROP TABLE project_briefs;
+ALTER TABLE project_briefs_new RENAME TO project_briefs;
+"#;
+
 const MIGRATIONS: &[Migration] = &[
     Migration {
         from: 8,
@@ -365,6 +433,10 @@ const MIGRATIONS: &[Migration] = &[
     Migration {
         from: 12,
         sql: MIGRATION_12_TO_13,
+    },
+    Migration {
+        from: 13,
+        sql: MIGRATION_13_TO_14,
     },
 ];
 
@@ -513,6 +585,23 @@ mod tests {
             .unwrap()
     }
 
+    /// The column lists of a table's unique keys (primary key included), sorted.
+    fn unique_keys(conn: &Connection, table: &str) -> Vec<String> {
+        let mut stmt = conn
+            .prepare(&format!(
+                "SELECT (SELECT group_concat(name, ',') FROM pragma_index_info(l.name))
+                 FROM pragma_index_list('{table}') l WHERE l.\"unique\" = 1"
+            ))
+            .unwrap();
+        let mut keys: Vec<String> = stmt
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        keys.sort();
+        keys
+    }
+
     fn tables(conn: &Connection) -> Vec<String> {
         let mut stmt = conn
             .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
@@ -572,6 +661,13 @@ mod tests {
                 "{table}"
             );
         }
+        for table in tables(&fresh) {
+            assert_eq!(
+                unique_keys(&migrated, &table),
+                unique_keys(&fresh, &table),
+                "{table}"
+            );
+        }
         let fk: bool = migrated
             .query_row("PRAGMA foreign_keys", [], |r| r.get(0))
             .unwrap();
@@ -603,26 +699,27 @@ mod tests {
             one("SELECT language || ':' || prompt_id FROM report_versions"),
             "zh-Hans:2"
         );
+        // Only the slice with a digest has one, carried into `slice_digests` with its hash.
         assert_eq!(
             one(
-                "SELECT group_concat(id || ':' || ifnull(digest_language, '-'), ' ')
-                 FROM (SELECT * FROM session_daily_slices ORDER BY id)"
+                "SELECT group_concat(slice_id || ':' || language || ':' || input_hash, ' ')
+                 FROM slice_digests"
             ),
-            "1:zh-Hans 2:-"
+            "1:zh-Hans:h"
         );
         assert_eq!(one("SELECT language FROM digest_chunks"), "zh-Hans");
         assert_eq!(one("SELECT language FROM project_briefs"), "zh-Hans");
         // Caches from before schema 12 do not know their engine.
         assert_eq!(
             one(
-                "SELECT ifnull(s.digest_engine, '-') || ifnull(c.engine, '-') || ifnull(b.engine, '-')
-                 FROM session_daily_slices s, digest_chunks c, project_briefs b WHERE s.id = 1"
+                "SELECT ifnull(s.engine, '-') || ifnull(c.engine, '-') || ifnull(b.engine, '-')
+                 FROM slice_digests s, digest_chunks c, project_briefs b WHERE s.slice_id = 1"
             ),
             "---"
         );
         // Digests from before schema 13 do not know when they were written.
         assert_eq!(
-            one("SELECT ifnull(digest_generated_at, '-') FROM session_daily_slices WHERE id = 1"),
+            one("SELECT ifnull(generated_at, '-') FROM slice_digests WHERE slice_id = 1"),
             "-"
         );
 

@@ -356,7 +356,9 @@ where
             let Some(rendered) = material::render_by_project(&day_items, tz).pop() else {
                 continue;
             };
-            cached.extend(CachedBrief::usable(store.project_briefs(date)?, lang));
+            cached.extend(CachedBrief::from_rows(
+                store.project_briefs(date, lang.tag)?,
+            ));
             days.push((date.parse::<NaiveDate>()?, rendered));
         }
         let update = match &base {

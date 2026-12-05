@@ -220,15 +220,16 @@ SQLite, in the app data directory. Main tables (`crates/aj-store/src/schema.rs`,
 | `turns` | session, index, source ID, start and end, user prompt |
 | `turn_items` | ordered items in a turn (messages and tool calls in one table to keep order): type, text, tool kind and name, target, summary, error flag, lines added and removed, output summary |
 | `token_usage` | per model call: session, turn, source ID, time, model, four counts. Usage before any turn is not stored |
-| `session_daily_slices` | session × local date: turn range, active intervals, changed files, ignore state, per-day project override, cached digest with its input hash, language, engine, time written, covered turn and incremental update count |
+| `session_daily_slices` | session × local date: turn range, active intervals, changed files, ignore state, per-day project override |
+| `slice_digests` | cached digest of a slice, one per language: input hash, engine, time written, covered turn and incremental update count |
 | `logical_projects` | name, description, color, archived flag, privacy mode (stored; not enforced yet), sort order |
 | `project_match_rules` | project, type (`path_prefix` / `git_remote` / `regex`), regex field (`title` / `first_prompt` / `cwd` / `any`), pattern, `auto_apply` |
 | `source_files` | scan cursors: agent, session ID, current path, size, mtime, byte offset, head hash (or revision), unknown type counts, last error |
 | `reports` / `report_versions` | a report per type, period and (optional) project, with draft / final status and current version; each version stores origin (`generated` / `user_edit`), Markdown, prompt name and full text, engine, language, input hash, input manifest and creation time |
 | `prompts` | kind, language, name (unique per kind and language), body, built-in flag |
 | `prompt_defaults` | the default prompt of each kind and language |
-| `digest_chunks` | cached digests of parts of long slices, with their engine |
-| `project_briefs` | cached per-project, per-day clusters, with their engine |
+| `digest_chunks` | cached digests of parts of long slices, per language, with their engine |
+| `project_briefs` | cached per-project, per-day clusters, per language, with their engine |
 | `human_nodes` | the human journal (see [Human journal](#human-journal)) |
 
 Notes:
@@ -729,9 +730,10 @@ bearer tokens and the like, once before storage and again before sending. It is 
   a digest that would not be reused (its slice changed, the digest prompt changed, or another
   model wrote it) counts as none. The slice drawer says when the next report will redo a digest.
 
-**Cache key:** `digest_input_hash` covers the dehydrated text, user note, whether a previous digest
-exists, prompt version, model and chunk budget. The language is stored beside it
-(`digest_language`): only a digest in the report language is reused. The previous digest's content is not
+**Cache key:** the digest's input hash covers the dehydrated text, user note, whether a previous
+digest exists (in the same language), prompt version, model and chunk budget. Digests are kept per
+language (`slice_digests` is keyed by slice and language), so writing in one language never
+replaces the other's cache; only a digest in the report language is reused. The previous digest's content is not
 part of the hash: model output varies, and including it would invalidate every later day of a
 session whenever an earlier digest is redone.
 
@@ -743,7 +745,7 @@ merge. When only the merge call fails, the chunks are combined without the model
 used but not cached, so the next run tries the merge again.
 
 **Live slices update incrementally.** If an unchunked slice only gained turns (the hash of the
-prefix up to `digest_covered_turn` still matches) and is still active, Lantai sends the old digest
+prefix up to the digest's covered turn still matches) and is still active, Lantai sends the old digest
 plus the new turns instead of redigesting. After `[budgets] max_incremental_updates` (default 3)
 updates, when the new part exceeds half of the covered part, or once the session goes quiet, it
 does a full digest again. Any change to the prefix falls back to a full digest.
@@ -883,7 +885,7 @@ Daily, weekly and monthly reports share versions, manifests, staleness and Updat
 - **Which model wrote what:** report versions, slice digests, digest parts and project briefs
   store the engine name that wrote them (`claude-cli:opus:high`, `openai:<model>:<effort>`, the
   same name that keys the caches). Rows written before schema 12 have none and show as unknown.
-  Slice digests also store when they were written (`digest_generated_at`, every save, an
+  Slice digests also store when they were written (`slice_digests.generated_at`, every save, an
   incremental update included); digests from before schema 13 have no time and show it as not
   recorded.
   For display, `AppConfig::aliases_for_engine` maps an engine name back to the configured aliases
@@ -1068,7 +1070,9 @@ each prompt folder's `locale.toml`):
 **Generation:**
 
 - Digest and cluster text follow the report language. Language is a separate cache dimension, not
-  part of content hashes; only same-language caches are reused.
+  part of content hashes: slice digests, part digests and clusters are each kept once per
+  language, so generating in both languages keeps both caches, and only same-language caches are
+  reused.
 - The manifest's `prompt_hash` covers the prompt body and fixed rules, not the language
   instruction; the language is stored on the version. Switching language does not make reports
   stale; an Update whose base version is in another language rewrites every section, so reports
@@ -1077,8 +1081,8 @@ each prompt folder's `locale.toml`):
 - Language independent: material labels (`User note`, `Same-task hints`, `Goal`; fixed English
   referenced by prompts), anchors, `## <project>` headings, the repair prompt (English, asking to
   keep the report's language).
-- A weekly report reading digests in another language redoes them; a monthly report reads weekly
-  sections in another language directly.
+- A report in a language whose digests do not exist yet writes them once and keeps them beside the
+  other language's; a monthly report reads weekly sections in another language directly.
 
 **Interface:**
 

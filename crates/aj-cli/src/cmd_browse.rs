@@ -225,7 +225,8 @@ pub(crate) fn cmd_show(app: &App, target: &str, full: bool) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn cmd_digest(app: &App, reference: &str) -> Result<()> {
+pub(crate) fn cmd_digest(app: &App, reference: &str, lang: Option<&str>) -> Result<()> {
+    let lang = app.report_language(lang)?;
     let slice = find_slice(app, reference)?;
     let session = app
         .store
@@ -235,23 +236,24 @@ pub(crate) fn cmd_digest(app: &App, reference: &str) -> Result<()> {
     println!("S{} · {} · {}", slice.id, slice.local_date, title(&session));
     println!("Dehydrated text, {} chars:\n", text.chars().count());
     println!("{text}");
-    println!("\n──────── Cached digest ────────");
-    match slice
-        .digest_json
-        .as_deref()
-        .map(serde_json::from_str::<StoredDigest>)
+    println!("\n──────── Cached digest ({}) ────────", lang.tag);
+    let cached = app.store.slice_digest(slice.id, lang.tag)?;
+    match cached
+        .as_ref()
+        .map(|c| serde_json::from_str::<StoredDigest>(&c.digest_json))
     {
         Some(Ok(StoredDigest::Summary(s))) => {
+            let cached = cached.as_ref().expect("parsed from the cached digest");
             println!(
                 "Written by: {}",
-                slice
-                    .digest_engine
+                cached
+                    .engine
                     .as_deref()
                     .unwrap_or("unknown (before this was recorded)")
             );
             println!(
                 "Written at: {}",
-                slice.digest_generated_at.map_or_else(
+                cached.generated_at.map_or_else(
                     || "not recorded (before this was recorded)".to_string(),
                     |t| t.with_timezone(&Local).format("%Y-%m-%d %H:%M").to_string()
                 )
@@ -263,8 +265,8 @@ pub(crate) fn cmd_digest(app: &App, reference: &str) -> Result<()> {
         }
         Some(Err(e)) => println!("(the cache cannot be parsed: {e})"),
         None => println!(
-            "(not generated yet; `aj report daily --date {}` will generate it)",
-            slice.local_date
+            "(not generated yet in {}; `aj report daily --date {} --lang {}` will generate it)",
+            lang.tag, slice.local_date, lang.tag
         ),
     }
     Ok(())

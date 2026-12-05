@@ -197,9 +197,8 @@ fn failed_digest_falls_back_to_raw_and_is_not_cached() {
     let r = run(&mut store, &engine, &tz, &opts());
     assert!(matches!(r.warnings[..], [Warning::DigestFailed { .. }]));
     let long = store.find_sessions_by_prefix("long").unwrap().remove(0);
-    assert!(store.slices_for_session(long.id).unwrap()[0]
-        .digest_json
-        .is_none());
+    let slice_id = store.slices_for_session(long.id).unwrap()[0].id;
+    assert!(store.slice_digest(slice_id, ZH_HANS.tag).unwrap().is_none());
 }
 
 #[test]
@@ -314,12 +313,12 @@ fn long_slice_is_digested_in_parts_and_parts_are_reused_when_it_grows() {
     // Four parts, one merge, one report.
     assert_eq!(engine.call_count(), 6);
     let slice_id = store.slices_for_date("2026-11-16").unwrap()[0].id;
-    let parts = store.chunk_digests(slice_id).unwrap();
+    let parts = store.chunk_digests(slice_id, ZH_HANS.tag).unwrap();
     assert_eq!(parts.len(), 4);
     // The digest and its parts record the engine that wrote them.
     assert!(parts.iter().all(|p| p.engine.as_deref() == Some("mock")));
-    let slice = store.slice(slice_id).unwrap().unwrap();
-    assert_eq!(slice.digest_engine.as_deref(), Some("mock"));
+    let digest = store.slice_digest(slice_id, ZH_HANS.tag).unwrap().unwrap();
+    assert_eq!(digest.engine.as_deref(), Some("mock"));
 
     // Unchanged: the slice digest itself is cached, so only the report is regenerated.
     let r = run(&mut store, &engine, &tz, &options);
@@ -380,7 +379,7 @@ fn oversized_day_condenses_the_largest_project_before_the_report() {
     };
     let r = run(&mut store, &engine, &tz, &options);
     assert_eq!((r.projects_condensed, r.briefs_cached), (1, 0));
-    let briefs = store.project_briefs("2026-11-16").unwrap();
+    let briefs = store.project_briefs("2026-11-16", ZH_HANS.tag).unwrap();
     assert!(!briefs.is_empty());
     assert!(briefs.iter().all(|b| b.engine.as_deref() == Some("mock")));
 
@@ -905,7 +904,7 @@ fn changed_prompt_rewrites_every_project_and_missing_base_regenerates() {
 }
 
 #[test]
-fn switching_language_rewrites_everything_and_reuses_no_digest() {
+fn switching_language_rewrites_everything_and_keeps_each_languages_digests() {
     let (mut store, tz) = fixture();
     let engine = sectioned_mock();
     let zh = run(&mut store, &engine, &tz, &update_opts());
@@ -935,6 +934,21 @@ fn switching_language_rewrites_everything_and_reuses_no_digest() {
 
     // Asked again in English with nothing changed, the report is up to date.
     assert!(generate_daily(&mut store, &engine, &tz, &en, &mut |_| {}).is_err());
+
+    // Back in Chinese: the report is rewritten, but the Chinese digest was kept beside the
+    // English one and is reused.
+    let back = run(&mut store, &engine, &tz, &update_opts());
+    assert!(back.updated);
+    assert_eq!(
+        (back.stage1.digests_generated, back.stage1.digests_cached),
+        (
+            0,
+            zh.stage1.digests_generated + zh.stage1.digests_passthrough + zh.stage1.digests_cached
+        )
+    );
+    assert!(back
+        .markdown
+        .starts_with(&ZH_HANS.daily_title("2026-11-16")));
 }
 
 #[test]

@@ -76,6 +76,9 @@ enum Cmd {
     Digest {
         /// Slice reference, e.g. S12
         slice: String,
+        /// Language of the cached digest to show (en, zh-Hans); defaults to `[report] language`
+        #[arg(long)]
+        lang: Option<String>,
     },
     /// Attach a one-line note to a session (highest priority when generating reports); omit the text to clear it
     Note {
@@ -186,7 +189,7 @@ fn main() -> Result<()> {
         Cmd::Days { limit } => cmd_days(&app, limit),
         Cmd::Sessions { date } => cmd_sessions(&app, &resolve_date(&app, date)),
         Cmd::Show { target, full } => cmd_show(&app, &target, full),
-        Cmd::Digest { slice } => cmd_digest(&app, &slice),
+        Cmd::Digest { slice, lang } => cmd_digest(&app, &slice, lang.as_deref()),
         Cmd::Search(args) => cmd_search::cmd_search(&app, args),
         Cmd::Note { session, text } => cmd_note(&app, &session, text.as_deref()),
         Cmd::Ignore { session } => set_ignored(&app, &session, true),

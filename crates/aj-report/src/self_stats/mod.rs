@@ -90,17 +90,16 @@ where
                     ..Default::default()
                 };
                 for m in &collected.materials {
-                    let state = digest_state(
-                        m.digest.is_some(),
-                        m.prior.is_some() || m.slice.digest_json.is_some(),
-                    );
+                    let state =
+                        digest_state(m.digest.is_some(), m.prior.is_some() || m.cached.is_some());
                     tally.add(state);
                     agents
                         .entry(m.session.agent.clone())
                         .or_default()
                         .add(state);
                     split_slices += u64::from(!m.cached_parts.is_empty());
-                    incremental_updates += u64::from(m.slice.digest_update_count);
+                    incremental_updates +=
+                        u64::from(m.cached.as_ref().map_or(0, |c| c.update_count));
                 }
                 // Ignored slices are attributed to no agent: the collection does not return them.
                 digest.merge(&tally);
@@ -183,7 +182,11 @@ where
         agents: agent_rows(agents.into_iter().collect()),
         split_slices,
         incremental_updates,
-        project_briefs: store.count_project_briefs(since_key.as_deref(), Some(&until_key))?,
+        project_briefs: store.count_project_briefs(
+            ctx.language.tag,
+            since_key.as_deref(),
+            Some(&until_key),
+        )?,
     })
 }
 

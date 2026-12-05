@@ -99,10 +99,9 @@ where
         .iter()
         .map(|m| match &m.digest {
             Some(StoredDigest::Summary(_)) => m
-                .slice
-                .digest_json
-                .as_deref()
-                .map(|j| j.chars().count())
+                .cached
+                .as_ref()
+                .map(|c| c.digest_json.chars().count())
                 .unwrap_or(0),
             Some(StoredDigest::Raw { text }) => text.chars().count(),
             None => m.turns.iter().map(|t| t.text.chars().count()).sum(),
@@ -331,7 +330,8 @@ fn condense(
     if total > opts.budgets.stage2_chars || sections.iter().any(brief::needs_clustering) {
         progress(&Progress::ClusteringProjects);
     }
-    let cached_briefs = CachedBrief::usable(store.project_briefs(&opts.period)?, opts.language);
+    let cached_briefs =
+        CachedBrief::from_rows(store.project_briefs(&opts.period, opts.language.tag)?);
     let condensed = brief::condense_if_needed(
         engine,
         engine_name,

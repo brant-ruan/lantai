@@ -5,7 +5,7 @@ use std::fmt::Write;
 
 use aj_core::dehydrate::{dehydrate_slice, DehydratedTurn};
 use aj_core::task_link::{comparable_files, link_slices, SliceFacts, TaskLink};
-use aj_store::{SessionRow, SliceRow, Store};
+use aj_store::{CachedDigest, SessionRow, SliceRow, Store};
 use anyhow::Result;
 use chrono::{DateTime, Duration, TimeZone, Utc};
 
@@ -27,6 +27,8 @@ pub struct Material {
     pub project_id: Option<i64>,
     pub project_name: String,
     pub turns: Vec<DehydratedTurn>,
+    /// The slice's cached digest in the report language, whether or not it is still valid.
+    pub cached: Option<CachedDigest>,
     pub previous_digest: Option<String>,
     pub cached_parts: Vec<PartDigest>,
     /// Existing projects passed to stage 1 when the session still needs a suggestion.
@@ -124,11 +126,15 @@ where
     if turns.iter().all(|t| t.text.trim().is_empty()) {
         return Ok(None);
     }
-    let previous_digest = store.previous_slice(&slice)?.and_then(|p| p.digest_json);
+    let lang = ctx.language.tag;
+    let previous_digest = match store.previous_slice(&slice)? {
+        Some(p) => store.slice_digest(p.id, lang)?.map(|d| d.digest_json),
+        None => None,
+    };
+    let cached = store.slice_digest(slice.id, lang)?;
     let cached_parts = store
-        .chunk_digests(slice.id)?
+        .chunk_digests(slice.id, lang)?
         .into_iter()
-        .filter(|c| c.language == ctx.language.tag)
         .map(|c| PartDigest {
             start_turn: c.start_turn_index,
             end_turn: c.end_turn_index,
@@ -150,6 +156,7 @@ where
         project_id,
         project_name,
         turns,
+        cached,
         previous_digest,
         cached_parts,
         candidate_projects,
@@ -162,33 +169,23 @@ where
     material.hash = slice_hash(&material.input(), ctx.engine_name, ctx.budgets);
     material.content_hash = content_hash(&material.input());
 
-    // A digest written in another language is as good as none.
-    let same_language = material.slice.digest_language.as_deref() == Some(ctx.language.tag);
-    let cached: Option<StoredDigest> = material
-        .slice
-        .digest_json
-        .as_deref()
-        .filter(|_| same_language)
-        .and_then(|j| serde_json::from_str(j).ok());
-    let cached_hash = material
-        .slice
-        .digest_input_hash
-        .clone()
-        .filter(|_| same_language);
+    let Some(row) = material.cached.clone() else {
+        return Ok(Some(material));
+    };
+    let cached: Option<StoredDigest> = serde_json::from_str(&row.digest_json).ok();
     // An incrementally updated digest is refreshed in full once its session goes quiet.
-    let needs_refresh = material.slice.digest_update_count > 0 && !live;
-    if cached_hash.as_deref() == Some(material.hash.as_str()) && !needs_refresh {
+    let needs_refresh = row.update_count > 0 && !live;
+    if row.input_hash == material.hash && !needs_refresh {
         material.digest = cached;
-    } else if let (Some(StoredDigest::Summary(digest)), Some(covered), Some(cached_hash)) =
-        (cached, material.slice.digest_covered_turn, cached_hash)
+    } else if let (Some(StoredDigest::Summary(digest)), Some(covered)) = (cached, row.covered_turn)
     {
         // The cached digest is still valid for the turns it covers: the slice only grew.
         let prefix = prefix_hash(&material.input(), covered, ctx.engine_name, ctx.budgets);
-        if prefix.as_deref() == Some(cached_hash.as_str()) {
+        if prefix.as_deref() == Some(row.input_hash.as_str()) {
             material.prior = Some(PriorDigest {
                 digest,
                 covered_turn: covered,
-                update_count: material.slice.digest_update_count,
+                update_count: row.update_count,
             });
         }
     }
@@ -201,11 +198,10 @@ pub fn pending_from_other_engine(materials: &[Material], engine_name: &str) -> u
     materials
         .iter()
         .filter(|m| m.digest.is_none())
-        .filter(|m| m.slice.digest_language.as_deref() == Some(m.language.tag))
         .filter(|m| {
-            m.slice
-                .digest_engine
-                .as_deref()
+            m.cached
+                .as_ref()
+                .and_then(|c| c.engine.as_deref())
                 .is_some_and(|e| e != engine_name)
         })
         .count()
@@ -226,12 +222,12 @@ pub fn digest_outdated<Tz: TimeZone>(
 where
     Tz::Offset: std::fmt::Display,
 {
-    let Some(engine_name) = slice.digest_engine.clone() else {
+    let Some(engine_name) = store
+        .slice_digest(slice.id, language.tag)?
+        .and_then(|d| d.engine)
+    else {
         return Ok(false);
     };
-    if slice.digest_json.is_none() || slice.digest_language.as_deref() != Some(language.tag) {
-        return Ok(false);
-    }
     let projects = candidate_projects(store)?;
     let ctx = MaterialContext {
         engine_name: &engine_name,
