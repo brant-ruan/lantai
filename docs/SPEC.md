@@ -958,10 +958,16 @@ report reads only weekly reports.
    threshold, or projects whose week exceeds `stage2_chars`, use the day's clusters (shared with
    daily reports). Slices continuing the same session across days are marked ("Same-session
    hints").
-3. **One request per project** (projects in parallel): group the week into threads (one or two for
-   small work, three to five for large; a session continued across days or the same work in
-   different agents is one thread), then describe each thread: when it started, the key steps, and
-   where the last related session stopped.
+3. **One request per project** (projects in parallel), with the same two levels as a daily report:
+   one top-level point per task stating the week's conclusion or main result (one or two tasks for
+   small work, usually three to five for large, at most seven including "Other"; a session
+   continued across days or the same work in different agents is one task), and under it points
+   picked by importance, not a timeline (one or two for a single-session task, two or three
+   otherwise, four only for the week's biggest task): decisions with their reasons, conclusions, main results, each
+   ending with its date in parentheses (`(11-17)`, `(11-17～11-19)`) and one to three anchors.
+   Version-control steps, routine checks, file lists and process numbers (durations, counts) are
+   left to the anchors, a point that only records a routine step is dropped, and a number stays
+   only when it is the conclusion or the reason; small items go under a last "Other" only when there are two or more.
 4. **Stats line** written by the program under each heading: active days, hours (interval union)
    and sessions.
 5. **Title** `# 2026-W47 · 11-16 ~ 11-22`; the structure check allows only the stats line besides
@@ -976,14 +982,14 @@ generated during the week, a weekly report costs one writing request per project
 2. Material: each week's current weekly section for the project, without the stats line. Weeks
    with activity but no weekly report are listed as `unreported_weeks`, and the UI suggests
    generating them first.
-3. One request per project merges the same work across weeks into threads, with milestones in
-   time order. Keep minor work within a related thread wherever it belongs. If one standalone
-   outcome is worth revisiting, name it directly in a final top-level point. If several are worth
-   revisiting, group them in a final point titled for their shared theme, or "Other progress"
-   when they have no shared theme. Use one indented point per outcome with its week or date
-   range and the source anchors available in the weekly material. The existing outline folds
-   those points under the group. Omit minor work without a distinct outcome worth revisiting
-   and never add a count-only point.
+3. One request per project merges the same work across weeks into tasks, written like a weekly
+   report but more general: one top-level point per task with the month's conclusion or main
+   result (at most six points including the grouping one), and under it one to three of the
+   month's most important results by importance (several weeks of steps become one point with the
+   final result; debugging steps and details stay in the weekly reports), each ending with its date or date range in
+   parentheses (never a week number) and the weekly material's anchors. Minor work goes into a
+   related task or is left out; two or more standalone outcomes worth revisiting are grouped in a
+   final point titled for their shared theme, or "Other progress"; never a count-only point.
 4. Title `# 2026-11 · W45 ~ W48`; the stats line is computed from the month's slices.
 5. The manifest records the weekly sections' hashes; staleness and Update work as for daily
    reports.
