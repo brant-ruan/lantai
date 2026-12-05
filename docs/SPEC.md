@@ -793,7 +793,10 @@ turns → chunk digests → slice digests (previous day as background; live slic
   and unrelated small items in one last "Other" cluster. Point
   kinds reach stage 2 as `[decision]`-style marks, which reports never show: the program removes
   any that a model copies into its output. If the day's material still exceeds
-  `[budgets] stage2_chars` (default 60,000), the largest projects are compressed further. The cache
+  `[budgets] stage2_chars` (default 60,000), the largest projects are compressed further. When
+  clustering fails and the material is still over budget, the program shortens those materials
+  itself, largest first, until it fits: each digest list keeps its first two points (lists are
+  ordered by importance) and a raw record is clipped to 1,500 characters. The cache
   key uses digests, slice IDs, notes and same-task hints, not rendered material (whose active times
   change while a session runs).
 - **Structure check** (`structure.rs`, pure), applied to generated output and to manual edits:
@@ -802,8 +805,8 @@ turns → chunk digests → slice digests (previous day as background; live slic
   once with the reasons. The check is what makes per-project extraction reliable.
 - **What went wrong along the way** is reported, never silently absorbed. A generation that
   succeeds can still have degraded: a slice whose digest failed stands in as its truncated raw
-  record (not cached, so the next run tries again), a project whose clustering failed keeps its
-  full material, a report may have needed the structural repair, a monthly report may leave out
+  record (not cached, so the next run tries again), a project whose clustering failed is written
+  from its digests, shortened if they do not fit, a report may have needed the structural repair, a monthly report may leave out
   weeks without a weekly report. Each is a typed warning (`aj_report::Warning`); `aj` prints them,
   and the app shows them above the version that generation wrote, while that version is current
   (in memory, until the reader dismisses them or that period is generated again), in plain words
@@ -1294,7 +1297,9 @@ always fetched, never preset.
 
 `/chat/completions`, covering compatible services (including Anthropic's and Gemini's
 compatibility layers) and local servers such as Ollama and LM Studio. `reasoning_effort` and
-`temperature` are passed through when set. Network errors, 429 and 5xx are retried; other errors report the server's message.
+`temperature` are passed through when set. Network errors, 429 and 5xx are retried, four attempts
+in all with 5, 15 and 30 seconds between them (a busy server needs time, not a quick second try);
+other errors report the server's message.
 
 ### Agent CLIs
 

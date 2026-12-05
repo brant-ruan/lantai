@@ -950,7 +950,7 @@ export const en = {
           ? "The digest of 1 session failed, so that part was written from its raw record and may read rougher. Generating again retries it."
           : `The digests of ${n} sessions failed, so those parts were written from their raw records and may read rougher. Generating again retries them.`,
       unclustered: (projects: string): string =>
-        `Grouping into tasks failed for ${projects}; the full material was used instead.`,
+        `Grouping into tasks failed for ${projects}; the session digests were used instead, shortened where they did not fit.`,
       structureRepaired: "The model's first draft broke the report's outline and was repaired automatically.",
       openSession: (id: number): string => `Open session S${id}`,
       showDetails: "Details",

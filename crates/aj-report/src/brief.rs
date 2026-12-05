@@ -90,8 +90,10 @@ pub struct Condensed {
     pub generated: usize,
     /// Newly generated briefs to persist in cache, with the index of their material.
     pub to_save: Vec<(usize, CachedBrief)>,
-    /// Projects whose clustering failed and whose full material was kept: (project, reason).
+    /// Projects whose clustering failed and whose digests were used instead: (project, reason).
     pub failures: Vec<(String, String)>,
+    /// Materials shortened without a model because clustering failed and they did not fit.
+    pub shortened: usize,
 }
 
 pub fn needs_clustering(material: &ProjectMaterial) -> bool {
@@ -224,11 +226,13 @@ fn condense_many(
         match outcome {
             Outcome::Cached(clusters) => {
                 material.text = render_clusters(&clusters);
+                material.compact = None;
                 result.projects += 1;
                 result.cached += 1;
             }
             Outcome::Generated(input_hash, clusters) => {
                 material.text = render_clusters(&clusters);
+                material.compact = None;
                 result.to_save.push((
                     i,
                     CachedBrief {
@@ -311,7 +315,29 @@ pub fn condense_if_needed(
             &mut done,
         );
     }
+    result.shortened = shorten_to_fit(materials, budget);
     result
+}
+
+/// Still over budget once every material was tried (some clustering failed): replace the
+/// largest unclustered materials by their compact form until the total fits, so one failed
+/// request does not make the report request too large as well. Returns how many were shortened.
+fn shorten_to_fit(materials: &mut [ProjectMaterial], budget: usize) -> usize {
+    let mut order: Vec<usize> = (0..materials.len())
+        .filter(|&i| materials[i].compact.is_some())
+        .collect();
+    order.sort_by_key(|&i| std::cmp::Reverse(materials[i].text.chars().count()));
+    let mut shortened = 0;
+    for i in order {
+        if total_chars(materials) <= budget {
+            break;
+        }
+        if let Some(compact) = materials[i].compact.take() {
+            materials[i].text = compact;
+            shortened += 1;
+        }
+    }
+    shortened
 }
 
 fn build_prompt(lang: &Language, project: &str, material: &str) -> String {
@@ -336,6 +362,7 @@ mod tests {
             identity: format!("id-{project}-{}", text.len()),
             text,
             slice_count,
+            compact: None,
         }
     }
 
@@ -423,6 +450,31 @@ mod tests {
         assert_eq!(r.projects, 0);
         assert_eq!(r.failures.len(), 3);
         assert_eq!(m, materials());
+    }
+
+    #[test]
+    fn failed_clustering_falls_back_to_the_compact_form_largest_first_until_it_fits() {
+        let e = MockEngine::new(|_| Ok("- not json".into()));
+        let mut m = materials();
+        m[1].compact = Some("c".repeat(500));
+        m[2].compact = Some("d".repeat(300));
+        let r = condense_if_needed(&e, "mock", &EN, &mut m, &[], 3_000);
+        assert_eq!((r.projects, r.shortened), (0, 1));
+        // The largest one alone brings the total under budget; the others stay whole.
+        assert_eq!(m[1].text, "c".repeat(500));
+        assert_eq!(m[2].text.len(), 2_000);
+        assert_eq!(m[0].text.len(), 100);
+    }
+
+    #[test]
+    fn clustered_material_drops_its_compact_form() {
+        let e = MockEngine::new(|_| Ok(CLUSTERS.into()));
+        let mut m = vec![pm("busy", "y".repeat(10), SLICE_CLUSTER_THRESHOLD)];
+        m[0].compact = Some("y".into());
+        let r = condense_if_needed(&e, "mock", &EN, &mut m, &[], 1);
+        assert_eq!((r.projects, r.shortened), (1, 0));
+        assert!(m[0].text.contains("Fix login"));
+        assert_eq!(m[0].compact, None);
     }
 
     #[test]
