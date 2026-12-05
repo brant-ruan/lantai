@@ -1,5 +1,6 @@
 //! Daily slices: a session's turns on one local day, with the user's per-day settings (ignore
-//! state, project override) and the cached digest; and per-day counts for browsing.
+//! state, project override) and its cached digests, one per language; and per-day counts for
+//! browsing.
 //!
 //! Slices are computed in `aj-core`; this module stores and reads them. Active time across
 //! slices is not summed here: parallel sessions overlap, and `aj_core` takes the union.
@@ -40,18 +41,21 @@ pub struct SliceRow {
     pub ignore_state: IgnoreState,
     /// Project assignment for this day only; takes precedence over the session's project.
     pub project_id_override: Option<i64>,
-    pub digest_json: Option<String>,
-    pub digest_input_hash: Option<String>,
-    /// Report language the cached digest is written in.
-    pub digest_language: Option<String>,
-    /// Last turn the cached digest covers (`None` before the first digest).
-    pub digest_covered_turn: Option<i64>,
-    /// Incremental updates applied to the cached digest since its last full digest.
-    pub digest_update_count: u32,
-    /// Engine that wrote the cached digest (`None` before schema 12).
-    pub digest_engine: Option<String>,
-    /// When the cached digest was written (`None` before schema 13).
-    pub digest_generated_at: Option<DateTime<Utc>>,
+}
+
+/// A slice's cached digest in one language.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CachedDigest {
+    pub digest_json: String,
+    pub input_hash: String,
+    /// Last turn the digest covers (`None` for digests from before incremental updates).
+    pub covered_turn: Option<i64>,
+    /// Incremental updates applied since the last full digest.
+    pub update_count: u32,
+    /// Engine that wrote the digest (`None` before schema 12).
+    pub engine: Option<String>,
+    /// When the digest was written (`None` before schema 13).
+    pub generated_at: Option<DateTime<Utc>>,
 }
 
 impl SliceRow {
@@ -97,10 +101,10 @@ pub struct DayCounts {
     pub report_status: Option<ReportStatus>,
 }
 
-const SLICE_COLS: &str = "id, session_id, local_date, start_turn_index, end_turn_index, slice_start_at, \
-     slice_end_at, active_minutes, files_modified_json, ignore_state, digest_json, digest_input_hash, \
-     project_id_override, digest_covered_turn, digest_update_count, active_intervals_json, digest_language, \
-     digest_engine, digest_generated_at";
+const SLICE_COLS: &str =
+    "id, session_id, local_date, start_turn_index, end_turn_index, slice_start_at, \
+     slice_end_at, active_minutes, files_modified_json, ignore_state, project_id_override, \
+     active_intervals_json";
 
 /// [`SLICE_COLS`] qualified with a table alias, for queries that join other tables.
 fn slice_cols_of(alias: &str) -> String {
@@ -122,20 +126,10 @@ fn slice_from_row(r: &Row) -> rusqlite::Result<SliceRow> {
         slice_start_at: parse_ts(&r.get::<_, String>(5)?)?,
         slice_end_at: parse_ts(&r.get::<_, String>(6)?)?,
         active_minutes: r.get(7)?,
-        active_intervals: serde_json::from_str(&r.get::<_, String>(15)?).unwrap_or_default(),
+        active_intervals: serde_json::from_str(&r.get::<_, String>(11)?).unwrap_or_default(),
         files_modified: serde_json::from_str(&files).unwrap_or_default(),
         ignore_state: r.get(9)?,
-        digest_json: r.get(10)?,
-        digest_input_hash: r.get(11)?,
-        project_id_override: r.get(12)?,
-        digest_covered_turn: r.get(13)?,
-        digest_update_count: r.get(14)?,
-        digest_language: r.get(16)?,
-        digest_engine: r.get(17)?,
-        digest_generated_at: r
-            .get::<_, Option<String>>(18)?
-            .map(|t| parse_ts(&t))
-            .transpose()?,
+        project_id_override: r.get(10)?,
     })
 }
 
@@ -313,13 +307,46 @@ impl Store {
         Ok(())
     }
 
-    /// Cache a slice's digest, stamped with the current time.
+    /// The slice's cached digest in `language`, if there is one.
+    pub fn slice_digest(&self, slice_id: i64, language: &str) -> Result<Option<CachedDigest>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT digest_json, input_hash, covered_turn, update_count, engine, generated_at
+                 FROM slice_digests WHERE slice_id = ?1 AND language = ?2",
+                params![slice_id, language],
+                |r| {
+                    Ok(CachedDigest {
+                        digest_json: r.get(0)?,
+                        input_hash: r.get(1)?,
+                        covered_turn: r.get(2)?,
+                        update_count: r.get(3)?,
+                        engine: r.get(4)?,
+                        generated_at: r
+                            .get::<_, Option<String>>(5)?
+                            .map(|t| parse_ts(&t))
+                            .transpose()?,
+                    })
+                },
+            )
+            .optional()?)
+    }
+
+    /// Cache a slice's digest in its language, stamped with the current time; a digest in another
+    /// language is kept.
     pub fn save_digest(&self, slice_id: i64, digest: &SliceDigestRow) -> Result<()> {
         self.conn.execute(
-            "UPDATE session_daily_slices SET digest_json = ?2, digest_input_hash = ?3,
-                 digest_covered_turn = ?4, digest_update_count = ?5, digest_language = ?6,
-                 digest_engine = ?7, digest_generated_at = ?8
-             WHERE id = ?1",
+            "INSERT INTO slice_digests
+               (slice_id, digest_json, input_hash, covered_turn, update_count, language, engine,
+                generated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+             ON CONFLICT(slice_id, language) DO UPDATE SET
+               digest_json = excluded.digest_json,
+               input_hash = excluded.input_hash,
+               covered_turn = excluded.covered_turn,
+               update_count = excluded.update_count,
+               engine = excluded.engine,
+               generated_at = excluded.generated_at",
             params![
                 slice_id,
                 digest.digest_json,
@@ -410,16 +437,63 @@ mod tests {
         store.replace_slices(sid, &[slice]).unwrap();
         let row = store.slice(id).unwrap().unwrap();
         assert_eq!(row.end_turn_index, 3);
-        assert_eq!(row.digest_input_hash.as_deref(), Some("h"));
-        assert_eq!(row.digest_engine.as_deref(), Some("mock"));
-        assert!(row.digest_generated_at.is_some());
-        assert_eq!(
-            (row.digest_covered_turn, row.digest_update_count),
-            (Some(0), 1)
-        );
+        let digest = store.slice_digest(id, "en").unwrap().unwrap();
+        assert_eq!(digest.input_hash, "h");
+        assert_eq!(digest.engine.as_deref(), Some("mock"));
+        assert!(digest.generated_at.is_some());
+        assert_eq!((digest.covered_turn, digest.update_count), (Some(0), 1));
 
         store.replace_slices(sid, &[]).unwrap();
         assert!(store.slice(id).unwrap().is_none());
+        assert!(store.slice_digest(id, "en").unwrap().is_none());
+    }
+
+    #[test]
+    fn digests_in_two_languages_are_kept_side_by_side() {
+        let mut store = Store::open_in_memory().unwrap();
+        let sid = store
+            .ingest(&AgentId::CLAUDE, "s1", &sample_events())
+            .unwrap()
+            .session_id;
+        let slice = NewSlice {
+            local_date: "2026-11-16".into(),
+            start_turn_index: 0,
+            end_turn_index: 0,
+            slice_start_at: t("2026-11-16T01:00:00Z"),
+            slice_end_at: t("2026-11-16T01:01:00Z"),
+            active_minutes: 1,
+            active_intervals_json: "[]".into(),
+            files_modified_json: "[]".into(),
+        };
+        store.replace_slices(sid, &[slice]).unwrap();
+        let id = store.slices_for_date("2026-11-16").unwrap()[0].id;
+        let save = |language: &str, input_hash: &str| {
+            store
+                .save_digest(
+                    id,
+                    &SliceDigestRow {
+                        digest_json: "{}",
+                        input_hash,
+                        language,
+                        covered_turn: 0,
+                        update_count: 0,
+                        engine: "mock",
+                    },
+                )
+                .unwrap();
+        };
+        save("zh-Hans", "zh1");
+        save("en", "en1");
+        save("en", "en2");
+        let hash = |language: &str| {
+            store
+                .slice_digest(id, language)
+                .unwrap()
+                .unwrap()
+                .input_hash
+        };
+        assert_eq!((hash("zh-Hans"), hash("en")), ("zh1".into(), "en2".into()));
+        assert!(store.slice_digest(id, "fr").unwrap().is_none());
     }
 
     #[test]

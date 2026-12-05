@@ -58,10 +58,9 @@ pub struct CachedBrief {
 }
 
 impl CachedBrief {
-    /// The briefs among stored `rows` that were written in `lang`; the others are misses.
-    pub fn usable(rows: Vec<ProjectBriefRow>, lang: &Language) -> Vec<CachedBrief> {
+    /// The briefs stored in `rows` (read for one language).
+    pub fn from_rows(rows: Vec<ProjectBriefRow>) -> Vec<CachedBrief> {
         rows.into_iter()
-            .filter(|b| b.language == lang.tag)
             .map(|b| CachedBrief {
                 project: b.project,
                 input_hash: b.input_hash,

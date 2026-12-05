@@ -209,7 +209,7 @@ pub(crate) fn record_outcome(
             engine: Some(engine_name.to_string()),
         })
         .collect();
-    store.replace_chunk_digests(m.slice.id, &rows)?;
+    store.replace_chunk_digests(m.slice.id, m.language.tag, &rows)?;
     if outcome.cacheable {
         store.save_digest(
             m.slice.id,

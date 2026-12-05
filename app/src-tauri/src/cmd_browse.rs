@@ -488,15 +488,6 @@ pub fn list_months(state: tauri::State<'_, AppState>) -> CmdResult<MonthsRespons
     })
 }
 
-/// The slice's cached digest, if it is written in `lang` (one in another language is
-/// redone on demand).
-fn digest_in<'a>(slice: &'a SliceRow, lang: &Language) -> Option<&'a str> {
-    match slice.digest_language.as_deref() {
-        Some(tag) if tag == lang.tag => slice.digest_json.as_deref(),
-        _ => None,
-    }
-}
-
 fn map_slice_cards(
     store: &Store,
     slices: Vec<SliceRow>,
@@ -694,10 +685,14 @@ pub fn slice_detail(state: tauri::State<'_, AppState>, slice_id: i64) -> CmdResu
         .text()
         .chars()
         .count();
-    let digest = digest_in(&slice, lang).and_then(|j| serde_json::from_str::<StoredDigest>(j).ok());
+    // Only the digest in the report language is shown; one in another language stays cached.
+    let cached = store.slice_digest(slice.id, lang.tag)?;
+    let digest = cached
+        .as_ref()
+        .and_then(|c| serde_json::from_str::<StoredDigest>(&c.digest_json).ok());
     let digest_model = digest
         .as_ref()
-        .and(slice.digest_engine.as_deref())
+        .and(cached.as_ref().and_then(|c| c.engine.as_deref()))
         .map(|engine| ModelRefDto {
             engine: engine.to_string(),
             aliases: cfg.aliases_for_engine(engine),
@@ -762,7 +757,7 @@ pub fn slice_detail(state: tauri::State<'_, AppState>, slice_id: i64) -> CmdResu
         dehydrated_chars,
         digest_generated_at: digest
             .as_ref()
-            .and(slice.digest_generated_at)
+            .and(cached.as_ref().and_then(|c| c.generated_at))
             .map(|t| t.to_rfc3339()),
         digest,
         digest_model,

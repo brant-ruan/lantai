@@ -40,7 +40,7 @@ pub use search::{
     like_pattern, ReportTextRow, SearchField, SliceFilter, SliceRef, SliceSearchRow, TurnSearchRow,
 };
 pub use sessions::{SessionRow, TurnItem, TurnRow};
-pub use slices::{DayCounts, NewSlice, SliceDigestRow, SliceRow};
+pub use slices::{CachedDigest, DayCounts, NewSlice, SliceDigestRow, SliceRow};
 pub use sources::{CursorRow, SourceHealth};
 pub use states::{
     AssignmentSource, HumanPosition, IgnoreState, ReportOrigin, ReportStatus, SuggestionSource,

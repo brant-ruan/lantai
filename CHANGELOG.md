@@ -14,6 +14,16 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+IR 0.3.0 · Schema 14.
+
+### Breaking
+
+- **The database moves to schema 14** (caches are kept per report language). On first start,
+  Lantai asks before upgrading and backs your data up first; on the command line, run
+  `aj migrate`. Nothing is lost: existing session digests, digest parts and task clusters keep the
+  language they were written in. An older Lantai cannot open the upgraded database; to go back,
+  restore the backup in it.
+
 ### Changed
 
 - Weekly and monthly reports read like daily ones and say less. Each top-level point is one task
@@ -24,6 +34,11 @@ stored data or exported IR is affected:
   needs at least two items. Monthly reports are more general than weekly ones and never cite
   week numbers. Regenerate a week or month to get the new form. If you edited the built-in
   weekly or monthly prompt, your version is kept as is.
+- Session digests, digest parts and task clusters are kept once per report language. Writing a
+  report in English no longer replaces the Chinese caches, or the other way round, so switching
+  the report language back and forth redoes nothing that was already written in that language.
+  The slice drawer and `aj digest` show the digest in the report language; `aj digest` takes
+  `--lang` to show another.
 - **Show all languages** in Settings → Prompts now also lists the other languages' internal
   prompts (digests, task clusters, report rules), each marked with its language. Before, only
   the report language's were shown, as if the others did not exist.
