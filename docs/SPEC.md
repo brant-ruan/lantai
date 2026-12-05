@@ -494,7 +494,7 @@ aj scan                               incremental scan
 aj reslice                            reslice everything after a day boundary change
 aj days / sessions --date …           active dates / a day's slices
 aj show <session|S12>                 replay a session or slice in the terminal
-aj digest <S12>                       the dehydrated text sent to the model and the cached digest
+aj digest <S12> [--lang L]            the dehydrated text sent to the model and the cached digest
 aj search <terms…>                    search reports and session text
 aj note / ignore / include            notes and ignore state
 aj project / rule / assign / unassign / accept
@@ -733,9 +733,9 @@ bearer tokens and the like, once before storage and again before sending. It is 
 **Cache key:** the digest's input hash covers the dehydrated text, user note, whether a previous
 digest exists (in the same language), prompt version, model and chunk budget. Digests are kept per
 language (`slice_digests` is keyed by slice and language), so writing in one language never
-replaces the other's cache; only a digest in the report language is reused. The previous digest's content is not
-part of the hash: model output varies, and including it would invalidate every later day of a
-session whenever an earlier digest is redone.
+replaces the other's cache; only a digest in the report language is reused. The previous digest's
+content is not part of the hash: model output varies, and including it would invalidate every
+later day of a session whenever an earlier digest is redone.
 
 **Long slices are chunked** when the dehydrated text exceeds `[budgets] chunk_chars` (default
 40,000): split at turn boundaries (a single oversized turn keeps its head and tail), digest each
@@ -904,7 +904,8 @@ Daily, weekly and monthly reports share versions, manifests, staleness and Updat
   - Estimate: when some slices waiting for a digest already have one from another model (in the
     report language), the estimate says how many, since switching models is what makes them
     pending.
-  - `aj digest <S12>` prints the engine of the cached digest and when it was written.
+  - `aj digest <S12>` prints the engine of the cached digest (in the report language, or the one
+    given with `--lang`) and when it was written.
 - **Export is one way** (app → Markdown files), with anchors kept, turned into footnotes, or
   stripped. The hash of each exported file is kept in `exports.json`; if the file was edited
   outside Lantai, re-exporting asks first. Layout:

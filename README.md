@@ -247,7 +247,7 @@ aj reslice                       Recompute daily slices after changing the day b
 aj days                          List recent days that have activity
 aj sessions [--date 2026-11-16]  List the slices of a day, grouped by project
 aj show <session | S12>          Replay a session or slice in the terminal
-aj digest S12                    Show what is sent to the model and the cached digest
+aj digest S12 [--lang en]        Show what is sent to the model and the cached digest
 aj search <terms...> [--layer reports|sessions] [--project ...] [--agent ...]   Search reports and session text
 aj note <session> "text"         Attach a one-line note (highest priority in reports)
 aj ignore | include <session>    Exclude a session from reports, or bring it back

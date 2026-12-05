@@ -268,9 +268,11 @@ What the code does not make obvious. The design behind each is in the spec.
 - **Languages:** interface language and report language are separate settings. Report languages
   are registered in `aj_report::lang`; text the program writes into reports is in
   `prompts/<language>/locale.toml`. Prompt hashes exclude the output language instruction; the
-  language is stored separately on report versions and caches. Interface strings are in
-  `app/src/locales/`: `en.ts` is the source of keys, so add a string there first and then to the
-  other languages (`zh-Hans.ts` ends with `satisfies Messages`, so a missing key fails to compile).
+  language is stored separately on report versions, and caches (`slice_digests`, `digest_chunks`,
+  `project_briefs`) keep one row per language, so a report in one language never replaces the
+  other's. Interface strings are in `app/src/locales/`: `en.ts` is the source of keys, so add a
+  string there first and then to the other languages (`zh-Hans.ts` ends with `satisfies
+  Messages`, so a missing key fails to compile).
   Components use `useT()`; dates and weekdays use the `Intl`-based helpers in `i18n.tsx`.
 - **Names and the About page:** the app is 兰台 / Lantai (`productName` in `tauri.conf.json` and
   `macos/*.lproj/InfoPlist.strings`). The internal crate prefix `aj-`, the `aj` command and `AJ_*`

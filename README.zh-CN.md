@@ -247,7 +247,7 @@ aj reslice                       修改日界线后重新切分所有会话
 aj days                          列出最近有活动的日期
 aj sessions [--date 2026-11-16]  列出某一天的会话切片，按项目分组
 aj show <会话 | S12>              在终端回放会话或切片
-aj digest S12                    查看送给模型的文本和已缓存的摘要
+aj digest S12 [--lang en]        查看送给模型的文本和已缓存的摘要
 aj search <词...> [--layer reports|sessions] [--project ...] [--agent ...]   搜索报告与会话原文
 aj note <会话> "一句话"           补充备注，生成报告时优先级最高
 aj ignore | include <会话>        在报告中忽略某个会话，或恢复
