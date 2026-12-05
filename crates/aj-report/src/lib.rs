@@ -17,6 +17,7 @@ pub mod lang;
 pub mod local_tools;
 pub mod manifest;
 pub mod material;
+pub mod model_json;
 pub mod monthly;
 pub mod openai;
 pub mod period;

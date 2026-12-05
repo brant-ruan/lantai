@@ -241,10 +241,10 @@ pub fn summarize_slice(
                 }
             }
         }
-        return match engine
-            .complete(&build_prompt(&join_turns(&turns), &ctx, input.language))
-            .and_then(|out| parse_digest(&out))
-        {
+        return match request_digest(
+            engine,
+            &build_prompt(&join_turns(&turns), &ctx, input.language),
+        ) {
             Ok(d) => SliceOutcome::simple(StoredDigest::Summary(d), true, None),
             Err(e) => SliceOutcome::simple(fallback(&text), false, Some(format!("{e:#}"))),
         };
@@ -284,9 +284,7 @@ pub fn summarize_slice(
                 outcome.parts_cached += 1;
                 d
             }
-            None => match engine
-                .complete(&build_prompt(&record, &part_ctx, input.language))
-                .and_then(|out| parse_digest(&out))
+            None => match request_digest(engine, &build_prompt(&record, &part_ctx, input.language))
             {
                 Ok(d) => {
                     outcome.parts_generated += 1;
@@ -337,10 +335,7 @@ pub fn summarize_slice(
             )
         })
         .collect();
-    match engine
-        .complete(&build_merge_prompt(&rendered, &ctx, input.language))
-        .and_then(|out| parse_digest(&out))
-    {
+    match request_digest(engine, &build_merge_prompt(&rendered, &ctx, input.language)) {
         Ok(merged) => {
             outcome.stored = StoredDigest::Summary(merged);
             outcome.cacheable = true;
@@ -355,6 +350,20 @@ pub fn summarize_slice(
         }
     }
     outcome
+}
+
+/// Ask for a digest; when the reply cannot be read, ask once more with the reason attached.
+/// Engine errors are returned at once: asking again would not help.
+fn request_digest(engine: &dyn Engine, prompt: &str) -> anyhow::Result<Digest> {
+    let first = match parse_digest(&engine.complete(prompt)?) {
+        Ok(digest) => return Ok(digest),
+        Err(e) => e,
+    };
+    let retry = format!(
+        "{prompt}\nYour previous reply could not be used ({first:#}). Reply again with only \
+         the JSON object described above: valid JSON, turn numbers as plain integers.\n"
+    );
+    parse_digest(&engine.complete(&retry)?)
 }
 
 fn fallback(text: &str) -> StoredDigest {
@@ -536,6 +545,35 @@ mod tests {
             .unwrap()
             .starts_with("part 2 of 3 (T2-T3)"));
         assert!(matches!(out.stored, StoredDigest::Raw { .. }));
+    }
+
+    #[test]
+    fn unreadable_reply_is_asked_again_once_with_the_reason() {
+        let e = MockEngine::new(|prompt| {
+            Ok(if prompt.contains("could not be used") {
+                r#"{"goal":"g","changes":[{"text":"c","turns":[0]}]}"#.into()
+            } else {
+                "Here is the digest: {\"goal\": }".into()
+            })
+        });
+        let out = summarize_slice(&e, "mock", &input(&turns(2, 100), &[]), &budgets());
+        assert!(out.cacheable && out.error.is_none());
+        assert_eq!(e.call_count(), 2);
+        assert!(e.prompts.lock().unwrap()[1].contains("failed to parse the digest JSON"));
+
+        let e = MockEngine::new(|_| Ok("not json".into()));
+        let out = summarize_slice(&e, "mock", &input(&turns(2, 100), &[]), &budgets());
+        assert!(!out.cacheable && out.error.is_some());
+        assert_eq!(e.call_count(), 2);
+        assert!(matches!(out.stored, StoredDigest::Raw { .. }));
+    }
+
+    #[test]
+    fn engine_errors_are_not_asked_again() {
+        let e = MockEngine::new(|_| anyhow::bail!("model unavailable"));
+        let out = summarize_slice(&e, "mock", &input(&turns(2, 100), &[]), &budgets());
+        assert!(out.error.as_deref().unwrap().contains("model unavailable"));
+        assert_eq!(e.call_count(), 1);
     }
 
     #[test]

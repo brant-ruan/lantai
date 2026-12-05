@@ -9,6 +9,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use sha2::{Digest as _, Sha256};
 
 use crate::lang::Language;
+use crate::model_json::parse_json_object;
 
 /// Bump when a stage 1 prompt or the digest structure changes, to invalidate old caches.
 pub const DIGEST_PROMPT_VERSION: &str = "6";
@@ -187,18 +188,9 @@ pub fn build_update_prompt(
     p
 }
 
-/// The outermost JSON object in model output. Tolerates code fences and extra text around it.
-pub fn extract_json_object(output: &str) -> Result<&str> {
-    let start = output.find('{').context("no JSON object in the output")?;
-    let end = output.rfind('}').context("no JSON object in the output")?;
-    anyhow::ensure!(end > start, "no complete JSON object in the output");
-    Ok(&output[start..=end])
-}
-
 /// Parse a digest from model output.
 pub fn parse_digest(output: &str) -> Result<Digest> {
-    let digest: Digest = serde_json::from_str(extract_json_object(output)?)
-        .context("failed to parse the digest JSON")?;
+    let digest: Digest = parse_json_object(output).context("failed to parse the digest JSON")?;
     anyhow::ensure!(
         !digest.goal.trim().is_empty() || !digest.points_empty(),
         "the digest is empty"
@@ -242,6 +234,12 @@ mod tests {
         )
         .unwrap();
         assert_eq!(d.decisions[0].turns, vec![0, 4, 7]);
+    }
+
+    #[test]
+    fn bare_turn_labels_still_parse() {
+        let out = "{\n  \"goal\": \"g\",\n  \"decisions\": [\n    {\n      \"text\": \"d\",\n      \"turns\": [T0, T4]\n    }\n  ]\n}";
+        assert_eq!(parse_digest(out).unwrap().decisions[0].turns, vec![0, 4]);
     }
 
     #[test]

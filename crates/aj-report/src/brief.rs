@@ -13,10 +13,11 @@ use aj_store::ProjectBriefRow;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::digest::{extract_json_object, hash_parts};
+use crate::digest::hash_parts;
 use crate::engine::Engine;
 use crate::lang::Language;
 use crate::material::ProjectMaterial;
+use crate::model_json::parse_json_object;
 
 /// Bump when the project brief prompt or the cluster structure changes, to invalidate cached briefs.
 pub const BRIEF_PROMPT_VERSION: &str = "7";
@@ -101,8 +102,8 @@ pub fn needs_clustering(material: &ProjectMaterial) -> bool {
 
 /// Parse the clusters from model output, rejecting an empty result.
 pub fn parse_clusters(output: &str) -> Result<ProjectClusters> {
-    let parsed: ProjectClusters = serde_json::from_str(extract_json_object(output)?)
-        .context("failed to parse the task clusters JSON")?;
+    let parsed: ProjectClusters =
+        parse_json_object(output).context("failed to parse the task clusters JSON")?;
     anyhow::ensure!(
         parsed.clusters.iter().any(|c| !c.title.trim().is_empty()),
         "the model returned no task clusters"

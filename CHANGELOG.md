@@ -14,6 +14,13 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+### Fixed
+
+- **Session digests no longer fail on small JSON slips.** Models sometimes copy turn labels into
+  the digest (`"turns": [T5]`) or leave a trailing comma; these are now read correctly, for task
+  clusters too. When a digest reply still cannot be read, Lantai asks the model once more with
+  the reason instead of falling back to the raw record.
+
 ## [0.7.0] - 2026-12-05
 
 IR 0.3.0 · Schema 14.
