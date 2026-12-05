@@ -801,6 +801,12 @@ turns → chunk digests → slice digests (previous day as background; live slic
   ordered by importance) and a raw record is clipped to 1,500 characters. The cache
   key uses digests, slice IDs, notes and same-task hints, not rendered material (whose active times
   change while a session runs).
+- **Reading model JSON** (`model_json.rs`, pure): digests and clusters take the outermost JSON
+  object of the reply. Only if it does not parse as written is a repaired copy tried: bare labels
+  where a number belongs (`"turns": [T5]`) become numbers and trailing commas are dropped, outside
+  strings only. A digest reply that still cannot be read is asked for once more with the reason
+  attached; engine errors are not retried. Splitting a slice further would not help, since these
+  failures are slips in the output, not lengths.
 - **Structure check** (`structure.rs`, pure), applied to generated output and to manual edits:
   exactly one `#` title, `##` headings only for projects, only `- ` lists inside projects (weekly
   and monthly reports also allow the program's `> ` stats line). A failing report is sent back
