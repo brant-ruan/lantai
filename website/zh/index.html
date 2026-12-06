@@ -88,7 +88,7 @@
         <div class="eyebrow">问题</div>
         <h2>一天的工作散落在十几个会话里，还有一部分不在任何会话里。</h2>
         <p>改了什么、为什么改、在哪里卡住，这些都在对话里，提交记录里几乎没有。到了周五就全忘了。</p>
-        <p>而和同事的一次讨论、在真机上的一次测试、事情最后成没成，没有哪个会话看得见。Agent 能替我们做出很好的结果，却没法替我们度过这一天。</p>
+        <p>而和同事的一次讨论、在真机上的一次测试、事情最后成没成，没有哪个会话看得见。</p>
       </div>
       <div class="scatter reveal" aria-hidden="true">
         <div class="chip"><time>09:12</time>排查重复扣款<span class="agent">Claude Code</span></div>
@@ -163,11 +163,6 @@
       </div>
       <div class="features reveal">
         <div class="feature">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/><path d="M14 20h6"/></svg>
-          <h3>两种笔迹，一份日志</h3>
-          <p>Agent 的草稿和你的笔记在同一页上。紫色是你写的；可以切换为两者并排、只看 Agent 或只看你写的。</p>
-        </div>
-        <div class="feature">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="m8 12 3 3 5-6"/></svg>
           <h3>你来归类，模型起草</h3>
           <p>项目由你定义。目录、远程仓库规则或模型给出建议，你接受后才归入。可以框选多个会话，一次移动或忽略。</p>
@@ -188,6 +183,11 @@
           <p>周报按项目把一周的工作聚类成事项，月报在周报之上汇总。项目视图可以按天、周或月回顾任意项目，笔记也在其中。</p>
         </div>
         <div class="feature">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+          <h3>报告和会话一起搜</h3>
+          <p>一个搜索框，查得到某件事是哪天、在哪个项目做的，也找得到会话里的那条命令或报错，并链回引用它的报告。</p>
+        </div>
+        <div class="feature">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 20.5h16"/><path d="M7 17v-5M12 17V7M17 17v-8"/></svg>
           <h3>工作统计看板</h3>
           <p>活跃时长（并行会话只算一次）、连续活跃天数、常用工具、每天的工作节律，以及各模型的 Token 用量与缓存命中率。</p>
@@ -204,6 +204,15 @@
             <span class="a"><img src="../assets/agents/workbuddy.svg" alt="" width="18" height="18">WorkBuddy</span>
             <span class="a"><img src="../assets/agents/opencode.svg" alt="" width="18" height="18">OpenCode</span>
           </div>
+        </div>
+      </div>
+      <div class="agents models reveal" id="models">
+        <span class="label">用来写报告</span>
+        <div class="agents-track">
+          <span class="a"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 6l-3 12"/></svg>OpenAI 兼容接口</span>
+          <span class="a"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 16.5v4"/></svg>Ollama、LM Studio</span>
+          <span class="a"><img src="../assets/agents/claudecode.svg" alt="" width="18" height="18">Claude Code</span>
+          <span class="a"><img src="../assets/agents/codex.svg" alt="" width="18" height="18">Codex CLI</span>
         </div>
       </div>
     </div>
@@ -236,7 +245,7 @@
         </div>
         <div class="promise">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 16.5v4"/></svg>
-          <div><h3>模型由你选</h3><p>可用任何 OpenAI 兼容接口，包括 Ollama 或 LM Studio 运行的本地模型，数据不出电脑；也可以沿用已登录的 Claude Code 或 Codex。</p></div>
+          <div><h3>文本去哪由你定</h3><p>脱敏后的会话文本只发给你添加的模型，不发给别人。用 Ollama 或 LM Studio 这类本地模型时，什么都不出电脑。</p></div>
         </div>
         <div class="promise">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z"/><path d="M12 12v9M4 7.5l8 4.5 8-4.5"/></svg>
@@ -261,7 +270,7 @@
           <p>打开 <code>.dmg</code>，把兰台拖进「应用程序」。它还没有苹果开发者签名，第一次打开时，在「系统设置 → 隐私与安全性」里点<strong>仍要打开</strong>，或者在终端执行：</p>
           <div class="code" id="code-app"><button class="copy" type="button" data-target="code-app">复制</button><span class="cmd">xattr -dr com.apple.quarantine \</span>
 <span class="cmd">  /Applications/Lantai.app</span></div>
-          <p>然后在<strong>设置 → 模型</strong>里选好模型（<strong>查找本机工具</strong>可以添加已登录的 Claude Code 或 Codex CLI），点<strong>扫描</strong>，把当天的会话归到项目里，再点<strong>生成</strong>。</p>
+          <p>然后在<strong>设置 → 模型</strong>里添加模型，点<strong>扫描</strong>，把当天的会话归到项目里，再点<strong>生成</strong>。</p>
         </div>
         <div class="start-card">
           <h3>命令行</h3>
@@ -275,7 +284,7 @@
       </div>
       <div class="requirements reveal">
         <div><strong>平台</strong>macOS 11 或更高版本，Apple 芯片或 Intel。</div>
-        <div><strong>模型</strong>OpenAI 兼容接口、本地模型，或已登录的 Claude Code 或 Codex CLI。</div>
+        <div><strong>模型</strong>兰台不自带模型，用<a href="#models">上面列出的</a>任意一种。</div>
         <div><strong>从源码构建</strong>需要 Rust（stable）与 Node.js，在 <code>app/</code> 里执行 <code>npm run build:app</code>。详见 <a href="https://github.com/brant-ruan/lantai/blob/main/README.zh-CN.md#开始使用">README</a>。</div>
       </div>
     </div>
@@ -323,7 +332,7 @@
       <a href="https://afdian.com/a/bonan">爱发电</a>
       <a href="https://github.com/sponsors/brant-ruan">GitHub Sponsors</a>
     </nav>
-    <p class="disclaimer">报告由你配置的模型撰写。如果使用的是在线模型服务，脱敏后的会话文本会发送给该服务的提供方。Claude Code、Codex CLI、Antigravity、DeepSeek Harness、WorkBuddy 与 OpenCode 均为其各自所有者的产品，兰台与它们没有关联。</p>
+    <p class="disclaimer">Claude Code、Codex CLI、Antigravity、DeepSeek Harness、WorkBuddy 与 OpenCode 均为其各自所有者的产品，兰台与它们没有关联。</p>
   </div>
 </footer>
 
