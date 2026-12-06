@@ -306,6 +306,8 @@
   flex-direction: column;
   gap: 2px;
 }
+/* Focused only to take Up / Down; the active row already shows where the keys act. */
+.days-list:focus { outline: none; }
 
 .day-row-wrap {
   display: flex;

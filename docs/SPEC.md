@@ -446,6 +446,9 @@ Markdown lists. Project sections are displayed in sidebar order without changing
 - **Weekly:** a calendar with one row per week, week numbers shaded by activity, and a list of
   active weeks. **Monthly:** a 4 × 3 year heat map and a month list. Both have Report and Sessions
   tabs.
+- **Period lists:** clicking a date, week or month opens it. While the list has focus (after a
+  click), Up and Down open the row above or below, as a click would, and scroll it into view;
+  they stop at the ends. Keys typed in a text field or the report editor are never taken.
 - **Batch report operations:** select dates, weeks or months in their sidebar lists with
   checkboxes, Cmd-click or Shift-click. Each list offers quick picks for drafts, stale reports and
   periods without a report. The date list also offers this week and this month. Generate / Update
@@ -494,7 +497,9 @@ A macOS app, single instance (launching again brings the window back). Closing t
 it; the app stays in the Dock and generation continues; Cmd+Q quits. The native menu
 (`menu.rs`) replaces Tauri's default and therefore lists every standard item (Edit, Hide,
 Minimize, Full Screen); custom items are sent to the front end as `menu-action` events. Shortcuts
-are defined only on the menu. The "today" date refreshes on the hour.
+are defined only on the menu, except keys that cannot be accelerators without breaking text
+editing: the note marquee's Backspace / Delete / Esc / Cmd+Z and Up / Down in a focused period
+list, each handled only while focus is outside text fields. The "today" date refreshes on the hour.
 
 ### Command line
 

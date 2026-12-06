@@ -21,6 +21,10 @@ stored data or exported IR is affected:
   texture behind the sidebar, squarer corners and stencil-like section labels. Other themes look
   the same as before.
 
+- **Arrow keys in the sidebar lists.** After clicking a date, week or month in the sidebar, Up
+  and Down open the period above or below, as a click would, and scroll it into view. Typing in
+  the report editor or a note is unaffected.
+
 ### Changed
 
 - **A more compact theme picker.** Settings → Appearance lists one row per theme family, with its

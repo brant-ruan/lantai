@@ -166,10 +166,10 @@ What the code does not make obvious. The design behind each is in the spec.
   - Note rows and report rows both use 2 px margin plus 4 px padding. On the project page margins
     do not collapse in the flex container, so `styles/human.css` zeroes them under
     `.rollup-entry`; measure both places when changing spacing.
-  - The marquee (`hooks/useNoteMarquee.tsx`) is the one exception to "shortcuts live only on the
-    menu": it handles Backspace / Delete / Esc / Cmd+Z only when focus is not in an input. It
-    prevents default on mousedown in report whitespace, so focus never leaves the editor and it
-    must blur the editor itself.
+  - The marquee (`hooks/useNoteMarquee.tsx`) is one of two exceptions to "shortcuts live only on
+    the menu" (the other is under "Native menu"): it handles Backspace / Delete / Esc / Cmd+Z
+    only when focus is not in an input. It prevents default on mousedown in report whitespace,
+    so focus never leaves the editor and it must blur the editor itself.
   - Surviving a remount: `HumanBlocks.tsx` saves the draft and caret in a layout cleanup and
     resumes in the layout effect. The new copy renders before the old one's cleanup runs, so
     restoring cannot happen in a `useState` initializer.
@@ -258,7 +258,11 @@ What the code does not make obvious. The design behind each is in the spec.
 - **Native menu:** `menu.rs` replaces Tauri's default menu entirely, so Edit, Hide, Minimize, Full
   Screen and other standard items must be listed there; without Edit, Cmd+C/V/Z stop working in
   inputs. Custom items send `menu-action` events handled by `hooks/useMenuActions.ts`. Shortcuts
-  are defined only on the menu; the front end does not listen for keys.
+  are defined only on the menu; the front end does not listen for keys. Two exceptions, for keys
+  that cannot be accelerators without breaking text editing: the note marquee (see "Human
+  journal") and Up / Down in the sidebar period lists (`components/sidebar/ReportList.tsx`,
+  stepping in `listStep.ts`), handled only on the focused `.days-list`, which a row click focuses
+  because WebKit does not focus clicked buttons.
 - **Themes:** a theme is a block of variables in `styles/tokens.css` plus an entry in `themes.ts`
   (its `family` decides the settings row; light and dark members share one). Shape and chrome are
   tokens too, so a theme can change them without touching other styles: corner radii of 4 px and

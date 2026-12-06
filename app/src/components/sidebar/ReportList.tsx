@@ -1,11 +1,14 @@
-// Shared sidebar report rows, multi-selection controls and batch actions.
+// Shared sidebar report rows, multi-selection controls and batch actions. While the row list
+// has focus, Up / Down open the neighbouring row (one of the two key handlers outside the
+// native menu; see AGENTS.md, "Native menu").
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { isTextInput, modalOpen } from "../../dom";
 import type { ReportBatch } from "../../hooks/useReportBatch";
 import { useT } from "../../i18n";
 import type { GenStage, PeriodMode } from "../../types";
 import { DropdownMenu } from "../DropdownMenu";
+import { arrowStep, stepKey } from "./listStep";
 import { ReportBatchBar } from "./ReportBatchBar";
 import { StatusDot } from "./StatusDot";
 
@@ -40,6 +43,7 @@ export function ReportList({
   const { selectMode, selectedKeys, busy, close: closeBatch } = batch;
   const selected = new Set(selectedKeys);
   const lastClicked = useRef<string | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!escapeCloses || !selectMode || busy) return;
@@ -74,6 +78,21 @@ export function ReportList({
     const range = rows.slice(Math.min(start, end), Math.max(start, end) + 1);
     select(new Set([...selected, ...range.map((row) => row.key)]));
     lastClicked.current ??= anchor;
+  };
+
+  // Up / Down open the neighbouring row, as a click would. The list takes focus on a row click
+  // (WebKit does not focus clicked buttons), so focus leaving it hands the keys back.
+  const onListKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const delta = arrowStep(e);
+    if (delta === null || isTextInput(e.target) || modalOpen()) return;
+    e.preventDefault();
+    const key = stepKey(rows.map((row) => row.key), current, delta);
+    if (key === null) return;
+    lastClicked.current = key;
+    onOpen(key);
+    listRef.current
+      ?.querySelector(`[data-key="${CSS.escape(key)}"]`)
+      ?.scrollIntoView({ block: "nearest" });
   };
 
   const quickFilters = [
@@ -155,7 +174,7 @@ export function ReportList({
             )}
           </DropdownMenu>
         </div>
-        <div className="days-list">
+        <div className="days-list" ref={listRef} tabIndex={-1} onKeyDown={onListKeyDown}>
           {rows.length === 0 && emptyText && <div className="sidebar-note">{emptyText}</div>}
           {rows.map(({ key, ignored, label, meta, reportStatus }) => {
             const checked = selected.has(key);
@@ -166,7 +185,7 @@ export function ReportList({
               checked ? "day-row-selected" : "",
             ];
             return (
-              <div key={key} className={classes.join(" ")}>
+              <div key={key} className={classes.join(" ")} data-key={key}>
                 {selectMode && (
                   <input
                     type="checkbox"
@@ -181,6 +200,7 @@ export function ReportList({
                   type="button"
                   className="day-row"
                   onClick={(e) => {
+                    listRef.current?.focus({ preventScroll: true });
                     if (e.metaKey || e.ctrlKey || e.shiftKey) {
                       e.preventDefault();
                       if (busy) return;

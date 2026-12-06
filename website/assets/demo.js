@@ -1532,5 +1532,34 @@
     }
   });
 
+  // As in the app: after a click on a period row, Up / Down open the row above or below.
+  // Rendering replaces the rows (and drops focus), so "the list is active" is remembered here.
+  var listActive = false;
+  document.addEventListener("mousedown", function (ev) {
+    listActive = root.contains(ev.target) && !!ev.target.closest("[data-list-key]");
+  });
+  document.addEventListener("keydown", function (ev) {
+    if (!listActive || ev.metaKey || ev.ctrlKey || ev.altKey || ev.shiftKey) return;
+    if (ev.key !== "ArrowUp" && ev.key !== "ArrowDown") return;
+    if (ev.target.matches && ev.target.matches("input, textarea, select, [contenteditable]")) return;
+    ev.preventDefault();
+    var keys = listKeys();
+    if (!keys.length) return;
+    var current = periodKey(state.mode);
+    var at = keys.indexOf(current);
+    if (at < 0) {
+      // A period the list does not show (picked on the calendar): step from where it would sit.
+      at = 0;
+      while (at < keys.length && keys[at] > current) at++;
+      at = ev.key === "ArrowDown" ? at - 1 : at;
+    }
+    var next = keys[ev.key === "ArrowDown" ? at + 1 : at - 1];
+    if (!next) return;
+    openPeriod(state.mode, next);
+    render();
+    var row = root.querySelector('[data-list-key="' + next + '"]');
+    if (row) row.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+
   render();
 })();
