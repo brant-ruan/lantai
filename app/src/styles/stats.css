@@ -37,7 +37,7 @@
 .stats-kpi-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--r-9);
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
@@ -46,10 +46,11 @@
 }
 .stats-kpi-label {
   font-size: 11px;
-  font-weight: 600;
+  font-family: var(--label-font);
+  font-weight: var(--label-weight, 600);
   color: var(--muted);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--label-tracking, 0.04em);
 }
 .stats-kpi-value {
   font-size: 22px;
@@ -80,7 +81,7 @@
 .stats-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--r-9);
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
@@ -184,7 +185,7 @@
   pointer-events: none;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--r-7);
   padding: 7px 10px;
   box-shadow: var(--shadow-pop);
   white-space: nowrap;
@@ -310,7 +311,7 @@
 }
 .stats-err-pill {
   padding: 1px 5px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   font-size: 10.5px;
   background: var(--err-soft);
   color: var(--err);
@@ -331,14 +332,14 @@
 
 .stats-bar-track {
   height: 6px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--surface-alt);
   overflow: hidden;
 }
 .stats-bar-track.compact { height: 5px; }
 .stats-bar-fill {
   height: 100%;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--accent);
 }
 .stats-bar-fill.unassigned-fill {
@@ -397,7 +398,7 @@
   align-items: center;
   gap: 4px;
   padding: 4px 2px 2px;
-  border-radius: 4px;
+  border-radius: var(--r-4);
   transition: background 0.1s ease;
 }
 .stats-hour-col.night-band {
@@ -405,12 +406,12 @@
   border-radius: 0;
 }
 .stats-hour-col.night-band.band-first {
-  border-top-left-radius: 5px;
-  border-bottom-left-radius: 5px;
+  border-top-left-radius: var(--r-5);
+  border-bottom-left-radius: var(--r-5);
 }
 .stats-hour-col.night-band.band-last {
-  border-top-right-radius: 5px;
-  border-bottom-right-radius: 5px;
+  border-top-right-radius: var(--r-5);
+  border-bottom-right-radius: var(--r-5);
 }
 .stats-hour-col.night-band.band-divider-right {
   border-right: 1px dashed var(--border);
@@ -472,7 +473,7 @@
 .stats-token-composition {
   display: flex;
   height: 10px;
-  border-radius: 5px;
+  border-radius: var(--r-5);
   overflow: hidden;
   background: var(--border);
 }
@@ -564,7 +565,7 @@
 .lt-meter {
   display: flex;
   height: 5px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   overflow: hidden;
   background: var(--surface-alt);
 }

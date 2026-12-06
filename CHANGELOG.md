@@ -14,7 +14,17 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+### Added
+
+- **Four camouflage themes.** Desert Camo in Sand (light) and Coyote (dark), Woodland Camo in
+  Khaki (light) and Night (dark): muted military palettes with a faint digital camouflage
+  texture behind the sidebar, squarer corners and stencil-like section labels. Other themes look
+  the same as before.
+
 ### Changed
+
+- **A more compact theme picker.** Settings → Appearance lists one row per theme family, with its
+  light and dark versions side by side, instead of a card per theme.
 
 - **The project page follows the report you came from and counts time in its unit.** Opening a
   project from a daily, weekly or monthly report shows its daily, weekly or monthly roll-up. The

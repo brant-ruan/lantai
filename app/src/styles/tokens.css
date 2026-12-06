@@ -1,4 +1,5 @@
-/* Design tokens: colour themes (selected by data-theme on <html>) and density (data-density). */
+/* Design tokens: colour themes (selected by data-theme on <html>), shape and chrome, and density
+   (data-density). */
 
 :root,
 :root[data-theme="github-light"] {
@@ -43,7 +44,8 @@
   --shadow-modal: 0 20px 48px rgba(15, 23, 42, 0.22);
   --backdrop: rgba(15, 23, 42, 0.36);
   --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--sans);
   font-size: 13px;
   color: var(--text);
   background: var(--bg);
@@ -256,6 +258,235 @@
   --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.48);
   --shadow-modal: 0 24px 56px rgba(0, 0, 0, 0.62);
   --backdrop: rgba(10, 10, 18, 0.64);
+}
+
+/* Camouflage themes: muted military palettes in two families. Besides colours they set the shape
+   and chrome tokens below (squarer corners, stencil-like labels, a selected-row bar) and a faint
+   digital camouflage texture behind the sidebar. Signal orange is kept for the selected date. */
+
+/* Desert Sand: three-colour desert in daylight; tan gear with ranger-green webbing. */
+:root[data-theme="desert-sand"] {
+  color-scheme: light;
+  --bg: #e3d8c1;
+  --surface: #f3ede0;
+  --surface-alt: #e9e0cc;
+  --border: #d2c4a4;
+  --text: #2b2820;
+  --muted: #665c49;
+  --accent: #4b5634;
+  --accent-soft: rgba(75, 86, 52, 0.12);
+  --accent-soft-hover: rgba(75, 86, 52, 0.2);
+  --accent-border: rgba(75, 86, 52, 0.36);
+  --info-text: #3f4a2a;
+  --ok: #4a6a2a;
+  --ok-soft: rgba(74, 106, 42, 0.14);
+  --warn: #7d580c;
+  --warn-soft: rgba(168, 117, 42, 0.16);
+  --human: #6a4c70;
+  --human-soft: rgba(106, 76, 112, 0.1);
+  --err: #9e3424;
+  --err-soft: rgba(158, 52, 36, 0.12);
+  --cal-1: #ddcca6;
+  --cal-2: #c4a674;
+  --cal-3: #8a6a40;
+  --cal-4: #6b5133;
+  --cal-strong-text: #f7f2e6;
+  --cal-select: #b8541c;
+  --dot-draft: #a8752a;
+  --dot-final: #56703a;
+  --series-1: #7a5a32;
+  --series-2: #4b5634;
+  --series-3: #b08a4a;
+  --series-4: #5e6e78;
+  --series-5: #9e3424;
+  --series-other: #9c917c;
+  --series-unassigned-bg: #d6cab0;
+  --series-unassigned-stripe: rgba(102, 92, 73, 0.35);
+  --bar-neutral: #8a7f68;
+  --shadow-pop: 0 8px 24px rgba(43, 40, 32, 0.16);
+  --shadow-modal: 0 20px 48px rgba(43, 40, 32, 0.26);
+  --backdrop: rgba(43, 40, 32, 0.4);
+  --sidebar-texture: var(--camo-desert-sand);
+}
+
+/* Woodland Khaki: the M81 khaki ground with olive-drab canvas. */
+:root[data-theme="woodland-khaki"] {
+  color-scheme: light;
+  --bg: #dbd6c0;
+  --surface: #f1efe4;
+  --surface-alt: #e6e2d0;
+  --border: #cbc5aa;
+  --text: #22241b;
+  --muted: #5b5e4a;
+  --accent: #4a5a2c;
+  --accent-soft: rgba(74, 90, 44, 0.12);
+  --accent-soft-hover: rgba(74, 90, 44, 0.2);
+  --accent-border: rgba(74, 90, 44, 0.36);
+  --info-text: #3d4a24;
+  --ok: #3d6634;
+  --ok-soft: rgba(61, 102, 52, 0.14);
+  --warn: #7a560c;
+  --warn-soft: rgba(154, 106, 26, 0.16);
+  --human: #674a6c;
+  --human-soft: rgba(103, 74, 108, 0.1);
+  --err: #9b3424;
+  --err-soft: rgba(155, 52, 36, 0.12);
+  --cal-1: #d3d5b2;
+  --cal-2: #a9b37c;
+  --cal-3: #6b7b42;
+  --cal-4: #46552a;
+  --cal-strong-text: #f4f3e8;
+  --cal-select: #b0501b;
+  --dot-draft: #9a6a1a;
+  --dot-final: #3d6634;
+  --series-1: #4a5a2c;
+  --series-2: #6b5133;
+  --series-3: #a08a50;
+  --series-4: #5a6e72;
+  --series-5: #9b3424;
+  --series-other: #9a9a86;
+  --series-unassigned-bg: #cfcab2;
+  --series-unassigned-stripe: rgba(91, 94, 74, 0.35);
+  --bar-neutral: #838670;
+  --shadow-pop: 0 8px 24px rgba(34, 36, 27, 0.16);
+  --shadow-modal: 0 20px 48px rgba(34, 36, 27, 0.26);
+  --backdrop: rgba(34, 36, 27, 0.4);
+  --sidebar-texture: var(--camo-woodland-khaki);
+}
+
+/* Desert Coyote: coyote brown / flat dark earth gear at night; sand text, tan accent. */
+:root[data-theme="desert-coyote"] {
+  color-scheme: dark;
+  --bg: #191510;
+  --surface: #1f1b15;
+  --surface-alt: #29231b;
+  --border: #3b3326;
+  --text: #e2d6bc;
+  --muted: #9b8e75;
+  --accent: #c9ab78;
+  --accent-soft: rgba(201, 171, 120, 0.13);
+  --accent-soft-hover: rgba(201, 171, 120, 0.22);
+  --accent-border: rgba(201, 171, 120, 0.34);
+  --info-text: #dcc49a;
+  --ok: #a3b06e;
+  --ok-soft: rgba(163, 176, 110, 0.14);
+  --warn: #d6a650;
+  --warn-soft: rgba(214, 166, 80, 0.14);
+  --human: #c3a5c4;
+  --human-soft: rgba(195, 165, 196, 0.11);
+  --err: #d97a62;
+  --err-soft: rgba(217, 122, 98, 0.15);
+  --cal-1: #2d261b;
+  --cal-2: #4c3f2b;
+  --cal-3: #9a7a4c;
+  --cal-4: #c4a06a;
+  --cal-strong-text: #15120d;
+  --cal-select: #e0803f;
+  --dot-draft: #d6a650;
+  --dot-final: #a3b06e;
+  --series-1: #c9ab78;
+  --series-2: #a3b06e;
+  --series-3: #d9845a;
+  --series-4: #8fa6b0;
+  --series-5: #c3a5c4;
+  --series-other: #6f6656;
+  --series-unassigned-bg: #3a3226;
+  --series-unassigned-stripe: rgba(201, 186, 160, 0.3);
+  --bar-neutral: #7d725e;
+  --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.5);
+  --shadow-modal: 0 24px 56px rgba(0, 0, 0, 0.64);
+  --backdrop: rgba(8, 6, 4, 0.66);
+  --sidebar-texture: var(--camo-desert-coyote);
+}
+
+/* Woodland Night: forest floor at night; khaki text, a lifted light green. */
+:root[data-theme="woodland-night"] {
+  color-scheme: dark;
+  --bg: #15180f;
+  --surface: #1b1f15;
+  --surface-alt: #24291d;
+  --border: #343b2b;
+  --text: #d5d1ba;
+  --muted: #8e8f77;
+  --accent: #a7b37c;
+  --accent-soft: rgba(167, 179, 124, 0.13);
+  --accent-soft-hover: rgba(167, 179, 124, 0.22);
+  --accent-border: rgba(167, 179, 124, 0.34);
+  --info-text: #c3cc9c;
+  --ok: #8fae5a;
+  --ok-soft: rgba(143, 174, 90, 0.14);
+  --warn: #cdac62;
+  --warn-soft: rgba(205, 172, 98, 0.14);
+  --human: #b9a1c3;
+  --human-soft: rgba(185, 161, 195, 0.11);
+  --err: #d4735c;
+  --err-soft: rgba(212, 115, 92, 0.15);
+  --cal-1: #262d1c;
+  --cal-2: #3c4729;
+  --cal-3: #75844c;
+  --cal-4: #9aa86a;
+  --cal-strong-text: #11140c;
+  --cal-select: #d28640;
+  --dot-draft: #cdac62;
+  --dot-final: #8fae5a;
+  --series-1: #a7b37c;
+  --series-2: #c2ad82;
+  --series-3: #7fa394;
+  --series-4: #b9a1c3;
+  --series-5: #c9825b;
+  --series-other: #6c6f5d;
+  --series-unassigned-bg: #2f3527;
+  --series-unassigned-stripe: rgba(190, 186, 160, 0.3);
+  --bar-neutral: #737660;
+  --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.5);
+  --shadow-modal: 0 24px 56px rgba(0, 0, 0, 0.66);
+  --backdrop: rgba(6, 7, 4, 0.66);
+  --sidebar-texture: var(--camo-woodland-night);
+}
+
+/* Shape and chrome. Every theme but the camouflage ones keeps these defaults. Radii scale with
+   --radius-scale; pills have their own token so they can turn square. --label-weight and
+   --label-tracking have no default: each section label keeps its own unless a theme sets them. */
+:root {
+  --radius-scale: 1;
+  --r-4: calc(4px * var(--radius-scale));
+  --r-5: calc(5px * var(--radius-scale));
+  --r-6: calc(6px * var(--radius-scale));
+  --r-7: calc(7px * var(--radius-scale));
+  --r-8: calc(8px * var(--radius-scale));
+  --r-9: calc(9px * var(--radius-scale));
+  --r-10: calc(10px * var(--radius-scale));
+  --r-12: calc(12px * var(--radius-scale));
+  --r-20: calc(20px * var(--radius-scale));
+  --r-pill: 999px;
+  --label-font: var(--sans);
+  --selected-mark: none;
+  --pill-active-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  --sidebar-texture: none;
+  /* Camouflage tiles, generated by scripts/camo-tiles.py: a faint one for the sidebar and a
+     full-strength one for the theme's swatch in settings. Defined for every theme so the
+     settings page can show all swatches. */
+--camo-desert-sand: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAADFBMVEXj2MHg1Lrb0bjWybBYkCl1AAABwElEQVR42q2X2bbDIAhFGf7/n2/TJIbhgJpbHrpaV9kyihIZYf5+MMtH9PgQ/goBkbzEQ2TIOoCtRABA+DUO4vUv39J+tb4HIPs9gPcBzi/uAfRTwPXTRZZdoGMWUKShyrOT05cm0ozMORcQgLknWFNlExCqSmQBECLsLVgFuDwQzUxoXYh99ktAqU+oxTYBtaxk8RVA9SXgVmoBeksGGMP1i9EJIMTQeq52nwogBUCtfkI867EQwe6AoHOAtoB/W2AQsRO4ItA7wABRlQfCDhjA8Q3VX66D2AIDgCvZVyLlGrLVjIbNqc9nM+QWtI3QAT4Eqc6fFsAmC/n/Ote3ANkDHHF7ykQQwPmPYv8ApABQ1P/cwk5VWx0rgHFqqQXQDRAMSLcAUzYDYFugmeKD4AF+JAuMeANIAxHGvHGhAZQ3q5tASF/KpJeAONPrGy4BgOaRvjDAQhYIzoJi8mWAYkA1OZMLwYeZARAAc5DdzkFAAKkBF0F7FwYBBr5II3QCJm8JIHd30rQQJgBZA6Bihk+GEnC4K6VU/XDtfR2Jpw2QQzNRsvfWFwD7ngqH47r6RQhPriMfRNuIVFJbgN3n/x98IBBpw5o7swAAAABJRU5ErkJggg==");
+  --camo-desert-sand-swatch: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAADFBMVEXj2MHLtoyponyBYTzr3Yz+AAAAzElEQVR42oWTAQ7FIAhDC9z/zn8ozFZdPsmyZX1CVQBGGMx8hJmhw+ttM1pfRH2ZEUHrUajoX8B4DQCalDiUSdGbmJYPoAp2Uf/MACYOBzcABxCBWMAlf2S0hamNX3HqBUQIgL8ACOgK+YCBNEkOQ7f5ALad0GUXJqtf/Uk+TPkO5NHl+RTwdlMqvdzTWwLupNvqkSjAGQA1ERRw6VcQADpDveAJBAF8+zsgFQJnCR2qEKBTvG2vHlYGmgy6xJCuP5L0kPZw3+R9/FX5AROOBAntrEjlAAAAAElFTkSuQmCC");
+  --camo-desert-coyote: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAADFBMVEUZFRAiHBQfGxQlHxcCEeZBAAABwElEQVR42q2X2bbDIAhFGf7/n2/TJIbhgJpbHrpaV9kyihIZYf5+MMtH9PgQ/goBkbzEQ2TIOoCtRABA+DUO4vUv39J+tb4HIPs9gPcBzi/uAfRTwPXTRZZdoGMWUKShyrOT05cm0ozMORcQgLknWFNlExCqSmQBECLsLVgFuDwQzUxoXYh99ktAqU+oxTYBtaxk8RVA9SXgVmoBeksGGMP1i9EJIMTQeq52nwogBUCtfkI867EQwe6AoHOAtoB/W2AQsRO4ItA7wABRlQfCDhjA8Q3VX66D2AIDgCvZVyLlGrLVjIbNqc9nM+QWtI3QAT4Eqc6fFsAmC/n/Ote3ANkDHHF7ykQQwPmPYv8ApABQ1P/cwk5VWx0rgHFqqQXQDRAMSLcAUzYDYFugmeKD4AF+JAuMeANIAxHGvHGhAZQ3q5tASF/KpJeAONPrGy4BgOaRvjDAQhYIzoJi8mWAYkA1OZMLwYeZARAAc5DdzkFAAKkBF0F7FwYBBr5II3QCJm8JIHd30rQQJgBZA6Bihk+GEnC4K6VU/XDtfR2Jpw2QQzNRsvfWFwD7ngqH47r6RQhPriMfRNuIVFJbgN3n/x98IBBpw5o7swAAAABJRU5ErkJggg==");
+  --camo-desert-coyote-swatch: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAADFBMVEUZFRBrVTZNSjaKc1CjCmCZAAAAzElEQVR42oWTAQ7FIAhDC9z/zn8ozFZdPsmyZX1CVQBGGMx8hJmhw+ttM1pfRH2ZEUHrUajoX8B4DQCalDiUSdGbmJYPoAp2Uf/MACYOBzcABxCBWMAlf2S0hamNX3HqBUQIgL8ACOgK+YCBNEkOQ7f5ALad0GUXJqtf/Uk+TPkO5NHl+RTwdlMqvdzTWwLupNvqkSjAGQA1ERRw6VcQADpDveAJBAF8+zsgFQJnCR2qEKBTvG2vHlYGmgy6xJCuP5L0kPZw3+R9/FX5AROOBAntrEjlAAAAAElFTkSuQmCC");
+  --camo-woodland-khaki: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAADFBMVEXb1sDRzrTMxa/EwKzvE1fHAAABwElEQVR42q2X2bbDIAhFGf7/n2/TJIbhgJpbHrpaV9kyihIZYf5+MMtH9PgQ/goBkbzEQ2TIOoCtRABA+DUO4vUv39J+tb4HIPs9gPcBzi/uAfRTwPXTRZZdoGMWUKShyrOT05cm0ozMORcQgLknWFNlExCqSmQBECLsLVgFuDwQzUxoXYh99ktAqU+oxTYBtaxk8RVA9SXgVmoBeksGGMP1i9EJIMTQeq52nwogBUCtfkI867EQwe6AoHOAtoB/W2AQsRO4ItA7wABRlQfCDhjA8Q3VX66D2AIDgCvZVyLlGrLVjIbNqc9nM+QWtI3QAT4Eqc6fFsAmC/n/Ote3ANkDHHF7ykQQwPmPYv8ApABQ1P/cwk5VWx0rgHFqqQXQDRAMSLcAUzYDYFugmeKD4AF+JAuMeANIAxHGvHGhAZQ3q5tASF/KpJeAONPrGy4BgOaRvjDAQhYIzoJi8mWAYkA1OZMLwYeZARAAc5DdzkFAAKkBF0F7FwYBBr5II3QCJm8JIHd30rQQJgBZA6Bihk+GEnC4K6VU/XDtfR2Jpw2QQzNRsvfWFwD7ngqH47r6RQhPriMfRNuIVFJbgN3n/x98IBBpw5o7swAAAABJRU5ErkJggg==");
+  --camo-woodland-khaki-swatch: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAADFBMVEXb1sCPmmNrU0AqKiTaRkKCAAAAzElEQVR42oWTAQ7FIAhDC9z/zn8ozFZdPsmyZX1CVQBGGMx8hJmhw+ttM1pfRH2ZEUHrUajoX8B4DQCalDiUSdGbmJYPoAp2Uf/MACYOBzcABxCBWMAlf2S0hamNX3HqBUQIgL8ACOgK+YCBNEkOQ7f5ALad0GUXJqtf/Uk+TPkO5NHl+RTwdlMqvdzTWwLupNvqkSjAGQA1ERRw6VcQADpDveAJBAF8+zsgFQJnCR2qEKBTvG2vHlYGmgy6xJCuP5L0kPZw3+R9/FX5AROOBAntrEjlAAAAAElFTkSuQmCC");
+  --camo-woodland-night: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAADFBMVEUVGA8hIxcbHxMcHBLNmf4XAAABwElEQVR42q2X2bbDIAhFGf7/n2/TJIbhgJpbHrpaV9kyihIZYf5+MMtH9PgQ/goBkbzEQ2TIOoCtRABA+DUO4vUv39J+tb4HIPs9gPcBzi/uAfRTwPXTRZZdoGMWUKShyrOT05cm0ozMORcQgLknWFNlExCqSmQBECLsLVgFuDwQzUxoXYh99ktAqU+oxTYBtaxk8RVA9SXgVmoBeksGGMP1i9EJIMTQeq52nwogBUCtfkI867EQwe6AoHOAtoB/W2AQsRO4ItA7wABRlQfCDhjA8Q3VX66D2AIDgCvZVyLlGrLVjIbNqc9nM+QWtI3QAT4Eqc6fFsAmC/n/Ote3ANkDHHF7ykQQwPmPYv8ApABQ1P/cwk5VWx0rgHFqqQXQDRAMSLcAUzYDYFugmeKD4AF+JAuMeANIAxHGvHGhAZQ3q5tASF/KpJeAONPrGy4BgOaRvjDAQhYIzoJi8mWAYkA1OZMLwYeZARAAc5DdzkFAAKkBF0F7FwYBBr5II3QCJm8JIHd30rQQJgBZA6Bihk+GEnC4K6VU/XDtfR2Jpw2QQzNRsvfWFwD7ngqH47r6RQhPriMfRNuIVFJbgN3n/x98IBBpw5o7swAAAABJRU5ErkJggg==");
+  --camo-woodland-night-swatch: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAADFBMVEUVGA9vakxGUS9KOihMBPCFAAAAzElEQVR42oWTAQ7FIAhDC9z/zn8ozFZdPsmyZX1CVQBGGMx8hJmhw+ttM1pfRH2ZEUHrUajoX8B4DQCalDiUSdGbmJYPoAp2Uf/MACYOBzcABxCBWMAlf2S0hamNX3HqBUQIgL8ACOgK+YCBNEkOQ7f5ALad0GUXJqtf/Uk+TPkO5NHl+RTwdlMqvdzTWwLupNvqkSjAGQA1ERRw6VcQADpDveAJBAF8+zsgFQJnCR2qEKBTvG2vHlYGmgy6xJCuP5L0kPZw3+R9/FX5AROOBAntrEjlAAAAAElFTkSuQmCC");
+}
+
+:root[data-theme="desert-sand"],
+:root[data-theme="desert-coyote"],
+:root[data-theme="woodland-khaki"],
+:root[data-theme="woodland-night"] {
+  --radius-scale: 0.35;
+  --r-pill: 3px;
+  --label-font: var(--mono);
+  --label-weight: 500;
+  --label-tracking: 0.12em;
+  --selected-mark: inset 2px 0 0 var(--accent);
+  --pill-active-shadow: inset 0 0 0 1px var(--border);
 }
 
 :root,

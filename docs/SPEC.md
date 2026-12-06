@@ -474,10 +474,19 @@ Markdown lists. Project sections are displayed in sidebar order without changing
   model and agent; tokens only, no cost estimates); and Lantai itself (report coverage and final
   share, stale reports, a timeline of report cells, and how many slices have reusable, outdated or
   missing digests, i.e. how many model calls generating now would cost).
-- **Settings:** Appearance (six light and dark themes, density, app icon), Prompts, Projects and
+- **Settings:** Appearance (themes, density, app icon), Prompts, Projects and
   Rules, Models, Agents (folders, detection, compatibility, on/off), Language, System (day
   boundary, background pre-digest per agent, backup, updates, command line tool, local data and
   parse health), About.
+- **Themes:** ten colour themes in seven families, each family offering a light theme, a dark one
+  or both: GitHub, Solarized, Catppuccin (Latte, Mocha), One Dark Pro, Tokyo Night, Desert Camo
+  (Sand, Coyote) and Woodland Camo (Khaki, Night). A theme is a set of CSS variables; the
+  settings page lists one compact row per family with its light and dark choices side by side,
+  so adding a family costs half a row. The camouflage themes are muted, military-style palettes
+  with a few extras, all driven by the same variables so other themes are unaffected: a faint
+  digital camouflage texture behind the sidebar only (never behind reading text), squarer
+  corners, stencil-like monospaced section labels, and a bar marking the selected row. Signal
+  orange is kept for the selected date alone.
 
 ### Running
 

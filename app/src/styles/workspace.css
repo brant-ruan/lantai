@@ -35,7 +35,7 @@
   gap: var(--gap-panel);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--r-10);
   padding: var(--pad-panel);
   min-height: 0;
   overflow: hidden;
@@ -85,7 +85,7 @@
 /* Top toolbar controls: one 28px height, one radius, grouped by role. */
 .topbar-right {
   --ctl-h: 28px;
-  --ctl-radius: 7px;
+  --ctl-radius: var(--r-7);
 }
 .topbar-right .btn-sm {
   height: var(--ctl-h);

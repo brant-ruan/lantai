@@ -89,7 +89,7 @@ body {
   flex: 1;
   min-width: 0;
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: var(--r-6);
   background: var(--bg);
   font-size: 12px;
   overflow-wrap: anywhere;

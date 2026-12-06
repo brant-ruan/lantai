@@ -1,7 +1,7 @@
 // The settings window: its sections and the pages each one shows.
 
 import { useEffect, useState } from "react";
-import { DENSITY_OPTIONS, THEMES } from "../../themes";
+import { DENSITY_OPTIONS } from "../../themes";
 import type {
   DensityId,
   Diagnostics,
@@ -15,6 +15,7 @@ import type {
 import { AboutView } from "./AboutView";
 import { AgentsView } from "./AgentsView";
 import { AppIconPicker } from "./AppIconPicker";
+import { ThemePicker } from "./ThemePicker";
 import { BackupSetting } from "./BackupSetting";
 import { CliToolSetting } from "./CliToolSetting";
 import { UpdateSetting } from "./UpdateSetting";
@@ -260,8 +261,6 @@ export function SettingsModal({
 
   if (!open) return null;
 
-  const lightThemes = THEMES.filter((th) => th.mode === "light");
-  const darkThemes = THEMES.filter((th) => th.mode === "dark");
   const activeMeta = t.tabs[tab];
 
   const badgeCount = (id: SettingsTab): number | null => {
@@ -333,59 +332,7 @@ export function SettingsModal({
           >
             {tab === "appearance" && (
               <div className="settings-stack">
-                <div className="settings-card">
-                  <div className="settings-card-head">
-                    <h3>{t.colorTheme}</h3>
-                  </div>
-
-                  <div className="theme-group-label">{t.light}</div>
-                  <div className="theme-grid">
-                    {lightThemes.map((th) => (
-                      <button
-                        key={th.id}
-                        type="button"
-                        className={`theme-card ${theme === th.id ? "active" : ""}`}
-                        onClick={() => onChangeTheme(th.id)}
-                      >
-                        <div className="theme-swatches">
-                          {th.swatches.map((hex, idx) => (
-                            <span
-                              key={idx}
-                              className="swatch-dot"
-                              style={{ backgroundColor: hex }}
-                            />
-                          ))}
-                        </div>
-                        <div className="theme-name">{th.name}</div>
-                        <div className="theme-sub">{t.themeSubtitles[th.id]}</div>
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="theme-group-label">{t.dark}</div>
-                  <div className="theme-grid">
-                    {darkThemes.map((th) => (
-                      <button
-                        key={th.id}
-                        type="button"
-                        className={`theme-card ${theme === th.id ? "active" : ""}`}
-                        onClick={() => onChangeTheme(th.id)}
-                      >
-                        <div className="theme-swatches">
-                          {th.swatches.map((hex, idx) => (
-                            <span
-                              key={idx}
-                              className="swatch-dot"
-                              style={{ backgroundColor: hex }}
-                            />
-                          ))}
-                        </div>
-                        <div className="theme-name">{th.name}</div>
-                        <div className="theme-sub">{t.themeSubtitles[th.id]}</div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <ThemePicker theme={theme} onChange={onChangeTheme} />
 
                 <AppIconPicker />
 

@@ -13,7 +13,7 @@
   min-width: 200px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--r-8);
   box-shadow: var(--shadow-pop);
   padding: 6px;
   display: flex;
@@ -31,7 +31,7 @@
 .dropdown-item {
   text-align: left;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--r-5);
   background: transparent;
   padding: 6px 8px;
   font: inherit;
@@ -59,7 +59,9 @@
 .dropdown-section-label {
   padding: 2px 8px;
   font-size: 10.5px;
-  font-weight: 600;
+  font-family: var(--label-font);
+  font-weight: var(--label-weight, 600);
+  letter-spacing: var(--label-tracking, normal);
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -93,14 +95,14 @@ textarea {
   font: inherit;
   padding: 5px 8px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--r-6);
   background: var(--surface);
   color: var(--text);
 }
 
 .btn {
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--r-6);
   padding: 6px 11px;
   font: inherit;
   font-weight: 500;
@@ -118,7 +120,7 @@ textarea {
 .btn-ghost-danger:hover { background: var(--err-soft); }
 .btn-icon {
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--r-4);
   background: var(--surface);
   color: var(--text);
   padding: 1px 6px;
@@ -137,12 +139,12 @@ textarea {
   display: inline-flex;
   background: var(--surface-alt);
   padding: 2px;
-  border-radius: 6px;
+  border-radius: var(--r-6);
   gap: 2px;
 }
 .pill {
   border: none;
-  border-radius: 5px;
+  border-radius: var(--r-5);
   background: transparent;
   padding: 4px 8px;
   font-size: 12px;
@@ -153,7 +155,7 @@ textarea {
 .pill.active {
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--pill-active-shadow);
 }
 .pill:disabled { cursor: default; opacity: 0.45; }
 /* A pill with a hover label dims its icon and background instead of itself, so the label stays
@@ -168,7 +170,7 @@ textarea {
 .badge {
   display: inline-block;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   font-size: 11px;
   background: var(--surface-alt);
   color: var(--muted);
@@ -184,7 +186,7 @@ textarea {
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  border-radius: 7px;
+  border-radius: var(--r-7);
   font-size: 12px;
   flex-wrap: wrap;
 }
@@ -198,7 +200,7 @@ textarea {
   gap: 8px;
   padding: 9px;
   background: var(--surface-alt);
-  border-radius: 7px;
+  border-radius: var(--r-7);
   flex-wrap: wrap;
 }
 .inline-card.stack,
@@ -277,7 +279,7 @@ textarea {
   z-index: 1000;
   max-width: 280px;
   padding: 7px 10px;
-  border-radius: 7px;
+  border-radius: var(--r-7);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
@@ -308,7 +310,7 @@ textarea {
   transform: translateX(-50%);
   z-index: 60;
   padding: 3px 7px;
-  border-radius: 5px;
+  border-radius: var(--r-5);
   background: var(--text);
   color: var(--surface);
   font-size: 11px;
@@ -361,7 +363,7 @@ textarea {
   width: min(460px, 92vw);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--r-12);
   box-shadow: var(--shadow-modal);
   overflow: hidden;
 }
