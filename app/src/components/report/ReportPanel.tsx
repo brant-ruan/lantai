@@ -150,6 +150,8 @@ export function ReportPanel({
   const [mode, setMode] = useState<"preview" | "edit" | "compare">("preview");
   const [editorText, setEditorText] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
+  // The versions picked for compare; null (or an id not in this period's list) means the
+  // default pair, the latest against the one before it.
   const [leftVersionId, setLeftVersionId] = useState<number | null>(null);
   const [rightVersionId, setRightVersionId] = useState<number | null>(null);
   const [snapshotOpen, setSnapshotOpen] = useState<string | null>(null);
@@ -191,22 +193,24 @@ export function ReportPanel({
   }, [currentVersion?.id, currentVersion?.markdown]);
 
   useEffect(() => {
-    if (versions.length > 0) {
-      setRightVersionId(versions[versions.length - 1].id);
-      setLeftVersionId(
-        versions.length > 1 ? versions[versions.length - 2].id : versions[0].id,
-      );
-    } else {
-      setLeftVersionId(null);
-      setRightVersionId(null);
-    }
+    setLeftVersionId(null);
+    setRightVersionId(null);
     setExportOpen(false);
     setMode("preview");
     setExpandCmd({ expandAll: false, seq: 0 });
   }, [scopeKey, versions.length]);
 
-  const leftVersion = versions.find((v) => v.id === leftVersionId) ?? null;
-  const rightVersion = versions.find((v) => v.id === rightVersionId) ?? null;
+  // scopeKey changes before the new period's versions arrive, so a picked id may belong to
+  // another period; fall back to the default pair rather than showing nothing.
+  const leftVersion =
+    versions.find((v) => v.id === leftVersionId) ??
+    versions[versions.length - 2] ??
+    versions[0] ??
+    null;
+  const rightVersion =
+    versions.find((v) => v.id === rightVersionId) ??
+    versions[versions.length - 1] ??
+    null;
   const [sourceFilter, chooseSourceFilter] = useSourceFilter();
   const journal = useHumanJournal(
     { type: "period", kind, period: date },
@@ -680,7 +684,7 @@ export function ReportPanel({
                   <label>
                     {t.left}
                     <select
-                      value={leftVersionId ?? ""}
+                      value={leftVersion?.id ?? ""}
                       onChange={(e) => setLeftVersionId(Number(e.target.value))}
                     >
                       {versions.map((v) => (
@@ -693,7 +697,7 @@ export function ReportPanel({
                   <label>
                     {t.right}
                     <select
-                      value={rightVersionId ?? ""}
+                      value={rightVersion?.id ?? ""}
                       onChange={(e) =>
                         setRightVersionId(Number(e.target.value))
                       }
