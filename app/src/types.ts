@@ -571,9 +571,13 @@ export type ThemeId =
   | "github-light"
   | "solarized-light"
   | "catppuccin-latte"
+  | "desert-sand"
+  | "woodland-khaki"
   | "one-dark"
   | "tokyo-night"
-  | "catppuccin-mocha";
+  | "catppuccin-mocha"
+  | "desert-coyote"
+  | "woodland-night";
 export type DensityId = "compact" | "default" | "comfortable";
 
 /** Phase of a running report job: digesting slices, then writing the report. */

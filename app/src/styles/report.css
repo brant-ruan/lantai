@@ -52,7 +52,7 @@
   transform: translateX(-50%);
   z-index: 6;
   padding: 3px 8px;
-  border-radius: 6px;
+  border-radius: var(--r-6);
   background: var(--text);
   color: var(--surface);
   font-size: 11px;
@@ -78,7 +78,7 @@
   margin-top: 24px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--r-10);
   padding: 28px 24px;
   display: flex;
   flex-direction: column;
@@ -161,7 +161,7 @@
   align-items: center;
   gap: 6px;
   padding: 3px 9px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
@@ -191,7 +191,7 @@ button.status-badge:hover { background: var(--surface-alt); }
 .report-section-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--r-10);
   padding: calc(var(--pad-panel) + 2px) calc(var(--pad-panel) + 6px);
 }
 
@@ -280,7 +280,7 @@ button.status-badge:hover { background: var(--surface-alt); }
   align-items: flex-start;
   gap: 6px;
   padding: 4px 6px;
-  border-radius: 6px;
+  border-radius: var(--r-6);
   transition: background 0.12s;
 }
 .md-outline-root > .outline-item > .outline-row:hover {
@@ -292,7 +292,7 @@ button.status-badge:hover { background: var(--surface-alt); }
   height: 22px;
   margin-top: 0;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--r-5);
   background: transparent;
   color: var(--accent);
   cursor: pointer;
@@ -378,7 +378,7 @@ button.status-badge:hover { background: var(--surface-alt); }
   font-size: 11px;
   color: var(--human);
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--human-soft);
   cursor: default;
   white-space: nowrap;
@@ -406,7 +406,7 @@ button.status-badge:hover { background: var(--surface-alt); }
 }
 .date-chip {
   border: 1px solid var(--accent-border);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--surface);
   color: var(--accent);
   font-size: 11px;
@@ -418,7 +418,7 @@ button.status-badge:hover { background: var(--surface-alt); }
 }
 .rollup-entry {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--r-10);
   padding: calc(var(--pad-panel) + 2px) calc(var(--pad-panel) + 6px);
   background: var(--surface);
 }
@@ -436,7 +436,7 @@ button.status-badge:hover { background: var(--surface-alt); }
   margin: 0 2px;
   padding: 0 5px;
   border: 1px solid var(--accent-border);
-  border-radius: 4px;
+  border-radius: var(--r-4);
   background: var(--accent-soft);
   color: var(--accent);
   font-family: var(--mono);
@@ -498,7 +498,7 @@ button.status-badge:hover { background: var(--surface-alt); }
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--r-7);
   overflow: hidden;
   min-height: 0;
 }
@@ -521,7 +521,7 @@ button.status-badge:hover { background: var(--surface-alt); }
 }
 .compare-text.full-height {
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--r-6);
 }
 
 /* Export Modal */
@@ -529,7 +529,7 @@ button.status-badge:hover { background: var(--surface-alt); }
   width: min(560px, 92vw);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--r-12);
   box-shadow: var(--shadow-modal);
   display: flex;
   flex-direction: column;
@@ -566,7 +566,7 @@ button.status-badge:hover { background: var(--surface-alt); }
   min-width: 0;
   padding: 6px 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--r-6);
   background: var(--surface-alt);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -610,7 +610,7 @@ code {
   height: 26px;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--r-6);
   background: transparent;
   color: var(--muted);
   cursor: pointer;
