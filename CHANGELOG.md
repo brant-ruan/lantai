@@ -20,6 +20,9 @@ stored data or exported IR is affected:
   the digest (`"turns": [T5]`) or leave a trailing comma; these are now read correctly, for task
   clusters too. When a digest reply still cannot be read, Lantai asks the model once more with
   the reason instead of falling back to the raw record.
+- **Version history no longer opens empty.** After switching to a day, week or month with as many
+  versions as the previous one, both compare columns stayed blank until a version was picked by
+  hand; they now show the latest version against the one before it.
 
 ## [0.7.0] - 2026-12-05
 
