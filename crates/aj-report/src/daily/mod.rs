@@ -292,6 +292,7 @@ where
         &write_keys,
         &result.markdown,
         &engine_name,
+        &result.stage1.uncached,
     );
 
     // The caller may have stopped waiting while the last call was in flight.

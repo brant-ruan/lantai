@@ -520,6 +520,7 @@ where
         &write_keys,
         &result.markdown,
         &engine_name,
+        &result.stage1.uncached,
     );
     if is_cancelled(opts.cancel.as_ref()) {
         bail!("report generation was cancelled");

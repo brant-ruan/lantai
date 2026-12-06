@@ -37,6 +37,7 @@ pub struct StalenessDto {
     pub new_slices: usize,
     pub changed_slices: usize,
     pub removed_slices: usize,
+    pub retry_slices: usize,
     pub projects: Vec<String>,
 }
 
@@ -319,6 +320,7 @@ impl From<Staleness> for StalenessDto {
             new_slices: s.new_slices,
             changed_slices: s.changed_slices,
             removed_slices: s.removed_slices,
+            retry_slices: s.retry_slices,
             projects: s.projects,
         }
     }

@@ -79,6 +79,8 @@ pub struct Staleness {
     pub new_slices: usize,
     pub changed_slices: usize,
     pub removed_slices: usize,
+    /// Unchanged slices the version used an uncached stand-in digest for.
+    pub retry_slices: usize,
     /// Projects whose sections an update would write again or drop.
     pub projects: Vec<String>,
 }
@@ -196,6 +198,7 @@ pub fn staleness_for_inputs(
         new_slices: d.new_slices,
         changed_slices: d.changed_slices,
         removed_slices: d.removed_slices,
+        retry_slices: d.retry_slices,
         projects,
     }))
 }
@@ -375,9 +378,9 @@ fn build_repair_prompt(
     )
 }
 
-/// The manifest of a new version. Projects written now record their new section; the
-/// others keep their old record, so that a user edit to a kept section is still
-/// recognized as one later.
+/// The manifest of a new version. Projects written now record their new section and which
+/// of their slices had an uncached stand-in digest (from `uncached`); the others keep their
+/// old record, so that a user edit to a kept section is still recognized as one later.
 pub fn new_manifest(
     prompt_hash: String,
     current: CurrentInputs,
@@ -385,24 +388,31 @@ pub fn new_manifest(
     write_keys: &BTreeSet<String>,
     markdown: &str,
     engine_name: &str,
+    uncached: &BTreeSet<i64>,
 ) -> Manifest {
     let mut out = Manifest {
         prompt_hash,
         projects: Default::default(),
     };
     for (key, entry) in current {
-        let (section_hash, engine) = match (base, write_keys.contains(&key)) {
+        let (section_hash, engine, stand_ins) = match (base, write_keys.contains(&key)) {
             (Some(b), false) => b
                 .manifest
                 .projects
                 .get(&key)
-                .map(|e| (e.section_hash.clone(), e.engine.clone()))
+                .map(|e| (e.section_hash.clone(), e.engine.clone(), e.uncached.clone()))
                 .unwrap_or_default(),
             _ => (
                 structure::extract_project_section(markdown, &entry.name)
                     .map(|body| manifest::section_hash(&body))
                     .unwrap_or_default(),
                 Some(engine_name.to_string()),
+                entry
+                    .slices
+                    .keys()
+                    .filter(|id| uncached.contains(id))
+                    .copied()
+                    .collect(),
             ),
         };
         out.projects.insert(
@@ -410,6 +420,7 @@ pub fn new_manifest(
             ProjectEntry {
                 section_hash,
                 engine,
+                uncached: stand_ins,
                 ..entry
             },
         );

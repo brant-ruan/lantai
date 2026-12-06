@@ -854,6 +854,7 @@ export const zhHans = {
     newSlices: (n: number) => `新增 ${n} 个切片`,
     changed: (n: number) => `${n} 个有变化`,
     removed: (n: number) => `${n} 个已移除`,
+    retry: (n: number) => `${n} 个待重新摘要`,
     estimateMonthly: (weeks: number, slices: number) => `${weeks} 份周报 · ${slices} 个切片`,
     estimate: (slices: number, cached: number, pending: number, otherModel: number) =>
       `${slices} 个切片（已缓存 ${cached}，待摘要 ${pending}${otherModel > 0 ? `，其中 ${otherModel} 个此前由其他模型摘要` : ""}）`,

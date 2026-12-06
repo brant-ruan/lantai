@@ -554,6 +554,7 @@ where
         &write_keys,
         &result.markdown,
         &engine_name,
+        &BTreeSet::new(),
     );
     if is_cancelled(opts.cancel.as_ref()) {
         bail!("report generation was cancelled");

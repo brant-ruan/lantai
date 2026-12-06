@@ -330,6 +330,8 @@ export interface Staleness {
   newSlices: number;
   changedSlices: number;
   removedSlices: number;
+  /** Unchanged slices the current version used an uncached stand-in digest for. */
+  retrySlices: number;
   /** Projects whose sections an update would rewrite or drop. */
   projects: string[];
 }
