@@ -14,6 +14,14 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+### Changed
+
+- **The project page follows the report you came from and counts time in its unit.** Opening a
+  project from a daily, weekly or monthly report shows its daily, weekly or monthly roll-up. The
+  time range is now the last 7, 14 or 30 days for daily, the last 4, 8 or 12 weeks for weekly and
+  the last 3, 6 or 12 months for monthly (defaults 30 days, 8 weeks, 6 months), and each
+  granularity keeps its own choice.
+
 ### Fixed
 
 - **Session digests no longer fail on small JSON slips.** Models sometimes copy turn labels into

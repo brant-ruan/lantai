@@ -337,7 +337,8 @@ What the code does not make obvious. The design behind each is in the spec.
   components and no end-to-end runs: note placement and copying (`components/human/layout.ts`,
   `journalMarkdown.ts`, shared data in `fixture.ts` and `testing.ts`), where dragged notes land
   (`components/human/noteDrop.ts`, kept apart from the DOM work in `hooks/useNoteDrag.ts` for
-  this), assignment menus (`projectOptions.ts`) and which generation warnings show
+  this), assignment menus (`projectOptions.ts`), project page ranges
+  (`components/project/projectRange.ts`) and which generation warnings show
   (`components/report/generationWarnings.ts`). Logic worth a test moves into a pure module first.
 - **Tauri commands** that touch the database or call a model are `#[tauri::command(async)]` or
   `async fn`: synchronous commands run on the main thread in Tauri v2, and a query or a wait on the

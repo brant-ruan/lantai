@@ -551,7 +551,11 @@ export type MenuAction =
   | { kind: "settings" }
   | { kind: "about" }
   | { kind: "checkUpdates" };
-export type ProjectRangeKey = "7d" | "14d" | "30d" | "all";
+export type ProjectRangeKey =
+  | "7d" | "14d" | "30d"
+  | "4w" | "8w" | "12w"
+  | "3m" | "6m" | "12m"
+  | "all";
 export type StatsRangeKey = "7d" | "30d" | "90d" | "all";
 export type SettingsTab =
   | "appearance"

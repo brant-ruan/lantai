@@ -184,7 +184,7 @@ export function ProjectRollupPanel({
           >
             <SortIcon oldestFirst={oldestFirst} />
           </button>
-          <RangeSelect value={range} onChange={onChangeRange} />
+          <RangeSelect granularity={rollup.granularity} value={range} onChange={onChangeRange} />
           <ProjectMenu actions={menu}>
             {(close) => (
               <>

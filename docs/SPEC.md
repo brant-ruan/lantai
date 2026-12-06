@@ -461,7 +461,10 @@ Markdown lists. Project sections are displayed in sidebar order without changing
 - **Project page:** a timeline of the project's slices, pending suggestions, rules, and a Report
   tab that extracts the project's `## <project>` sections from daily, weekly or monthly reports
   (`aj-report/src/rollup.rs`) without calling a model. Active periods without a report link to
-  generating one.
+  generating one. The time range is counted in the granularity's unit and kept per granularity:
+  the last 7, 14 or 30 days (default 30), 4, 8 or 12 ISO weeks (default 8), 3, 6 or 12 months of
+  weeks (default 6), or all time; the sessions tab uses the range of the current granularity. A
+  project link in a daily, weekly or monthly report opens the Report tab at that granularity.
 - **Statistics** (`aj-core/src/stats/`, `aj-store/src/stats.rs`; the "Lantai itself" panel is
   `aj-report/src/self_stats/`): windows of 7, 30, 90 days or
   all, optionally including ignored sessions. KPIs (active time as an interval union, active days
