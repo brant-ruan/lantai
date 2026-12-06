@@ -3,7 +3,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { AgentBadge } from "../AgentBadge";
-import type { ProjectRangeKey, ProjectWorkbench, SliceCard } from "../../types";
+import type { ProjectRangeKey, ProjectWorkbench, RollupGranularity, SliceCard } from "../../types";
 import { BatchBar } from "../slices/BatchBar";
 import { ArchivedBanner, ProjectMenu, type ProjectMenuActions } from "./ProjectMenu";
 import { RangeSelect } from "./RangeSelect";
@@ -23,6 +23,8 @@ interface ProjectTimelineProps {
   manage: ProjectManage;
   menu: ProjectMenuActions;
   workspaceSwitcher?: React.ReactNode;
+  /** The roll-up granularity; the range is counted in its unit. */
+  granularity: RollupGranularity;
   range: ProjectRangeKey;
   onChangeRange: (range: ProjectRangeKey) => void;
   selectedSliceId: number | null;
@@ -58,6 +60,7 @@ export function ProjectTimeline({
   manage,
   menu,
   workspaceSwitcher,
+  granularity,
   range,
   onChangeRange,
   selectedSliceId,
@@ -177,7 +180,7 @@ export function ProjectTimeline({
             />
           ) : (
             <>
-              <RangeSelect value={range} onChange={onChangeRange} />
+              <RangeSelect granularity={granularity} value={range} onChange={onChangeRange} />
               <ProjectMenu actions={menu}>
                 {(close) =>
                   ignoredSlices.length > 0 && (

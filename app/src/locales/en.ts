@@ -525,9 +525,9 @@ export const en = {
   rollup: {
     summariseBy: "Summarize by",
     timeRange: "Time range",
-    last7: "Last 7 days",
-    last14: "Last 14 days",
-    last30: "Last 30 days",
+    lastDays: (n: number) => `Last ${n} days`,
+    lastWeeks: (n: number) => `Last ${n} weeks`,
+    lastMonths: (n: number) => `Last ${n} months`,
     allTime: "All time",
     oldestFirstTitle: "Oldest first. Click to show newest first.",
     newestFirstTitle: "Newest first. Click to show oldest first.",

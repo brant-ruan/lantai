@@ -410,7 +410,7 @@
     foldedNotes: {},
     menu: null,
     source: "both",
-    range: "30d",
+    ranges: { daily: "30d", weekly: "8w", monthly: "6m" },
     oldestFirst: false,
     manage: null,
     showAllSuggestions: false,
@@ -480,15 +480,31 @@
     }
     return html + "</div>";
   }
-  var RANGES = [["7d", "Last 7 days"], ["14d", "Last 14 days"], ["30d", "Last 30 days"], ["all", "All time"]];
+  // The project range is counted in the unit of the granularity, one choice kept per granularity.
+  var RANGES = {
+    daily: [["7d", "Last 7 days"], ["14d", "Last 14 days"], ["30d", "Last 30 days"], ["all", "All time"]],
+    weekly: [["4w", "Last 4 weeks"], ["8w", "Last 8 weeks"], ["12w", "Last 12 weeks"], ["all", "All time"]],
+    monthly: [["3m", "Last 3 months"], ["6m", "Last 6 months"], ["12m", "Last 12 months"], ["all", "All time"]],
+  };
   function rangeSelect() {
+    var cur = state.ranges[state.granularity];
     var html = '<select class="dm-select" data-act="range" aria-label="Time range">';
-    RANGES.forEach(function (r) { html += '<option value="' + r[0] + '"' + (state.range === r[0] ? " selected" : "") + ">" + r[1] + "</option>"; });
+    RANGES[state.granularity].forEach(function (r) { html += '<option value="' + r[0] + '"' + (cur === r[0] ? " selected" : "") + ">" + r[1] + "</option>"; });
     return html + "</select>";
   }
   /** First date inside the selected project range, or null for all time. */
   function rangeStart() {
-    return state.range === "all" ? null : addDays(TODAY, -(parseInt(state.range, 10) - 1));
+    var r = state.ranges[state.granularity];
+    if (r === "all") return null;
+    var back = parseInt(r, 10) - 1;
+    var unit = r.slice(-1);
+    if (unit === "d") return addDays(TODAY, -back);
+    if (unit === "w") return addDays(mondayOf(TODAY), -7 * back);
+    // Months of weeks: start at the Monday of the first week whose Thursday is in that month.
+    var ym = weekMonth(mondayOf(TODAY)).split("-").map(Number);
+    var start = new Date(Date.UTC(ym[0], ym[1] - 1 - back, 1));
+    var first = fmt(start);
+    return mondayOf(addDays(first, (4 - weekday(first) + 7) % 7));
   }
 
   function statusDot(status, job) {
@@ -1496,7 +1512,7 @@
   root.addEventListener("change", function (ev) {
     var el = ev.target;
     if (el.getAttribute("data-act") === "range") {
-      state.range = el.value;
+      state.ranges[state.granularity] = el.value;
       render();
       return;
     }

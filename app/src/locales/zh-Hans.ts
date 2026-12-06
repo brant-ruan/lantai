@@ -502,9 +502,9 @@ export const zhHans = {
   rollup: {
     summariseBy: "汇总方式",
     timeRange: "时间范围",
-    last7: "最近 7 天",
-    last14: "最近 14 天",
-    last30: "最近 30 天",
+    lastDays: (n: number) => `最近 ${n} 天`,
+    lastWeeks: (n: number) => `最近 ${n} 周`,
+    lastMonths: (n: number) => `最近 ${n} 个月`,
     allTime: "全部时间",
     oldestFirstTitle: "最早的在前。点击改为最新的在前。",
     newestFirstTitle: "最新的在前。点击改为最早的在前。",
