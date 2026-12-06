@@ -262,6 +262,7 @@ export function ReportPanel({
         staleness.newSlices > 0 && t.newSlices(staleness.newSlices),
         staleness.changedSlices > 0 && t.changed(staleness.changedSlices),
         staleness.removedSlices > 0 && t.removed(staleness.removedSlices),
+        staleness.retrySlices > 0 && t.retry(staleness.retrySlices),
       ]
         .filter(Boolean)
         .join(tr.meta.listSeparator)

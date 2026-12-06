@@ -3,6 +3,7 @@
 //!
 //! Shared by every report kind; how one slice is summarized lives in [`crate::summarize`].
 
+use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -44,6 +45,9 @@ pub struct Stage1Stats {
     pub suggestions_made: usize,
     /// Slices whose digest failed and fell back to a raw record, with the reason.
     pub warnings: Vec<Warning>,
+    /// Slices that got a stand-in digest that was not cached; the report records them so it
+    /// stays stale until they are digested properly.
+    pub uncached: BTreeSet<i64>,
 }
 
 pub fn is_cancelled(flag: Option<&Arc<AtomicBool>>) -> bool {
@@ -210,6 +214,9 @@ pub(crate) fn record_outcome(
         })
         .collect();
     store.replace_chunk_digests(m.slice.id, m.language.tag, &rows)?;
+    if !outcome.cacheable {
+        result.uncached.insert(m.slice.id);
+    }
     if outcome.cacheable {
         store.save_digest(
             m.slice.id,

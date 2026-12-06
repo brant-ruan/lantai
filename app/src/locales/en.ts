@@ -885,6 +885,7 @@ export const en = {
     newSlices: (n: number) => `${n} new ${n === 1 ? "slice" : "slices"}`,
     changed: (n: number) => `${n} changed`,
     removed: (n: number) => `${n} removed`,
+    retry: (n: number) => `${n} to digest again`,
     estimateMonthly: (weeks: number, slices: number) =>
       `${weeks} weekly ${weeks === 1 ? "report" : "reports"} \u00b7 ${slices} slices`,
     estimate: (slices: number, cached: number, pending: number, otherModel: number) =>

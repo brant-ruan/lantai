@@ -850,17 +850,22 @@ are kept as they are.
 | Assignment or ignore changed | none | both projects | both sections |
 | Prompt changed | none | none | whole report |
 | Model changed | redone when regenerated | redone | not marked stale; the user decides |
+| Digest not cached last time | tried again | that project | that section |
 
 **Input manifest:** each report version records its inputs per project (key: project ID or
 `unassigned`), with a content hash per slice (dehydrated text + note, independent of model and
-prompt), the `section_hash` of the generated section and the engine that wrote it (absent in
-manifests from before it was recorded). Edited versions inherit the manifest, and
+prompt), the `section_hash` of the generated section, the engine that wrote it (absent in
+manifests from before it was recorded) and the slices whose digest was a stand-in that was not
+cached (a failed digest or a merge done without the model; absent when there are none). Edited
+versions inherit the manifest, and
 sections not rewritten keep their old record, so later updates can still tell which sections a
 person changed. `aj-report/src/manifest.rs` is pure.
 
 **Staleness:** opening a period compares current slices and hashes with the manifest and shows a
 banner such as "1 new slice · affects app"; the main button becomes Update, with a full rewrite
-under Options. Nothing regenerates by itself. CLI: `aj report daily --update`.
+under Options. A slice the version used a stand-in digest for keeps the version stale ("1 to
+digest again") until an Update or regeneration digests it properly, even when nothing else
+changed. Nothing regenerates by itself. CLI: `aj report daily --update`.
 
 **Update:**
 

@@ -38,6 +38,13 @@ stored data or exported IR is affected:
   the digest (`"turns": [T5]`) or leave a trailing comma; these are now read correctly, for task
   clusters too. When a digest reply still cannot be read, Lantai asks the model once more with
   the reason instead of falling back to the raw record.
+
+- **A report written while a session digest failed now shows as updatable.** When a session's
+  digest fails (or its parts are combined without the model), the report uses a stand-in and
+  Lantai tries the digest again next time. Such a report used to show as up to date anyway, and
+  only a later weekly report would retry the digest. It now shows "N to digest again" and Update
+  rewrites the affected sections. Reports generated before this change are not marked; update or
+  regenerate them if they had a digest warning.
 - **Version history no longer opens empty.** After switching to a day, week or month with as many
   versions as the previous one, both compare columns stayed blank until a version was picked by
   hand; they now show the latest version against the one before it.

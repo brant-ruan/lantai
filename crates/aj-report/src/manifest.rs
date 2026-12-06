@@ -3,7 +3,8 @@
 //! Every generated version records, per project, the content hash of each slice it used
 //! and a hash of the section it wrote. Comparing that with the current material tells
 //! which projects are stale; comparing the section hash with the stored section tells
-//! whether the user edited it.
+//! whether the user edited it. A slice whose digest was an uncached stand-in keeps its
+//! project stale until a later run digests it properly.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -34,6 +35,10 @@ pub struct ProjectEntry {
     /// recorded). Sections kept by Update keep their writer, so one version can have several.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub engine: Option<String>,
+    /// Slices whose digest was a stand-in that was not cached (a failed digest, or parts
+    /// merged without the model). An update digests them again.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub uncached: BTreeSet<i64>,
 }
 
 /// The material a report would be generated from now, in manifest form.
@@ -123,6 +128,8 @@ pub struct ManifestDiff {
     pub new_slices: usize,
     pub changed_slices: usize,
     pub removed_slices: usize,
+    /// Unchanged slices whose digest in the manifest was an uncached stand-in.
+    pub retry_slices: usize,
 }
 
 impl ManifestDiff {
@@ -140,7 +147,12 @@ pub fn diff(manifest: &Manifest, current: &CurrentInputs) -> ManifestDiff {
     let mut d = ManifestDiff::default();
     for (key, entry) in current {
         match manifest.projects.get(key) {
-            Some(old) if old.slices == entry.slices => d.unchanged.push(key.clone()),
+            Some(old)
+                if old.slices == entry.slices
+                    && old.uncached.iter().all(|id| !entry.slices.contains_key(id)) =>
+            {
+                d.unchanged.push(key.clone())
+            }
             Some(_) => d.changed.push(key.clone()),
             None => d.added.push(key.clone()),
         }
@@ -171,10 +183,16 @@ pub fn diff(manifest: &Manifest, current: &CurrentInputs) -> ManifestDiff {
         })
         .copied()
         .collect();
+    let uncached: BTreeSet<i64> = manifest
+        .projects
+        .values()
+        .flat_map(|p| p.uncached.iter().copied())
+        .collect();
     for (id, hash) in &now {
         match old.get(id) {
             None => d.new_slices += 1,
             Some(h) if h != hash || moved.contains(id) => d.changed_slices += 1,
+            Some(_) if uncached.contains(id) => d.retry_slices += 1,
             Some(_) => {}
         }
     }
@@ -192,6 +210,7 @@ mod tests {
             slices: slices.iter().map(|(id, h)| (*id, h.to_string())).collect(),
             section_hash: String::new(),
             engine: None,
+            uncached: BTreeSet::new(),
         }
     }
 
@@ -266,6 +285,60 @@ mod tests {
         assert_eq!(d.removed_slices, 1);
     }
 
+    fn with_uncached(mut e: ProjectEntry, ids: &[i64]) -> ProjectEntry {
+        e.uncached = ids.iter().copied().collect();
+        e
+    }
+
+    #[test]
+    fn uncached_digest_keeps_its_project_stale() {
+        let m = manifest(&[
+            (
+                "1",
+                with_uncached(entry("A", &[(10, "a"), (11, "b")]), &[11]),
+            ),
+            ("2", entry("B", &[(20, "c")])),
+        ]);
+        let current: CurrentInputs = [
+            ("1".to_string(), entry("A", &[(10, "a"), (11, "b")])),
+            ("2".to_string(), entry("B", &[(20, "c")])),
+        ]
+        .into_iter()
+        .collect();
+        let d = diff(&m, &current);
+        assert!(d.is_stale());
+        assert_eq!(d.changed, vec!["1"]);
+        assert_eq!(d.unchanged, vec!["2"]);
+        assert_eq!((d.new_slices, d.changed_slices, d.retry_slices), (0, 0, 1));
+    }
+
+    #[test]
+    fn uncached_slice_that_changed_or_left_counts_once() {
+        let m = manifest(&[(
+            "1",
+            with_uncached(entry("A", &[(10, "a"), (11, "b")]), &[10, 11]),
+        )]);
+        // Slice 10 changed (counted as changed, not as a retry); slice 11 was ignored.
+        let current: CurrentInputs = [("1".to_string(), entry("A", &[(10, "a2")]))]
+            .into_iter()
+            .collect();
+        let d = diff(&m, &current);
+        assert_eq!(
+            (d.changed_slices, d.removed_slices, d.retry_slices),
+            (1, 1, 0)
+        );
+        // Only the ignored slice was uncached: nothing left to retry, but the slice is gone.
+        let m = manifest(&[(
+            "1",
+            with_uncached(entry("A", &[(10, "a"), (11, "b")]), &[11]),
+        )]);
+        let current: CurrentInputs = [("1".to_string(), entry("A", &[(10, "a")]))]
+            .into_iter()
+            .collect();
+        let d = diff(&m, &current);
+        assert_eq!((d.removed_slices, d.retry_slices), (1, 0));
+    }
+
     fn written_by(mut e: ProjectEntry, engine: &str) -> ProjectEntry {
         e.engine = Some(engine.into());
         e
@@ -322,6 +395,10 @@ mod tests {
         assert!(!m.to_json().contains("engine"));
         let written = manifest(&[("1", written_by(entry("A", &[]), "x"))]);
         assert_eq!(Manifest::parse(&written.to_json()), Some(written));
+        // Uncached slices are recorded only when there are some.
+        assert!(!m.to_json().contains("uncached"));
+        let retry = manifest(&[("1", with_uncached(entry("A", &[(10, "a")]), &[10]))]);
+        assert_eq!(Manifest::parse(&retry.to_json()), Some(retry));
         assert_eq!(Manifest::parse("not json"), None);
         assert_eq!(section_hash("- a\n"), section_hash("  - a"));
     }

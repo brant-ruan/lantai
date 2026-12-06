@@ -847,6 +847,56 @@ fn update_rewrites_only_changed_projects_and_keeps_user_edits() {
 }
 
 #[test]
+fn uncached_digest_keeps_the_report_stale_until_an_update_digests_it() {
+    let (mut store, tz) = fixture();
+    // A web session long enough to need a model digest.
+    let web = store.create_project("web", None).unwrap();
+    add_session(
+        &mut store,
+        &tz,
+        "web1",
+        web,
+        &[
+            turn("u1", "2026-11-16T04:00:00Z", "rework the landing page"),
+            message("m1", "2026-11-16T04:05:00Z", "Layout notes. ".repeat(100)),
+        ],
+    );
+    // The web session's digest fails; everything else works.
+    let flaky = MockEngine::new(|prompt| {
+        if prompt.contains("Session record:") && prompt.contains("landing page") {
+            anyhow::bail!("model unavailable")
+        }
+        if prompt.contains("Session record:") {
+            return Ok(DIGEST_REPLY.into());
+        }
+        let mut out = String::from("# report\n");
+        for line in prompt.lines() {
+            if let Some(project) = line.strip_prefix("## Project: ") {
+                out.push_str(&format!("\n## {project}\n- {project} v1\n"));
+            }
+        }
+        Ok(out)
+    });
+    let r1 = run(&mut store, &flaky, &tz, &opts());
+    assert!(matches!(r1.warnings[..], [Warning::DigestFailed { .. }]));
+
+    // Nothing about the sessions changed, but the web slice still needs its digest.
+    let stale = staleness_now(&store, &tz).unwrap();
+    assert_eq!(stale.projects, vec!["web"]);
+    assert_eq!(
+        (stale.new_slices, stale.changed_slices, stale.retry_slices),
+        (0, 0, 1)
+    );
+
+    // An update digests it, rewrites only web and leaves the report current.
+    let r2 = run(&mut store, &sectioned_mock(), &tz, &update_opts());
+    assert!(r2.updated);
+    assert_eq!(r2.projects_written, vec!["web"]);
+    assert!(r2.warnings.is_empty());
+    assert_eq!(staleness_now(&store, &tz), None);
+}
+
+#[test]
 fn update_drops_a_project_whose_slices_were_all_ignored() {
     let (mut store, tz) = fixture();
     add_web(&mut store, &tz, "web1", "2026-11-16T04:00:00Z");
