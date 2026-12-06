@@ -19,7 +19,7 @@ every point linked to its conversation. Beside them, you write what no session h
 </div>
 
 > [!NOTE]
-> **Lantai is in beta.** Until 1.0, an update may bring breaking changes, such as a new database format. The [changelog](CHANGELOG.md) lists them under **Breaking** with what to do. Before updating, you can back up everything in **Settings → System → Back up data**.
+> **Lantai is in beta.** Until 1.0, an update may bring breaking changes, such as a new database format. See [Updating](#updating) before you install a new version.
 
 <br>
 
@@ -38,7 +38,7 @@ every point linked to its conversation. Beside them, you write what no session h
 
 Much of our work now goes to agents. We explain the problem, an agent gets it done, and by evening the day's work lives in a dozen conversations. What changed, why, and where things got stuck are all in there, and almost none of it is in your commits.
 
-But some of the day is in no session at all: the work you did elsewhere, whether things really worked out, what you made of it. Agents can produce excellent results for us. They can't live the day for us.
+But some of the day is in no session at all: the work you did elsewhere, whether things really worked out, what you made of it.
 
 Lantai keeps both in one journal. The agent drafts; you write.
 
@@ -85,7 +85,7 @@ Each session is condensed into a cached digest, and the model drafts the report 
 
 **③ Write**
 
-Add what only you know, right beside the draft: notes on the day and on projects, comments on the agent's points. You can write before anything is generated, too.
+Add what only you know beside the draft. You can write before anything is generated, too.
 
 </td>
 </tr>
@@ -110,36 +110,36 @@ flowchart LR
 <tr>
 <td width="50%" valign="top">
 
-### Two hands, one journal
-The agent's draft and your notes share one page, one outline per project. Purple marks what you wrote; filter to see both, the agent's part, or only yours.
-
-</td>
-<td width="50%" valign="top">
-
 ### You sort, the model drafts
 Projects are yours to define. Directory and remote rules or the model suggest where sessions belong, but nothing is filed until you accept. Move or ignore many sessions at once.
 
 </td>
-</tr>
-<tr>
-<td valign="top">
+<td width="50%" valign="top">
 
 ### Every point is traceable
 Conclusions carry anchors like `[#S12.T5]` that open the exact turn they came from. Every anchor is validated by the program, and any the model made up is dropped.
 
 </td>
+</tr>
+<tr>
 <td valign="top">
 
 ### Your words survive every rewrite
 Kept working after the report was written? **Update** rewrites only the projects that changed. Your notes are never touched, and your edits to the agent's text stay put and stay marked.
 
 </td>
-</tr>
-<tr>
 <td valign="top">
 
 ### Daily, weekly, monthly
 Weekly reports cluster each project's week into a few threads of work; monthly reports build on the weekly ones. The project view rolls any project up by day, week or month, notes included.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### Search reports and sessions at once
+One box finds when and in which project you did something, and the exact command, error or sentence in the sessions. A turn a report cites links back to that report. Runs locally, no model involved.
 
 </td>
 <td valign="top">
@@ -153,6 +153,8 @@ Active hours with parallel sessions counted once, streaks, the kinds of tools yo
 
 ## Supported agents
 
+Lantai reads the sessions of these agents:
+
 | | Agent | Reads sessions from |
 | :-: | :--- | :--- |
 | <img src="website/assets/agents/claudecode.svg" width="20" alt=""> | **Claude Code** | `~/.claude/projects` |
@@ -160,9 +162,39 @@ Active hours with parallel sessions counted once, streaks, the kinds of tools yo
 | <img src="website/assets/agents/antigravity.svg" width="20" alt=""> | **Antigravity** | `~/.gemini/antigravity/brain`, `~/.gemini/antigravity-ide/brain` |
 | <img src="website/assets/agents/deepseek.svg" width="20" alt=""> | **DeepSeek Harness** | `~/.dsh/sessions` |
 | <img src="website/assets/agents/workbuddy.svg" width="20" alt=""> | **WorkBuddy** | `~/.workbuddy/projects` |
-| <img src="website/assets/agents/opencode.svg" width="20" alt=""> | **OpenCode** | `~/.local/share/opencode/opencode.db` |
+| <img src="website/assets/agents/opencode.svg" width="20" alt=""> | **OpenCode** | `~/.local/share/opencode/opencode.db` (1.x storage; 2.x not yet) |
 
-Each agent's log format is handled by its own adapter and parsed into one versioned intermediate representation, so everything above it works the same whichever agent you used. Claude Code is enabled by default. Turn the others on in **Settings → Agents**, which also shows whether each agent was detected on your machine and whether its local data is in a version Lantai reads. If an agent keeps its sessions somewhere else (a moved home folder, a synced drive, `CLAUDE_CONFIG_DIR` or `CODEX_HOME`), add that folder there: Lantai checks it with the agent's adapter first, asks before adding a folder that does not look like that agent's sessions, and refuses folders such as your home folder or `~/.dsh` that keep an agent's credentials next to its sessions. Added folders are read along with the defaults unless you turn the defaults off, and are read only, like the defaults. An `AJ_*_ROOT` environment variable, meant for debugging, overrides both. OpenCode is read from its 1.x storage; sessions stored by OpenCode 2.x are not read yet. Lantai copies OpenCode's database into its own cache before reading it, so nothing in OpenCode's directory is touched.
+- **Turning agents on.** Claude Code is on by default. Turn the others on in **Settings → Agents**, which shows whether each agent was found on your machine and whether its data is in a version Lantai reads.
+- **Sessions somewhere else** (a moved home folder, a synced drive, `CLAUDE_CONFIG_DIR` or `CODEX_HOME`): add the folder in the same place. Lantai checks it with that agent's reader first, asks before adding a folder that doesn't look like the agent's sessions, and refuses folders that keep credentials next to sessions, such as your home folder or `~/.dsh`. Added folders are read along with the defaults unless you turn the defaults off.
+- **Read only.** Lantai never changes these folders. OpenCode keeps its sessions in a database, so Lantai copies it into its own cache and reads the copy.
+
+## Models for writing reports
+
+Lantai includes no model. Reports are written by one you add:
+
+| | Option | What you need | Redacted session text goes to |
+| :-: | :--- | :--- | :--- |
+| | **OpenAI-compatible API** | A base URL and, for hosted services, a key | That provider, or nowhere if it is a local server such as Ollama or LM Studio |
+| <img src="website/assets/agents/claudecode.svg" width="20" alt=""> | **Claude Code** | `claude` installed and signed in | Wherever your Claude Code sends requests |
+| <img src="website/assets/agents/codex.svg" width="20" alt=""> | **Codex CLI** | `codex` installed and signed in | OpenAI, under your Codex sign-in |
+
+**Setting one up.** Open **Settings → Models**. **Find tools** looks for `claude` and `codex` on your login shell's `PATH` (it runs only `--version`; **Test** checks the sign-in). **Add provider** takes a base URL and key, and fetches the provider's model list. Give the models you use an alias; the first one you add becomes the default. An alias can set a reasoning effort, and an OpenAI-compatible one a temperature (0 to 2); left blank, the provider's default applies. Claude Code offers its shorthands (`fable`, `opus`, `sonnet`, `haiku`), and Codex the models in its picker. Keys go to the macOS Keychain under the service `lantai`.
+
+<details>
+<summary><b>How agent CLIs are kept sealed</b></summary>
+
+Not every CLI can switch all of its tools off, so each runs with the fewest tools it allows. Lantai uses a CLI only when the call leaves no session behind and nothing left can run commands, change files or go online. Checked in December 2026:
+
+| CLI | Version | How Lantai runs it | Tools still declared | Session |
+| :--- | :--- | :--- | :--- | :--- |
+| Claude Code | 2.1 | `claude -p --tools "" --strict-mcp-config`, no skills, commands or hooks | none | not saved |
+| Codex CLI | 0.174 | `codex exec --ephemeral`, 23 features off, read-only sandbox, never approves | Codex's current models: `exec` (fails, its host is off) and the functions nested under it, such as MCP resources (no server is configured), `wait`, and with GPT-6.2 `send_message_to_user_async`. Other models: `apply_patch` (the read-only sandbox stops it). | not saved |
+| Antigravity | 1.4 | not used: its tools cannot be turned off | | kept |
+| OpenCode | 1.18 | not used: every run is stored | | kept |
+
+With Claude Code, no MCP server is loaded (neither yours nor claude.ai connectors) and your hooks do not run; the rest of `~/.claude/settings.json` is still read, since it can hold sign-in and environment settings. With Codex, the request still carries your global `~/.codex/AGENTS.md` and Codex's list of skills, and `~/.codex/config.toml` is ignored (MCP servers, profiles, custom providers). If a Codex update renames a feature Lantai turns off, generation stops with Codex's error rather than running with that tool back on; update Lantai then. The exact commands are in [docs/SPEC.md](docs/SPEC.md#agent-clis).
+
+</details>
 
 ## Privacy
 
@@ -173,19 +205,16 @@ Agent logs hold private code, file paths and sometimes secrets. Lantai treats th
 | 🔒 **Read-only, always** | Lantai never writes, moves or deletes anything in your agents' data folders, including folders you add yourself. Where those folders also hold credentials, it reads only the session files. |
 | 🧹 **Redacted twice** | Keys, tokens, private-key blocks and `.env`-style values are scrubbed before anything reaches the local database, and again before any text is sent to a model. |
 | 🔑 **Keys in the Keychain** | API keys live in the macOS Keychain, never in config files, the database or logs. Git remotes are stored as `host/owner/repo`, so tokens embedded in URLs are never kept. |
-| 🧪 **Sealed generation** | The model writes reports with every tool that could run commands, change files or go online turned off, and no session is saved. Instructions hidden inside a session are treated as plain text, never as commands. [What each agent CLI still declares](#agent-clis-as-the-model). |
-| 🖥️ **Your model, your choice** | Use any OpenAI-compatible endpoint, including local models through Ollama or LM Studio, so nothing has to leave your computer. Or reuse your Claude Code or Codex login. |
+| 🧪 **Sealed generation** | The model writes reports with every tool that could run commands, change files or go online turned off, and no session is saved. Instructions hidden inside a session are treated as plain text, never as commands. [How agent CLIs are sealed](#models-for-writing-reports). |
+| 🖥️ **You choose where text goes** | Redacted session text goes only to the model you add. With a local model, nothing leaves your computer. |
 | 🚫 **No account, no telemetry** | No sign-up, no cloud sync, no analytics. Everything lives in a local SQLite database, and the session data in it can be rebuilt from your agents' logs at any time. |
 | 🌐 **Online only when asked** | Besides your model, Lantai connects to nothing. Checking for updates is off unless you turn it on (or pick **Check for Updates…**); it then asks GitHub for the release list, sends only its version number, and never downloads anything. |
 
-> [!NOTE]
-> Reports are written by the model you configure. When that model is a hosted service, redacted session text is sent to its provider.
-
 ## Get started
 
-**Requirements:** macOS 11 or later, on Apple silicon or Intel · a model: any OpenAI-compatible API, a local model server, or a signed-in [Claude Code](https://docs.anthropic.com/en/docs/claude-code) or [Codex CLI](https://github.com/openai/codex).
+**Requirements:** macOS 11 or later, on Apple silicon or Intel, and one of the [models above](#models-for-writing-reports).
 
-### Desktop app
+### Install
 
 1. Download the `.dmg` from the [latest release](https://github.com/brant-ruan/lantai/releases/latest), open it and drag **Lantai** into **Applications**.
 2. Open Lantai. It is not signed with an Apple Developer ID yet, so macOS blocks it the first time. Go to **System Settings → Privacy & Security**, find the message about Lantai and click **Open Anyway**. (Or run `xattr -dr com.apple.quarantine /Applications/Lantai.app` in a terminal.)
@@ -208,28 +237,22 @@ For development with hot reload, run `npm run tauri dev` instead.
 
 ### Your first report
 
-1. **Choose agents.** Claude Code is on by default. To add others, open **Settings → Agents**; it shows which agents were found on your machine. If an agent keeps its sessions somewhere else, add that folder there too.
+1. **Choose agents** in **Settings → Agents** ([details](#supported-agents)).
 2. **Scan.** Click **Scan** in the sidebar. The first scan reads sessions from the last 90 days.
-3. **Choose a model.** Open **Settings → Models**. If you use Claude Code or Codex CLI, click **Find tools** and add it. Otherwise add a provider (see [Configure a model](#configure-a-model)).
+3. **Add a model** in **Settings → Models** ([details](#models-for-writing-reports)).
 4. **Sort the day.** Pick a day in the sidebar. Assign each session to a project from its row (**New project…** creates one), and **Ignore** what doesn't belong in a report. When you assign a session, Lantai offers a rule for its folder, so later sessions there are suggested or filed for you.
 5. **Generate.** Click **Generate**, then add what only you know beside the draft.
 
-### Good to know
-
-- **Updates are manual for now.** Each new version is downloaded as a `.dmg` and, being unsigned, needs **Open Anyway** once more. Lantai can tell you when one is out: turn on update checks in **Settings → System**, or use **Check for Updates…** in the app menu.
-- **Keys and the Keychain.** API keys are stored in your login Keychain under the service `lantai`, through macOS's own `security` tool. macOS does not normally ask for permission, and the keys survive updates.
-- **Folder access.** Lantai reads each session's project folder only to find its Git repository (the `.git` folder). If your projects live in Documents, Desktop, Downloads or iCloud Drive, macOS asks once whether Lantai may access that folder. Saying no is fine: those sessions just can't be matched by repository rules.
-- **An agent CLI as the model.** `claude` or `codex` must be installed and signed in. **Find tools** searches your login shell's `PATH`, so Lantai finds them even when opened from Finder. It only runs `--version`; use **Test** to check sign-in. Antigravity and OpenCode are found too, but cannot write reports yet (see [Agent CLIs as the model](#agent-clis-as-the-model)).
+> [!TIP]
+> Lantai opens each session's project folder only to find its Git repository. If your projects live in Documents, Desktop, Downloads or iCloud Drive, macOS asks once for access. Saying no is fine: those sessions just can't be matched by repository rules.
 
 ### Command line
 
-The same engine ships inside the app as a command-line tool called `aj`. To use it in a terminal, open **Settings → System → Command-line tool** and click **Install**: this links `~/.local/bin/aj` to the app, with no administrator password. If `~/.local/bin` is not on your `PATH` yet, add this line to `~/.zshrc` and open a new terminal:
+The app includes the same engine as a command-line tool, `aj`. Install it in **Settings → System → Command-line tool**: this links `~/.local/bin/aj` to the app, with no administrator password. If `~/.local/bin` is not on your `PATH` yet, add this line to `~/.zshrc` and open a new terminal:
 
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
 ```
-
-The first scan backfills the last 90 days.
 
 ```bash
 aj scan              # ingest new sessions
@@ -272,16 +295,16 @@ Run `aj <command> --help` for every option.
 
 </details>
 
-### Configure a model
+### Shape the prompts
 
-Open **Settings → Models** in the app: click **Find tools** to add Claude Code or Codex CLI, or add a provider (base URL and key), fetch its model list, give the models you use an alias and pick a default. Keys go to the macOS Keychain. The first model you add becomes the default.
+The prompt decides a report's structure, length and tone. Built-in prompts for daily, weekly and monthly reports can be edited in **Settings → Prompts**, or kept as several variants on the command line (`aj prompt new mine --from standard`, then `aj prompt default mine`). Anchor rules and the "stick to the material" instructions are appended by the program, so editing a prompt can't break traceability. The program's own prompts (digests, task clusters, the report rules) are listed read only below them, and `aj prompt show --internal digest` prints one. Every report version saves the prompt it was written with, and because digests are cached, trying a new prompt costs a single model call.
 
-Each alias can set a reasoning effort, and an OpenAI-compatible one a temperature (0 to 2); left blank, nothing is sent and the provider's default applies. Agent CLIs list their models too: Claude Code offers its shorthands (`fable`, `opus`, `sonnet`, `haiku`) and effort levels, and Codex lists the models in its picker with the efforts each one accepts. No agent CLI has a temperature setting.
+### Settings file
+
+Agents, models, the day boundary and character budgets are kept in `config.toml` in the [data folder](#your-data). The settings pages write it, and you can edit it by hand.
 
 <details>
-<summary><b>Or edit <code>config.toml</code> by hand</b></summary>
-
-The file lives in the data directory (`~/Library/Application Support/lantai` on macOS; override with `--data-dir` or `AJ_DATA_DIR`). Without it, no model is set up.
+<summary><b>An example <code>config.toml</code></b></summary>
 
 ```toml
 default_model = "local"            # alias used when none is chosen
@@ -321,37 +344,23 @@ The full reference is at the top of [`crates/aj-report/src/config/mod.rs`](crate
 
 </details>
 
-### Agent CLIs as the model
+## Your data
 
-Lantai can write with an agent CLI you already pay for. Not every CLI can switch all of its tools off, so each runs with the fewest tools it allows. Lantai uses a CLI only when the call leaves no session behind and nothing left can run commands, change files or go online. Checked in December 2026:
-
-| CLI | Version | How Lantai runs it | Tools still declared | Session |
-| :--- | :--- | :--- | :--- | :--- |
-| Claude Code | 2.1 | `claude -p --tools "" --strict-mcp-config`, no skills, commands or hooks | none | not saved |
-| Codex CLI | 0.174 | `codex exec --ephemeral`, 23 features off, read-only sandbox, never approves | Codex's current models: `exec` (fails, its host is off) and the functions nested under it, such as MCP resources (no server is configured), `wait`, and with GPT-6.2 `send_message_to_user_async`. Other models: `apply_patch` (the read-only sandbox stops it). | not saved |
-| Antigravity | 1.4 | not used: its tools cannot be turned off | | kept |
-| OpenCode | 1.18 | not used: every run is stored | | kept |
-
-With Claude Code, no MCP server is loaded (neither yours nor claude.ai connectors) and your hooks do not run; the rest of `~/.claude/settings.json` is still read, since it can hold sign-in and environment settings. With Codex, the request still carries your global `~/.codex/AGENTS.md` and Codex's list of skills, and `~/.codex/config.toml` is ignored (MCP servers, profiles, custom providers). If a Codex update renames a feature Lantai turns off, generation stops with Codex's error rather than running with that tool back on; update Lantai then. The exact commands are in [docs/SPEC.md](docs/SPEC.md#agent-clis).
-
-### Shape the prompts
-
-The prompt decides a report's structure, length and tone. Built-in prompts for daily, weekly and monthly reports can be edited in **Settings → Prompts**, or kept as several variants on the command line (`aj prompt new mine --from standard`, then `aj prompt default mine`). Anchor rules and the "stick to the material" instructions are appended by the program, so editing a prompt can't break traceability. The program's own prompts (digests, task clusters, the report rules) are listed read only below them, and `aj prompt show --internal digest` prints one. Every report version saves the prompt it was written with, and because digests are cached, trying a new prompt costs a single model call.
-
-### Your data
-
-Everything lives in `~/Library/Application Support/lantai`: the database `journal.sqlite`, the settings `config.toml` and a cache. Sessions in the database can always be rebuilt from your agents' logs; your projects, rules, prompts, reports, edits and notes exist only there.
+Everything lives in `~/Library/Application Support/lantai` (or `--data-dir` / `AJ_DATA_DIR`): the database `journal.sqlite`, the settings `config.toml` and a cache. Sessions in the database can always be rebuilt from your agents' logs; your projects, rules, prompts, reports, edits and notes exist only there.
 
 - **Back up and restore** in **Settings → System**. A backup is one zip file with the database and settings; API keys stay in the Keychain and are not included. Restoring first keeps a copy of what it replaces.
-- **Updating during the beta:** read the release's **Breaking** section first. When a new version changes the database format, Lantai asks before upgrading your data and first saves a backup (database and settings, the same zip as a manual backup) to `backups/` in the folder above, or a folder you choose. To go back to the older version, restore that backup there. On the command line, `aj migrate` does the same.
-- **Uninstalling:** delete the app, the folder above and `~/.local/bin/aj` if you installed the command-line tool, and remove the `lantai` items in Keychain Access.
 - **Getting the data out:** reports export as Markdown; `aj export` writes the sessions in the exchange format of Lantai's versioned intermediate representation (JSON lines), described in [docs/SPEC.md](docs/SPEC.md).
+- **Uninstalling:** delete the app, the folder above and `~/.local/bin/aj` if you installed the command-line tool, and remove the `lantai` items in Keychain Access.
+
+### Updating
+
+Updates are manual for now: download the new `.dmg` and, since it is unsigned, click **Open Anyway** once more. To hear about new versions, turn on update checks in **Settings → System** or use **Check for Updates…** in the app menu.
+
+During the beta, read the release's **Breaking** section in the [changelog](CHANGELOG.md) first. When a new version changes the database format, Lantai asks before upgrading your data and first saves a backup (the same zip as a manual one) to `backups/` in the data folder, or a folder you choose. To go back to the older version, restore that backup there. On the command line, `aj migrate` does the same.
 
 ## Architecture
 
-Lantai is a Rust workspace with a thin Tauri + React shell. Each agent's format knowledge stays inside its adapter; everything above works on the versioned IR. The crates, what each does and how they depend on each other are in [docs/SPEC.md](docs/SPEC.md), "Architecture".
-
-Documentation:
+Lantai is a Rust workspace with a thin Tauri + React shell. Each agent's log format is handled by its own adapter and parsed into one versioned intermediate representation (IR), so everything above works the same whichever agent you used. The crates, what each does and how they depend on each other are in [docs/SPEC.md](docs/SPEC.md), "Architecture".
 
 - [docs/SPEC.md](docs/SPEC.md): the design, including the IR, storage, the report pipeline and privacy
 - [docs/ADAPTERS.md](docs/ADAPTERS.md): each agent's session format, and how to add an adapter
@@ -360,7 +369,7 @@ Documentation:
 
 ## Versioning
 
-Lantai follows [Semantic Versioning](https://semver.org). Until `1.0.0`, a minor release may contain breaking changes, such as a database schema change; the [changelog](CHANGELOG.md) always lists them under **Breaking** and says what to do. Releases are tagged `vX.Y.Z`. See [docs/RELEASING.md](docs/RELEASING.md) for the policy and release steps.
+Lantai follows [Semantic Versioning](https://semver.org), and releases are tagged `vX.Y.Z`. Until `1.0.0`, a minor release may contain breaking changes; the [changelog](CHANGELOG.md) lists them under **Breaking**. See [docs/RELEASING.md](docs/RELEASING.md) for the policy and release steps.
 
 ## Why I built it
 

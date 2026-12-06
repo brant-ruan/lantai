@@ -306,6 +306,8 @@ h3 { font-size: 20px; }
 @keyframes agents-scroll { to { transform: translateX(-50%); } }
 .agents span.a { display: inline-flex; align-items: center; gap: 8px; padding: 7px 16px 7px 12px; border: 1px solid var(--line-strong); border-radius: 99px; font-weight: 600; font-size: 15px; background: var(--surface); white-space: nowrap; flex: none; }
 .agents span.a img { width: 18px; height: 18px; flex: none; }
+.agents span.a svg { width: 18px; height: 18px; flex: none; color: var(--muted); }
+.agents.models { margin-top: 36px; }
 
 /* ---------- Privacy band ---------- */
 

@@ -35,7 +35,8 @@ agents"; name products when an example helps.
   buttons, the interactive demo, and the roll-up drawing); the problem (a day scattered over a dozen
   sessions, with the most important part in none of them); two hands (what agents write, what you
   write, with the annotated-page drawing); how it works (gather → draft → write); feature cards;
-  supported agents (a scrolling strip of names and icons); privacy (dark band); get started; why
+  supported agents (a scrolling strip of names and icons) and the models that write reports (a
+  static row, `#models`); privacy (dark band); get started; why
   it exists (same text as the About page); the name (the story of 兰台); footer (GitHub, docs,
   licenses, trademark notice).
 - The README's text matches the site; keep them in step.
