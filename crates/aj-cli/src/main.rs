@@ -16,6 +16,7 @@ mod cmd_project;
 mod cmd_prompt;
 mod cmd_report;
 mod cmd_search;
+mod cmd_year;
 
 use app::{resolve_date, App};
 use cmd_browse::*;
@@ -52,6 +53,11 @@ enum Cmd {
     },
     /// Recompute the daily slices of every stored session (after the day boundary changed)
     Reslice,
+    /// Print the year in numbers (defaults to this year; in January, the year just ended)
+    Year {
+        /// The year, e.g. 2026
+        year: Option<i32>,
+    },
     /// List recent days that have activity
     Days {
         #[arg(long, default_value_t = 14)]
@@ -187,6 +193,7 @@ fn main() -> Result<()> {
         Cmd::Scan { since, all } => cmd_scan(&mut app, (!all).then_some(since)),
         Cmd::Reslice => cmd_reslice(&mut app),
         Cmd::Days { limit } => cmd_days(&app, limit),
+        Cmd::Year { year } => cmd_year::cmd_year(&app, year),
         Cmd::Sessions { date } => cmd_sessions(&app, &resolve_date(&app, date)),
         Cmd::Show { target, full } => cmd_show(&app, &target, full),
         Cmd::Digest { slice, lang } => cmd_digest(&app, &slice, lang.as_deref()),

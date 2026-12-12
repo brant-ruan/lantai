@@ -21,6 +21,7 @@ mod cmd_search;
 mod cmd_self_stats;
 mod cmd_stats;
 mod cmd_update;
+mod cmd_year;
 mod error;
 mod menu;
 mod pickers;
@@ -172,6 +173,9 @@ pub fn run() {
             cmd_report::export_report,
             cmd_report::pick_export_directory,
             cmd_stats::get_stats,
+            cmd_year::list_years,
+            cmd_year::get_year_stats,
+            menu::set_year_card_keys,
             cmd_human::human_create,
             cmd_human::human_delete,
             cmd_human::human_move,

@@ -1,7 +1,9 @@
 //! Thin Tauri command exposing analytics dashboard data from `aj_core::stats`.
 
 use aj_core::slice::local_date;
-use aj_core::stats::{load_stats, StatsRange, StatsReport, TokenStats};
+use aj_core::stats::{
+    load_stats, AgentStat, StatsRange, StatsReport, TokenStats, ToolCategoryStat,
+};
 use aj_ir::Usage;
 use chrono::{Local, Utc};
 use serde::Serialize;
@@ -151,6 +153,32 @@ pub struct StatsToolCategoryDto {
     pub share_pct: f64,
 }
 
+impl From<AgentStat> for StatsAgentItemDto {
+    fn from(a: AgentStat) -> Self {
+        Self {
+            agent: a.agent.as_str().to_string(),
+            name: a.agent.product_name().to_string(),
+            active_minutes: a.active_minutes,
+            share_pct: a.share_pct,
+            sessions: a.sessions,
+            turns: a.turns,
+            files_changed: a.files_changed,
+        }
+    }
+}
+
+impl From<ToolCategoryStat> for StatsToolCategoryDto {
+    fn from(t: ToolCategoryStat) -> Self {
+        Self {
+            key: t.key.to_string(),
+            label: t.label.to_string(),
+            calls: t.calls,
+            errors: t.errors,
+            share_pct: t.share_pct,
+        }
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StatsHourlyBucketDto {
@@ -241,31 +269,9 @@ impl From<StatsReport> for StatsReportDto {
                     files_changed: p.files_changed,
                 })
                 .collect(),
-            agents: r
-                .agents
-                .into_iter()
-                .map(|a| StatsAgentItemDto {
-                    agent: a.agent.as_str().to_string(),
-                    name: a.agent.product_name().to_string(),
-                    active_minutes: a.active_minutes,
-                    share_pct: a.share_pct,
-                    sessions: a.sessions,
-                    turns: a.turns,
-                    files_changed: a.files_changed,
-                })
-                .collect(),
+            agents: r.agents.into_iter().map(Into::into).collect(),
             total_tool_calls: r.total_tool_calls,
-            tools: r
-                .tools
-                .into_iter()
-                .map(|t| StatsToolCategoryDto {
-                    key: t.key.to_string(),
-                    label: t.label.to_string(),
-                    calls: t.calls,
-                    errors: t.errors,
-                    share_pct: t.share_pct,
-                })
-                .collect(),
+            tools: r.tools.into_iter().map(Into::into).collect(),
             hourly: r
                 .hourly
                 .into_iter()

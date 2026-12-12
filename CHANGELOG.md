@@ -16,6 +16,17 @@ stored data or exported IR is affected:
 
 ### Added
 
+- **Year in review: the year in numbers.** View → Year in Review (Cmd+7) opens a page that
+  looks back on a calendar year, one card per screen: the cover with when the data starts, the
+  year's active time, days, sessions, turns, changed files and lines, its rhythm (a heat map of
+  every day, the longest run, the busiest day, which opens that day, and the months stacked by
+  project), agents, ways of working and tokens, each project's numbers, and a closing sentence.
+  Only sessions that take part in reports count. Move between cards by scrolling or with View →
+  Next Card / Previous Card (Cmd+] / Cmd+[). The page can also be opened from a button beside
+  the monthly view's year and from the statistics page, and from 1 December to 31 January a
+  notice offers it once per year. The Lantai themes stamp the cover with the year's sexagenary
+  name. The narrative cards (achievements, chronicle, foundations) are placeholders until the
+  model-written narrative arrives. On the command line: `aj year [YEAR]`.
 - **Quarterly reports.** A quarter (`2026-Q4`, October to December) is written from its months'
   monthly reports, the way a monthly report is written from weekly ones: one request per project,
   at most five threads with where each ended up, results that changed the project's state first,

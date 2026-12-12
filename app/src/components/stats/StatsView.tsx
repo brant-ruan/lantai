@@ -24,6 +24,7 @@ interface StatsViewProps {
   onJumpToMonth: (month: string) => void;
   onJumpToQuarter: (quarter: string) => void;
   onJumpToProject: (projectId: number) => void;
+  onOpenYear: () => void;
   lantai: LantaiStats | null;
   lantaiLoading: boolean;
   lantaiError: string | null;
@@ -43,11 +44,13 @@ export function StatsView({
   onJumpToMonth,
   onJumpToQuarter,
   onJumpToProject,
+  onOpenYear,
   lantai,
   lantaiLoading,
   lantaiError,
 }: StatsViewProps) {
-  const s = useT().stats;
+  const t = useT();
+  const s = t.stats;
   const [hoveredSeriesKey, setHoveredSeriesKey] = useState<string | null>(null);
 
   useLayoutEffect(() => {
@@ -79,6 +82,9 @@ export function StatsView({
           {loading && stats && <span className="muted">{s.refreshing}</span>}
         </div>
         <div className="topbar-right">
+          <button type="button" className="btn btn-ghost btn-xs" onClick={onOpenYear}>
+            {t.year.openPage}
+          </button>
           <label
             className="stats-toggle"
             title={s.includeIgnoredTitle}

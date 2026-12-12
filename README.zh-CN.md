@@ -270,6 +270,7 @@ aj report daily      # 生成当天的日报
 aj scan                          增量扫描会话并入库
 aj reslice                       修改日界线后重新切分所有会话
 aj days                          列出最近有活动的日期
+aj year [2026]                   输出一年的数字
 aj sessions [--date 2026-11-16]  列出某一天的会话切片，按项目分组
 aj show <会话 | S12>              在终端回放会话或切片
 aj digest S12 [--lang en]        查看送给模型的文本和已缓存的摘要

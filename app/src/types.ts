@@ -568,10 +568,11 @@ export interface LocalTool {
 }
 
 export type ViewMode =
-  | "daily" | "weekly" | "monthly" | "quarterly" | "projects" | "stats" | "search";
+  | "daily" | "weekly" | "monthly" | "quarterly" | "projects" | "stats" | "year" | "search";
 /** Payload of the backend's `menu-action` event (native menu bar clicks and shortcuts). */
 export type MenuAction =
   | { kind: "view"; mode: ViewMode }
+  | { kind: "yearCard"; step: 1 | -1 }
   | { kind: "settings" }
   | { kind: "about" }
   | { kind: "checkUpdates" };
@@ -1158,4 +1159,65 @@ export interface UpgradedDatabase {
   from: number;
   to: number;
   backup: string;
+}
+
+/** Years with activity for the year in review, and the one it opens on. */
+export interface YearsResponse {
+  years: number[];
+  defaultYear: number;
+}
+
+export interface YearDay {
+  date: string;
+  activeMinutes: number;
+}
+
+export interface YearMonth {
+  month: number;
+  activeMinutes: number;
+  /** Minutes of each of `YearStats.topProjects`, in its order. */
+  topMinutes: number[];
+  otherMinutes: number;
+}
+
+export interface YearProject {
+  projectId: number;
+  name: string;
+  activeMinutes: number;
+  sharePct: number;
+  activeDays: number;
+  sessions: number;
+  linesAdded: number;
+  linesRemoved: number;
+  firstDate: string;
+  lastDate: string;
+  months: number[];
+}
+
+/** The year in numbers (`aj_core::stats::YearStats`). */
+export interface YearStats {
+  year: number;
+  dataSince: string | null;
+  /** Today, for the current year. */
+  asOf: string | null;
+  activeMinutes: number;
+  activeDays: number;
+  sessions: number;
+  turns: number;
+  filesChanged: number;
+  linesAdded: number;
+  linesRemoved: number;
+  projectsActive: number;
+  projectsCreated: number;
+  days: YearDay[];
+  longestRun: { days: number; start: string; end: string } | null;
+  busiestDay: YearDay | null;
+  topProjects: { projectId: number; name: string }[];
+  months: YearMonth[];
+  projects: YearProject[];
+  agents: StatsAgentItem[];
+  totalToolCalls: number;
+  tools: StatsToolCategory[];
+  tokens: TokenStats;
+  modelsUsed: number;
 }

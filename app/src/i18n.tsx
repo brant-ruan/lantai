@@ -212,3 +212,8 @@ export function formatDateTime(lang: string, iso: string): string {
   if (Number.isNaN(d.getTime())) return iso;
   return new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" }).format(d);
 }
+
+/** Day and month of a "YYYY-MM-DD" date ("Feb 7", "2月7日"). */
+export function formatMonthDay(lang: string, ymd: string): string {
+  return new Intl.DateTimeFormat(lang, { month: "short", day: "numeric" }).format(dateOf(ymd));
+}

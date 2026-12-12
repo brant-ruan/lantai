@@ -23,13 +23,13 @@ import { SidebarFooter } from "./sidebar/SidebarFooter";
 import { currentYearMonth, weekMonth } from "../dates";
 import { DayIcon, MonthIcon, ProjectsIcon, QuarterIcon, WeekIcon } from "./icons";
 
-type BrowseViewMode = Exclude<ViewMode, "stats" | "search">;
+type BrowseViewMode = Exclude<ViewMode, "stats" | "year" | "search">;
 
 const TIME_MODES = ["daily", "weekly", "monthly", "quarterly"] as const;
 const TIME_ICONS = { daily: DayIcon, weekly: WeekIcon, monthly: MonthIcon, quarterly: QuarterIcon };
 
 function isBrowseMode(m: ViewMode): m is BrowseViewMode {
-  return m !== "stats" && m !== "search";
+  return m !== "stats" && m !== "year" && m !== "search";
 }
 
 interface SidebarProps {
@@ -70,6 +70,7 @@ interface SidebarProps {
   scanStatus: string | null;
   onScan: () => void;
   onOpenSettings: () => void;
+  onOpenYear: (year: number) => void;
 }
 
 export function Sidebar(props: SidebarProps) {
@@ -200,6 +201,7 @@ export function Sidebar(props: SidebarProps) {
           currentQuarter={currentQuarter}
           selectedQuarter={selectedQuarter}
           onSelectQuarter={props.onSelectQuarter}
+          onOpenYear={props.onOpenYear}
         />
       )}
 
