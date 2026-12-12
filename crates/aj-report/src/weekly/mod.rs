@@ -1,5 +1,5 @@
 //! Weekly report generation: one request per project clusters its week into a few
-//! threads of work (docs/SPEC.md, "Weekly and monthly reports").
+//! threads of work (docs/SPEC.md, "Weekly, monthly and quarterly reports").
 //!
 //! The material of a project is its week day by day: each day is that day's slice
 //! digests, or the day's task clusters when the day is busy or the week too large (the

@@ -8,11 +8,11 @@ Change this document before changing the design in code.
 
 **Lantai** is a work journal shared by a person and their coding agents. It reads the session
 records that coding agents leave on the machine, turns them into its own versioned intermediate
-representation (IR), lays them out for browsing, and writes daily, weekly and monthly reports
-through a **curate, then generate** workflow, and a review of each year. In the same journal, the
-person writes what the agents cannot see: work done outside sessions, comments on the agents'
-report, thoughts about the day. The agents' part is written by a model, the person's part by the
-person, and both line up by period and project.
+representation (IR), lays them out for browsing, and writes daily, weekly, monthly and quarterly
+reports through a **curate, then generate** workflow, and a review of each year. In the same
+journal, the person writes what the agents cannot see: work done outside sessions, comments on the
+agents' report, thoughts about the day. The agents' part is written by a model, the person's part by
+the person, and both line up by period and project.
 
 Four layers:
 
@@ -102,7 +102,7 @@ flowchart TD
     end
     subgraph Reports["Reports"]
         Digest["Stage 1: slice digests (cached)"]
-        Reduce["Stage 2: daily / weekly / monthly"]
+        Reduce["Stage 2: daily / weekly / monthly / quarterly"]
         Engine["Engines (API / agent CLI)"]
         Verify["Anchor check"]
     end
@@ -449,36 +449,41 @@ Markdown lists. Project sections are displayed in sidebar order without changing
 
 ### Views
 
-- **Daily, Weekly, Monthly, Projects, Statistics** (Cmd+1–5), **Year in review** (Cmd+6, see
-  [Year in review](#year-in-review)) and **Search** (Cmd+F).
+- **Daily, Weekly, Monthly, Quarterly, Projects, Statistics** (Cmd+1–6), **Year in review**
+  (Cmd+7, see [Year in review](#year-in-review)) and **Search** (Cmd+F).
 - **Daily:** a 42-day calendar (swipe to change month) above a date list showing weekday,
   unassigned count, active time, and a report status dot. Days whose slices are all ignored are
   hidden unless asked for.
 - **Weekly:** a calendar with one row per week, week numbers shaded by activity, and a list of
-  active weeks. **Monthly:** a 4 × 3 year heat map and a month list. Both have Report and Sessions
+  active weeks. **Monthly:** a 4 × 3 year heat map and a month list. **Quarterly:** the same
+  year heat map read by rows, one row per quarter with a Q1–Q4 label shaded by activity (clicking
+  a row opens the quarter), and a list of active quarters. All three have Report and Sessions
   tabs.
-- **Period lists:** clicking a date, week or month opens it. While the list has focus (after a
-  click), Up and Down open the row above or below, as a click would, and scroll it into view;
-  they stop at the ends. Keys typed in a text field or the report editor are never taken.
-- **Batch report operations:** select dates, weeks or months in their sidebar lists with
+- **Period lists:** clicking a date, week, month or quarter opens it. While the list has focus
+  (after a click), Up and Down open the row above or below, as a click would, and scroll it into
+  view; they stop at the ends. Keys typed in a text field or the report editor are never taken.
+- **Batch report operations:** select dates, weeks, months or quarters in their sidebar lists with
   checkboxes, Cmd-click or Shift-click. Each list offers quick picks for drafts, stale reports and
   periods without a report. The date list also offers this week and this month. Generate / Update
   creates missing reports and updates stale ones, skipping up-to-date and, by default, final
   reports. The menu also offers only missing, only stale, and regenerate all with confirmation.
   Draft and final actions apply to selected periods with an existing report. Progress and cancel
   apply to the batch, and failed periods stay selected for retry. Monthly planning lists each
-  selected month's missing active weeks before running. A month with some usable weekly sections
-  can run with partial coverage; a month without usable weekly sections is skipped. Weekly
-  reports are generated explicitly in the week view. The planner lives in `aj-report/src/batch.rs`;
-  each batch uses `[budgets] batch_concurrency` (default 2).
+  selected month's missing active weeks before running. A month with some usable weekly sections can
+  run with partial coverage; a month without usable weekly sections is skipped. Quarterly planning
+  does the same one level up: it lists each selected quarter's missing active months, runs with some
+  usable monthly sections and skips a quarter with none. Weekly reports are generated explicitly in
+  the week view. The planner lives in `aj-report/src/batch.rs`; each batch uses
+  `[budgets] batch_concurrency` (default 2).
 - **Projects** can be reordered by dragging and renamed in place.
-- **Project page:** a timeline of the project's slices, pending suggestions, rules, and a Report
-  tab that extracts the project's `## <project>` sections from daily, weekly or monthly reports
-  (`aj-report/src/rollup.rs`) without calling a model. Active periods without a report link to
-  generating one. The time range is counted in the granularity's unit and kept per granularity:
+- **Project page:** a timeline of the project's slices, pending suggestions, rules, and a Report tab
+  that extracts the project's `## <project>` sections from daily, weekly, monthly or quarterly
+  reports (`aj-report/src/rollup.rs`) without calling a model. Active periods without a report link
+  to generating one. The time range is counted in the granularity's unit and kept per granularity:
   the last 7, 14 or 30 days (default 30), 4, 8 or 12 ISO weeks (default 8), 3, 6 or 12 months of
-  weeks (default 6), or all time; the sessions tab uses the range of the current granularity. A
-  project link in a daily, weekly or monthly report opens the Report tab at that granularity.
+  weeks (default 6), 4 or 8 quarters (default 4), or all time; the sessions tab uses the range of
+  the current granularity. A project link in a report opens the Report tab at that report's
+  granularity.
 - **Statistics** (`aj-core/src/stats/`, `aj-store/src/stats.rs`; the "Lantai itself" panel is
   `aj-report/src/self_stats/`): windows of 7, 30, 90 days or
   all, optionally including ignored sessions. KPIs (active time as an interval union, active days
@@ -532,7 +537,8 @@ aj search <terms…>                    search reports and session text
 aj note / ignore / include            notes and ignore state
 aj project / rule / assign / unassign / accept
 aj prompt …                           report prompts
-aj report daily|weekly|monthly|yearly generate (--update, --dry-run, --lang); history / show
+aj report daily|weekly|monthly|quarterly|yearly
+                                      generate (--update, --dry-run, --lang); history / show
 aj year [YEAR]                        the year's numbers (see Year in review)
 aj export                             IR events in the exchange format
 aj models [--test] [--find] [--add T] model aliases, connectivity, local tools
@@ -555,7 +561,7 @@ results grouped by layer (all / reports / sessions, default all), linked through
 
 | Layer | Fields | Default |
 | :--- | :--- | :--- |
-| Reports | current version of global daily, weekly and monthly reports, without the title line and anchors; human notes | on |
+| Reports | current version of global daily, weekly, monthly and quarterly reports, without the title line and anchors; human notes | on |
 | Sessions | title and user note | on |
 | Sessions | user input and agent text | on |
 | Sessions | tool name, target and summary (paths and commands) | on |
@@ -700,7 +706,7 @@ sequenceDiagram
     participant UI as Review / report view
     participant Core as Libraries + SQLite
     participant LLM as Engine
-    User->>UI: open a day (week, month)
+    User->>UI: open a day (week, month, quarter)
     UI->>Core: incremental scan
     Core-->>UI: slices by project, unassigned
     User->>UI: assign, ignore, add notes
@@ -716,9 +722,9 @@ sequenceDiagram
 ```
 
 Generation shows progress, can be cancelled, survives failing slices (listed and retryable), and
-reports how many slices and how much input it will send. Each job (a date, a
-week, a month) has its own cancel flag and progress events carry the job key. Stage 1 runs on a
-worker pool (`stage1.rs`); only the main thread touches the database.
+reports how many slices and how much input it will send. Each job (a date, a week, a month, a
+quarter) has its own cancel flag and progress events carry the job key. Stage 1 runs on a worker
+pool (`stage1.rs`); only the main thread touches the database.
 
 ### Stage 1: dehydration, redaction, digest
 
@@ -819,6 +825,7 @@ turns → chunk digests → slice digests (previous day as background; live slic
       → per-project daily clusters (project_briefs)
       → daily report (per-project sections, structure check)
       → weekly report (per-project threads) → monthly report (from weekly reports)
+      → quarterly report (from monthly reports)
       → project page (sections extracted from reports)
 ```
 
@@ -842,14 +849,15 @@ turns → chunk digests → slice digests (previous day as background; live slic
   attached; engine errors are not retried. Splitting a slice further would not help, since these
   failures are slips in the output, not lengths.
 - **Structure check** (`structure.rs`, pure), applied to generated output and to manual edits:
-  exactly one `#` title, `##` headings only for projects, only `- ` lists inside projects (weekly
-  and monthly reports also allow the program's `> ` stats line). A failing report is sent back
-  once with the reasons. The check is what makes per-project extraction reliable.
+  exactly one `#` title, `##` headings only for projects, only `- ` lists inside projects (weekly,
+  monthly and quarterly reports also allow the program's `> ` stats line). A failing report is sent
+  back once with the reasons. The check is what makes per-project extraction reliable.
 - **What went wrong along the way** is reported, never silently absorbed. A generation that
   succeeds can still have degraded: a slice whose digest failed stands in as its truncated raw
   record (not cached, so the next run tries again), a project whose clustering failed is written
   from its digests, shortened if they do not fit, a report may have needed the structural repair,
-  a monthly report may leave out weeks without a weekly report. Each is a typed warning (`aj_report::Warning`); `aj` prints them,
+  a monthly report may leave out weeks without a weekly report, and a quarterly report months
+  without a monthly report. Each is a typed warning (`aj_report::Warning`); `aj` prints them,
   and the app shows them above the version that generation wrote, while that version is current
   (in memory, until the reader dismisses them or that period is generated again), in plain words
   with the technical details folded away.
@@ -900,9 +908,9 @@ changed. Nothing regenerates by itself. CLI: `aj report daily --update`.
 5. The program checks anchors in newly written daily sections against each project's own
    material. It joins sections in project order, rewrites the title, and saves a new version.
 
-Daily, weekly and monthly reports share versions, manifests, staleness and Update in
-`report_io.rs`; `daily/`, `weekly/` and `monthly/` only orchestrate. The yearly report shares
-versions; its manifest and Update differ (see [Year in review](#year-in-review)).
+Daily, weekly, monthly and quarterly reports share versions, manifests, staleness and Update in
+`report_io.rs`; `daily/`, `weekly/`, `monthly/` and `quarterly/` only orchestrate. The yearly report
+shares versions; its manifest and Update differ (see [Year in review](#year-in-review)).
 
 ### Anchors
 
@@ -911,9 +919,10 @@ versions; its manifest and Update differ (see [Year in review](#year-in-review))
   `anchors.rs` splits and checks each, rewrites them to the canonical form, and drops anything
   else.
 - **Valid set:** the slices and turns of the project whose section is being written, within the
-  period (its day, its week, or the union of the month's weeks); a section is written from that
-  project's material alone, so an anchor into another project is invalid. Invalid anchors are
-  dropped and counted. Updates leave links in carried-over sections as saved.
+  period (its day, its week, or the union of the weeks of the month or of the quarter's months); a
+  section is written from that project's material alone, so an anchor into another project is
+  invalid. Invalid anchors are dropped and counted. Updates leave links in carried-over sections as
+  saved.
 - Slice digest points are rendered with full slice-and-turn anchors so the report writer can copy
   the source reference directly.
 - The yearly narrative cites monthly sections instead: `[#M2026-04.P3]` (month, project ID); see
@@ -963,6 +972,7 @@ versions; its manifest and Update differ (see [Year in review](#year-in-review))
     daily/2026-11-16.md
     weekly/2026-W47.md
     monthly/2026-11.md
+    quarterly/2026-Q4.md
     yearly/2026.md
     projects/<project>/…
   ```
@@ -971,8 +981,8 @@ versions; its manifest and Update differ (see [Year in review](#year-in-review))
 
 Prompts set a report's detail, structure and tone, and users refine them over time.
 
-- Daily, weekly, monthly and yearly reports each have any number of prompts, one default per
-  language; another can be picked for a single run.
+- Daily, weekly, monthly, quarterly and yearly reports each have any number of prompts, one default
+  per language; another can be picked for a single run.
 - New, duplicate, rename, edit, delete, set default. Built-in prompts cannot be renamed or
   deleted; editing one turns it into the user's own prompt, which upgrades no longer overwrite.
 - **Two parts:** the user edits the writing instructions; the rules (anchor format, use only the
@@ -982,9 +992,9 @@ Prompts set a report's detail, structure and tone, and users refine them over ti
 - Each version stores the prompt's name and full text.
 - With cached digests, trying another prompt costs one Stage 2 call.
 - Built-in prompts live in `crates/aj-report/prompts/<language>/*.md` and are synced into the
-  `prompts` table at startup: daily, weekly, monthly and yearly standard. A built-in no longer
-  shipped is removed from the table; a copy the user edited is theirs and stays. If the default is deleted, the first built-in prompt of that kind becomes the
-  default.
+  `prompts` table at startup: daily, weekly, monthly, quarterly and yearly standard. A built-in no
+  longer shipped is removed from the table; a copy the user edited is theirs and stays. If the
+  default is deleted, the first built-in prompt of that kind becomes the default.
 - **Internal prompts** are the program's own and cannot be edited: the system prompt, the
   digest prompts (`digest`, `digest_merge`, `digest_update`), the cluster prompt
   (`project_brief`), the yearly project prompt (`yearly_project`) and the rules (`report_rules`,
@@ -996,7 +1006,7 @@ Prompts set a report's detail, structure and tone, and users refine them over ti
   print them (`--lang` for another language). The lists are `prompt_library::internal_prompts`
   and `internal_prompts_all`.
 
-## Weekly and monthly reports
+## Weekly, monthly and quarterly reports
 
 A weekly report should say which few things happened and how each moved forward. Seven daily
 reports glued together give a day-by-day list, and daily Markdown is lossy, so the weekly report
@@ -1046,6 +1056,33 @@ generated during the week, a weekly report costs one writing request per project
 4. Title `# 2026-11 · W45 ~ W48`; the stats line is computed from the month's slices.
 5. The manifest records the weekly sections' hashes; staleness and Update work as for daily
    reports.
+
+**Quarterly** (`aj-report/src/quarterly/`, `aj report quarterly`): a quarter says which few
+threads moved forward over three months and where each ended up. It reads only monthly reports,
+as monthly reports read only weekly ones.
+
+1. A quarter is three months by their key (`2026-Q4`: October to December; `Quarter::months`).
+   Its weeks are its months' weeks, so a week across a quarter boundary follows `Week::month`.
+2. Material: each month's current monthly section for the project, without the stats line.
+   Months with activity but no monthly report are listed as `unreported_months`, and the UI
+   suggests generating them first. A quarter with some usable monthly sections can run with
+   partial coverage; one with none is skipped.
+3. One request per project merges the same work across months into threads, more general than a
+   monthly report: one top-level point per thread with the quarter's conclusion or main result
+   (at most five points including the grouping one), results that changed the project's state
+   (launched, released, a design settled) before routine progress; under each, one or two of the
+   quarter's most important results or decisions (several months of steps become one point with
+   the final result), each ending with its date range in parentheses (never a month or week
+   number) and one or two of the monthly material's anchors. Minor work goes into a related
+   thread or is left out; grouping and "Other progress" work as in monthly reports.
+4. Title `# 2026-Q4 · 2026-10 ~ 2026-12`; the stats line is computed from the quarter's slices.
+5. The manifest records the monthly sections' hashes; staleness and Update work as for daily
+   reports. Editing or generating a monthly report can make a quarterly report stale and changes
+   quarterly batch plans.
+
+`report_type = 'quarterly'` and the human journal's `quarter` period kind are new text values in
+existing columns, not a schema change; older builds skip report types they do not know. The year
+in review reads monthly reports, not quarterly ones.
 
 ## Year in review
 
@@ -1201,7 +1238,7 @@ them beside slice anchors.
 
 ### The page
 
-**Entry:** View → Year in Review (Cmd+6), a button beside the year heat map in the monthly view,
+**Entry:** View → Year in Review (Cmd+7), a button beside the year heat map in the monthly view,
 and a link on the statistics page. From 1 December to 31 January a small dismissible notice says
 the review of the current year (in January, the year just ended) is ready, once per year (stored
 in `localStorage`). The page fills the workspace
@@ -1336,7 +1373,8 @@ each prompt folder's `locale.toml`):
   referenced by prompts), anchors, `## <project>` headings, the repair prompt (English, asking to
   keep the report's language).
 - A report in a language whose digests do not exist yet writes them once and keeps them beside the
-  other language's; a monthly report reads weekly sections in another language directly.
+  other language's; monthly and quarterly reports read the level below in another language
+  directly.
 
 **Interface:**
 
@@ -1364,10 +1402,10 @@ Agent reports can only say what happened in sessions. Whether the work succeeded
 did outside sessions, and what they think of it, only the person can write. Lantai puts that into
 the same journal.
 
-**Scope:** everything a person writes belongs to a period (day, week, month), optionally a project;
-the one exception is project-page notes, which belong to the project itself. Human content is not
-counted in statistics and has no durations. Progress and next steps can be written, as plain text
-(no checkboxes).
+**Scope:** everything a person writes belongs to a period (day, week, month, quarter), optionally a
+project; the one exception is project-page notes, which belong to the project itself. Human content
+is not counted in statistics and has no durations. Progress and next steps can be written, as plain
+text (no checkboxes).
 
 ### Kinds of notes
 
@@ -1387,9 +1425,9 @@ invalidates digests. Human nodes are output for people.
 
 - **Agent layer:** report Markdown and versions as before. Editing the model's text still creates
   a version, and edit marks show where.
-- **Human layer:** `human_nodes`, which regeneration never touches. `period_kind` (`day` /
-  `week` / `month`, or `project` for project-page notes) and `period_key` (the period chosen by the
-  user, unaffected by day boundaries and reslicing; the project ID for project-page notes);
+- **Human layer:** `human_nodes`, which regeneration never touches. `period_kind` (`day` / `week` /
+  `month` / `quarter`, or `project` for project-page notes) and `period_key` (the period chosen by
+  the user, unaffected by day boundaries and reslicing; the project ID for project-page notes);
   `project_id` (empty for day notes); `parent_id` and `sort_key` (fractional index, so a move
   changes one row); `attach_json` (annotations only: the point's anchors, quoted text, version);
   `position` (`top` / `bottom`, meaningful only for root project notes: shown at the top or bottom

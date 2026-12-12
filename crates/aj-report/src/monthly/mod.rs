@@ -1,5 +1,5 @@
 //! Monthly report generation: one request per project merges its weekly report sections
-//! across the month into main threads (docs/SPEC.md, "Weekly and monthly reports").
+//! across the month into main threads (docs/SPEC.md, "Weekly, monthly and quarterly reports").
 //!
 //! Monthly reports consume only the weekly layer (`reports` of kind `weekly`), stripping
 //! each week's program-written statistics line and re-computing monthly statistics from
