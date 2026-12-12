@@ -219,7 +219,7 @@ window.LANTAI_DEMO_DATA = {
   filler: {
     B: [
       { q: "Run the test suite and fix anything that fails.", a: "All tests pass after updating one fixture.", t: ["Bash go test ./...", "Edit internal/invoice/fixtures_test.go +4 −2"] },
-      { q: "Show me where invoices are marked as paid.", a: "Payments are written in one transaction in invoice/service.go; the status flips at the end.", t: ["Read internal/invoice/service.go"] },
+      { q: "Show me where invoices are marked as paid.", a: "Payments are written in one transaction in `invoice/service.go`; the status flips at the end.", t: ["Read internal/invoice/service.go"] },
       { q: "Add a test for that case.", a: "Added a table-driven test with five cases.", t: ["Edit internal/invoice/retry_test.go +48"] },
       { q: "Tidy up the error messages before I open the PR.", a: "Errors now wrap the invoice id and keep the original cause.", t: ["Edit internal/invoice/errors.go +11 −6"] },
     ],
@@ -229,7 +229,7 @@ window.LANTAI_DEMO_DATA = {
       { q: "Proofread the new section.", a: "Fixed four typos and one wrong flag name.", t: ["Edit content/guides/quick-start.mdx +4 −4"] },
     ],
     C: [
-      { q: "Run cargo test and clippy.", a: "All tests pass; one clippy warning fixed.", t: ["Bash cargo test", "Bash cargo clippy --all-targets"] },
+      { q: "Run cargo test and clippy.", a: "All tests pass; one `clippy` warning fixed.", t: ["Bash cargo test", "Bash cargo clippy --all-targets"] },
       { q: "Update the README for the new flag.", a: "README usage section updated with an example.", t: ["Edit README.md +9 −1"] },
       { q: "Try it against the staging API.", a: "Works against staging; output matches the docs.", t: ["Bash tidy list --json --env staging"] },
     ],

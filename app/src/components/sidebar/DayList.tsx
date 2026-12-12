@@ -3,7 +3,7 @@
 import type { ReportBatch } from "../../hooks/useReportBatch";
 import { useLanguage, weekdayName } from "../../i18n";
 import type { DayOverview, GenStage } from "../../types";
-import { dayRowLabel, formatMinutes, isoWeekKey } from "./dates";
+import { dayRowLabel, formatMinutes, isoWeekKey } from "../../dates";
 import { ReportList } from "./ReportList";
 
 interface DayListProps {

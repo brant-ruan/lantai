@@ -653,6 +653,8 @@ button.dm-status:hover { background: var(--dm-alt); }
 .dm-turn-idx { font-family: var(--dm-mono); font-weight: 700; font-size: 12px; color: var(--dm-accent); }
 .dm-turn-q { font-weight: 600; }
 .dm-turn-a { color: var(--dm-text); opacity: 0.86; }
+.dm-turn-raw { font-family: var(--dm-mono); font-size: 12px; white-space: pre-wrap; }
+.dm-turns-head { display: flex; justify-content: space-between; align-items: center; }
 .dm-tools { display: flex; flex-direction: column; gap: 3px; margin-top: 3px; padding-top: 6px; border-top: 1px dashed var(--dm-border); font-size: 11.5px; color: var(--dm-muted); }
 .dm-tools code { word-break: break-all; }
 

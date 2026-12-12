@@ -2,7 +2,7 @@
 // daily, ISO weeks for weekly, months (of weeks, as monthly reports group them) for monthly.
 // Pure: turns a range into the dates and key the project workbench and roll-up are loaded with.
 
-import { isoWeekKey, shiftMonth, weekMonth } from "../sidebar/dates";
+import { isoWeekKey, mondayOf, shiftDate, shiftMonth, weekMonth } from "../../dates";
 import type { ProjectRangeKey, RollupGranularity } from "../../types";
 
 export const RANGE_OPTIONS: Record<RollupGranularity, readonly ProjectRangeKey[]> = {
@@ -23,19 +23,6 @@ export type RangeUnit = "d" | "w" | "m";
 export function rangeSpan(range: ProjectRangeKey): { count: number; unit: RangeUnit } | null {
   const m = /^(\d+)([dwm])$/.exec(range);
   return m ? { count: Number(m[1]), unit: m[2] as RangeUnit } : null;
-}
-
-const pad2 = (n: number) => String(n).padStart(2, "0");
-
-function shiftDate(ymd: string, deltaDays: number): string {
-  const [y, m, d] = ymd.split("-").map(Number);
-  const dt = new Date(y, m - 1, d + deltaDays);
-  return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
-}
-
-function mondayOf(ymd: string): string {
-  const [y, m, d] = ymd.split("-").map(Number);
-  return shiftDate(ymd, -((new Date(y, m - 1, d).getDay() + 6) % 7));
 }
 
 /** The Monday of the first week whose Thursday falls in `ym`. */

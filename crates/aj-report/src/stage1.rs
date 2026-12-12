@@ -214,9 +214,6 @@ pub(crate) fn record_outcome(
         })
         .collect();
     store.replace_chunk_digests(m.slice.id, m.language.tag, &rows)?;
-    if !outcome.cacheable {
-        result.uncached.insert(m.slice.id);
-    }
     if outcome.cacheable {
         store.save_digest(
             m.slice.id,
@@ -229,6 +226,8 @@ pub(crate) fn record_outcome(
                 engine: engine_name,
             },
         )?;
+    } else {
+        result.uncached.insert(m.slice.id);
     }
 
     progress(&Progress::SliceDigested {

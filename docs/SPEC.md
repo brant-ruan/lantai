@@ -841,8 +841,8 @@ turns → chunk digests → slice digests (previous day as background; live slic
 - **What went wrong along the way** is reported, never silently absorbed. A generation that
   succeeds can still have degraded: a slice whose digest failed stands in as its truncated raw
   record (not cached, so the next run tries again), a project whose clustering failed is written
-  from its digests, shortened if they do not fit, a report may have needed the structural repair, a monthly report may leave out
-  weeks without a weekly report. Each is a typed warning (`aj_report::Warning`); `aj` prints them,
+  from its digests, shortened if they do not fit, a report may have needed the structural repair,
+  a monthly report may leave out weeks without a weekly report. Each is a typed warning (`aj_report::Warning`); `aj` prints them,
   and the app shows them above the version that generation wrote, while that version is current
   (in memory, until the reader dismisses them or that period is generated again), in plain words
   with the technical details folded away.

@@ -12,7 +12,7 @@ import {
   shiftMonth,
   shiftYear,
   weekMonth,
-} from "./dates";
+} from "../../dates";
 import { useSwipeStep } from "./useSwipeStep";
 import { TargetIcon } from "../icons";
 

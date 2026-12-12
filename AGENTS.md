@@ -121,7 +121,8 @@ view state lives in `app/src/hooks/` (`useAppMetadata` for the lists every view 
 `usePeriodView` for day, week and month, `useProjectView`, `useStatsView`, …). `components/` keeps
 shared widgets at the top and groups the rest by area (`sidebar/`, `slices/`, `report/`, `project/`,
 `human/`, `stats/`, `settings/` with `settings/models/`). `storage.ts` wraps `localStorage`,
-`errors.ts` turns errors into text; styles are per area in `styles/`, imported in cascade order by
+`errors.ts` turns errors into text, `dates.ts` holds the pure date helpers every area shares, and
+`components/WebLink.tsx` is the only way a link from a note or a session opens; styles are per area in `styles/`, imported in cascade order by
 `styles/index.css`. The website (`website/`) is described in [docs/WEBSITE.md](docs/WEBSITE.md).
 
 ## Non-obvious notes
@@ -351,8 +352,9 @@ What the code does not make obvious. The design behind each is in the spec.
   `journalMarkdown.ts`, shared data in `fixture.ts` and `testing.ts`), where dragged notes land
   (`components/human/noteDrop.ts`, kept apart from the DOM work in `hooks/useNoteDrag.ts` for
   this), assignment menus (`projectOptions.ts`), project page ranges
-  (`components/project/projectRange.ts`) and which generation warnings show
-  (`components/report/generationWarnings.ts`). Logic worth a test moves into a pure module first.
+  (`components/project/projectRange.ts`), stepping through the sidebar lists
+  (`components/sidebar/listStep.ts`), theme families and Auto (`themes.ts`) and which generation
+  warnings show (`components/report/generationWarnings.ts`). Logic worth a test moves into a pure module first.
 - **Tauri commands** that touch the database or call a model are `#[tauri::command(async)]` or
   `async fn`: synchronous commands run on the main thread in Tauri v2, and a query or a wait on the
   write lock (`busy_timeout` of 15 seconds) would freeze the UI. Only commands that need the main

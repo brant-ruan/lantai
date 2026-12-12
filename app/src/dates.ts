@@ -1,5 +1,5 @@
-// Pure date helpers for the sidebar calendar and lists. Dates are local "YYYY-MM-DD",
-// months "YYYY-MM", ISO weeks "YYYY-Www".
+// Pure date helpers for the sidebar, the project page and the views that open periods. Dates
+// are local "YYYY-MM-DD", months "YYYY-MM", ISO weeks "YYYY-Www".
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -12,6 +12,19 @@ export function formatMinutes(mins: number): string {
   if (mins < 60) return `${mins}m`;
   const h = mins / 60;
   return `${h >= 10 ? Math.round(h) : h.toFixed(1).replace(/\.0$/, "")}h`;
+}
+
+/** The local date `deltaDays` after (or before, when negative) `ymd`. */
+export function shiftDate(ymd: string, deltaDays: number): string {
+  const [y, m, d] = ymd.split("-").map(Number);
+  const dt = new Date(y, m - 1, d + deltaDays);
+  return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+}
+
+/** The Monday of the week containing `ymd`. */
+export function mondayOf(ymd: string): string {
+  const [y, m, d] = ymd.split("-").map(Number);
+  return shiftDate(ymd, -((new Date(y, m - 1, d).getDay() + 6) % 7));
 }
 
 /** ISO week key ("2026-W47") of a "YYYY-MM-DD" date. */

@@ -5,35 +5,25 @@
 import { memo, useState } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { api } from "../../api";
 import { useT } from "../../i18n";
 import { readChoice, storeItem } from "../../storage";
+import { isWebLink, WebLink } from "../WebLink";
 
 export type TurnView = "preview" | "raw";
 
 const KEY = "lantai.drawer.turnView";
 const VIEWS: readonly TurnView[] = ["preview", "raw"];
-const WEB_LINK_RE = /^https?:\/\/\S+$/;
 
 const components: Components = {
   a: ({ href, children }) =>
-    href && WEB_LINK_RE.test(href) ? (
-      <a
-        href={href}
-        title={href}
-        onClick={(e) => {
-          e.preventDefault();
-          void api.openWebLink(href);
-        }}
-      >
-        {children}
-      </a>
+    isWebLink(href) ? (
+      <WebLink href={href}>{children}</WebLink>
     ) : (
       <span className="turn-md-link">{children}</span>
     ),
   img: ({ src, alt }) => (
     <span className="turn-md-image">
-      [{alt || "image"}]{typeof src === "string" && WEB_LINK_RE.test(src) ? ` ${src}` : ""}
+      [{alt || "image"}]{isWebLink(src) ? ` ${src}` : ""}
     </span>
   ),
 };

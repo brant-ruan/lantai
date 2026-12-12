@@ -410,6 +410,8 @@
     foldedNotes: {},
     menu: null,
     source: "both",
+    // How agent replies show in the drawer, like the app's Preview / Raw switch.
+    turnView: "preview",
     ranges: { daily: "30d", weekly: "8w", monthly: "6m" },
     oldestFirst: false,
     manage: null,
@@ -1153,6 +1155,12 @@
 
   /* --------------------------------------------------------- render: drawer */
 
+  /** An agent reply: inline code rendered in Preview, the text as written in Raw. */
+  function turnText(text) {
+    if (state.turnView === "raw") return esc(text);
+    return esc(text).replace(/`([^`]+)`/g, "<code>$1</code>");
+  }
+
   function renderDrawer() {
     var d = state.drawer;
     if (!d) return "";
@@ -1168,9 +1176,14 @@
     html += '<div class="dm-digest"><h5>Slice digest</h5><div class="dm-muted">Written by opus · written ' + s.date + " " + hhmm(s.end + 12) + '</div><div><strong>Goal:</strong> ' + esc(s.item.s) + "</div>";
     html += "<div><strong>Findings:</strong><ul>" + point(s.item.p, s.k) + "</ul></div>";
     html += "<div><strong>Changes:</strong><ul>" + s.item.d.map(function (x, j) { return point(x, s.k + 1 + j); }).join("") + "</ul></div>";
-    html += '<div class="dm-muted">Outcome: completed</div></div><h5>Turns</h5>';
+    html += '<div class="dm-muted">Outcome: completed</div></div><div class="dm-turns-head"><h5>Turns</h5><div class="dm-pills" role="radiogroup" aria-label="Agent messages">';
+    [["preview", "Preview"], ["raw", "Raw"]].forEach(function (v) {
+      var on = state.turnView === v[0];
+      html += '<button type="button" role="radio" aria-checked="' + on + '" class="dm-pill' + (on ? " active" : "") + '" data-act="turn-view" data-view="' + v[0] + '">' + v[1] + "</button>";
+    });
+    html += "</div></div>";
     turns.forEach(function (t) {
-      html += '<div class="dm-turn' + (t.idx === d.turn ? " highlighted" : "") + '" data-turn-card="' + t.idx + '"><div class="dm-turn-head"><span class="dm-turn-idx">T' + t.idx + '</span><span class="dm-muted">' + t.time + '</span></div><div class="dm-turn-q">' + esc(t.q) + '</div><div class="dm-turn-a">' + esc(t.a) + "</div>";
+      html += '<div class="dm-turn' + (t.idx === d.turn ? " highlighted" : "") + '" data-turn-card="' + t.idx + '"><div class="dm-turn-head"><span class="dm-turn-idx">T' + t.idx + '</span><span class="dm-muted">' + t.time + '</span></div><div class="dm-turn-q">' + esc(t.q) + '</div><div class="dm-turn-a' + (state.turnView === "raw" ? " dm-turn-raw" : "") + '">' + turnText(t.a) + "</div>";
       if (t.tools.length) html += '<div class="dm-tools">' + t.tools.map(function (x) { var i = x.indexOf(" "); return '<div><span class="dm-badge">' + esc(x.slice(0, i)) + "</span> <code>" + esc(x.slice(i + 1)) + "</code></div>"; }).join("") + "</div>";
       html += "</div>";
     });
@@ -1430,6 +1443,7 @@
         scrollDrawerToTurn();
         return;
       case "close-drawer": state.drawer = null; break;
+      case "turn-view": state.turnView = el.getAttribute("data-view"); break;
       case "status":
         kind = state.mode;
         var rep = reports[kind][periodKey(kind)];

@@ -19,7 +19,7 @@ import { MonthList, WeekList } from "./sidebar/PeriodLists";
 import { ProjectsSection } from "./sidebar/ProjectsSection";
 import { SidebarCalendar } from "./sidebar/SidebarCalendar";
 import { SidebarFooter } from "./sidebar/SidebarFooter";
-import { currentYearMonth, weekMonth } from "./sidebar/dates";
+import { currentYearMonth, weekMonth } from "../dates";
 import { DayIcon, MonthIcon, ProjectsIcon, WeekIcon } from "./icons";
 
 type BrowseViewMode = Exclude<ViewMode, "stats" | "search">;
