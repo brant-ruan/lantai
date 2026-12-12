@@ -35,8 +35,8 @@ pub struct ScanResultDto {
     pub files_failed: u64,
     pub new_turns: u64,
     pub new_items: u64,
-    pub assigned_by_rule: u64,
-    pub suggestions_pending: u64,
+    pub new_rule_assignments: u64,
+    pub new_suggestions: u64,
     pub failures: Vec<String>,
 }
 
@@ -313,8 +313,8 @@ pub async fn scan_sessions(
             files_failed: r.files_failed,
             new_turns: r.new_turns,
             new_items: r.new_items,
-            assigned_by_rule: r.assignment.assigned,
-            suggestions_pending: r.assignment.suggested,
+            new_rule_assignments: r.assignment.new_assignments,
+            new_suggestions: r.assignment.new_suggestions,
             failures: r.failures.into_iter().take(10).collect(),
         })
     })

@@ -365,7 +365,7 @@ export function App() {
         state.again = false;
         await runAction(async () => {
           const r = await api.scanSessions();
-          setScanStatus(tr.scan.result(r.filesParsed, r.newTurns, r.suggestionsPending));
+          setScanStatus(tr.scan.result(r.filesParsed, r.newTurns, r.newSuggestions));
           preDigest.reloadAgentSources(await api.agentSources());
           await refreshCurrent();
         });

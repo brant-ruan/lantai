@@ -54,10 +54,10 @@ pub(crate) fn cmd_scan(app: &mut App, since_days: Option<i64>) -> Result<()> {
     }
     let (sessions, turns) = app.store.session_count()?;
     println!("The database holds {sessions} sessions and {turns} turns");
-    if r.assignment.assigned + r.assignment.suggested > 0 {
+    if r.assignment.new_assignments + r.assignment.new_suggestions > 0 {
         println!(
-            "Assignment: {} sessions assigned by rule, {} suggestions awaiting confirmation",
-            r.assignment.assigned, r.assignment.suggested
+            "Assignment: {} sessions newly assigned by rule, {} new suggestions",
+            r.assignment.new_assignments, r.assignment.new_suggestions
         );
     }
     Ok(())
