@@ -1,5 +1,5 @@
 // Chinese text for the interactive demo on /zh/. Loaded after demo-data.js, it replaces the
-// session titles, prompts, report points and monthly summaries; the schedule, projects and
+// session titles, prompts, report points and monthly and quarterly summaries; the schedule, projects and
 // structure stay shared. Like demo-data.js, everything here is made up.
 (function (D) {
   if (!D) return;
@@ -101,6 +101,35 @@
       D: ["多版本文档上线，附 v2 → v3 迁移指南", "代码选项卡、懒加载演练场（Lighthouse 61 → 92）与术语表"],
       C: ["三平台自动发布与 Homebrew formula", "易读的 API 错误、更新检查与 Shell 补全"],
       F: ["照片附件、地图聚合与深色模式检查；发布 TestFlight 0.9", "修复 iOS 17 启动崩溃；待机耗电降低约 40%"],
+    },
+  };
+
+  D.quarterly = {
+    "2026-Q3": {
+      B: ["上线年付套餐，赠送两个月", "账单 PDF 移到后台渲染，结账明显变快"],
+      D: ["指南重组为「入门 / 构建 / 运维」，并配上可运行的演练场"],
+      C: ["`tidy` 发布首个公开版本，支持 macOS 与 Linux"],
+      F: ["基于 SQLite 做出笔记编辑器与地图视图原型"],
+    },
+    "2026-Q4": {
+      B: [
+        ["不再有用户被重复扣款：重试与退款共用一条幂等任务队列", ["查明重复扣款来自两个 Webhook worker 并发，重试改为按账单 ID 去重（11-17–11-18）{B1} {B2}", "发现竞争条件后，退款也接入同一队列（11-18–11-19）{B5}"]],
+        ["计费支持周期中途升级，按用量计费方案已设计好", ["升级按比例计费；用量在每期末结算（11-09–11-16）{B11} {B14}"]],
+        ["支付切到支付方 v12 SDK，零小数位货币取整已修正", ["升级 SDK 并修正日元、韩元取整（10-26–10-27）{B6} {B13}"]],
+        ["大客户的账单列表从 4.1 秒降到 180 毫秒", ["为账户与创建时间加复合索引（11-02）{B9}"]],
+      ],
+      D: [
+        ["文档支持 v2 / v3 多版本，并附迁移指南", ["先做版本切换，再根据更新日志起草 v2 → v3 指南（11-02–11-04）{D5} {D6}"]],
+        ["文档在手机上更快，也更容易搜到", ["API 演练场改为懒加载，脚本体积减半（11-10）{D8}", "修复搜索索引，CI 检查站内链接（10-26–10-28）{D3} {D4}"]],
+      ],
+      C: [
+        ["`tidy` 推送标签即自动发布三个平台的版本", ["为 macOS、Linux、Windows 构建带标签的版本（11-05）{C6}"]],
+        ["日常使用更顺手：配置查找、JSON 输出与易读的错误", ["先在项目根目录、再在 XDG 目录查找配置文件（10-26）{C2}", "API 错误改为一行摘要（11-06）{C7}"]],
+      ],
+      F: [
+        ["发布 TestFlight 0.9，带离线同步、照片与地图聚合", ["离线同步选定按字段最后写入为准（10-27）{F1}", "发布 0.9 版本并附更新说明（11-12）{F8}"]],
+        ["外勤使用更稳：修复 iOS 17 启动崩溃，耗电更少", ["修复 iOS 17 启动崩溃（11-10）{F6}", "减少后台定位更新（11-15）{F10}"]],
+      ],
     },
   };
 

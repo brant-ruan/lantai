@@ -9,7 +9,7 @@ People who hand work to agents (Claude Code, Codex CLI, Antigravity and others) 
 of it, mostly developers. The page has three jobs, in order:
 
 1. **Say what it is within ten seconds:** a work journal written by you and your agents. Agents
-   draft daily, weekly and monthly reports from local sessions; you write what the sessions do not
+   draft daily, weekly, monthly and quarterly reports from local sessions; you write what the sessions do not
    contain; data stays on the machine.
 2. **Answer privacy concerns** in a section of their own: read-only sources, redaction before
    storage and before sending, keys in the keychain, no account and no telemetry.
@@ -81,13 +81,14 @@ The hero demo imitates the desktop app's layout with made-up data and can be cli
   replace text), `assets/demo.js` (derivation and rendering), `assets/demo.css` (layout sizes copied
   from `app/src/styles/`, colors from the GitHub themes).
 - Four fictional projects and five agents; a `schedule` says what happened each day, and sessions,
-  turns, daily and weekly reports are derived from it; the monthly report is hand-written. Human
+  turns, daily and weekly reports are derived from it; the monthly and quarterly reports are
+  hand-written (in quarterly points, `{B5}` stands for the anchor of item B5's session). Human
   notes are in `notes`. The calendar is fixed to one month.
 - It supports the views, tabs, toolbar and source filter, folding, anchors opening the drawer
   (with its Preview / Raw switch for agent replies; Preview renders inline code only),
   reassigning and ignoring followed by Update, generation progress, draft / final, editing, the
-  project page, statistics, and sidebar report batches in all three period lists. Version
-  history, export and settings do nothing.
+  project page (by day, week, month or quarter), statistics, and sidebar report batches in all
+  four period lists. Version history, export and settings do nothing.
 - Interface text is English on both pages, as in the app; report and session content is Chinese
   on the Chinese page.
 - **It does not share code with `app/`.** When the desktop interface changes noticeably, update

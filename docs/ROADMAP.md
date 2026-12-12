@@ -39,11 +39,6 @@ What Lantai does today, what comes next, and what was set aside. The design of w
 
 ## Next
 
-### Quarterly reports: README and website
-
-The feature is in (see above). What remains: the README in both languages and the website demo
-gain the Quarterly view.
-
 ### Year in review
 
 Designed in [SPEC.md](SPEC.md#year-in-review). In two phases:

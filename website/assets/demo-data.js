@@ -191,6 +191,7 @@ window.LANTAI_DEMO_DATA = {
     daily: { "2026-11-17": "draft", "2026-11-18": "draft", "2026-11-19": null },
     weekly: { "2026-W47": "draft" },
     monthly: { "2026-11": "draft" },
+    quarterly: { "2026-Q4": "draft" },
   },
 
   // Monthly reports are hand-written summaries rather than derived from items.
@@ -212,6 +213,37 @@ window.LANTAI_DEMO_DATA = {
       D: ["Versioned docs with a v2 → v3 migration guide", "Code tabs, a lazy-loaded playground (Lighthouse 61 → 92) and a glossary"],
       C: ["Automated three-platform releases with a Homebrew formula", "Readable API errors, an update check and shell completion"],
       F: ["Photos, map clustering and a dark-mode pass; TestFlight 0.9 shipped", "Fixed the iOS 17 launch crash; idle battery use down about 40%"],
+    },
+  },
+
+  // Quarterly reports are hand-written too: a point is a string, or [text, [indented points]];
+  // "{B5}" becomes the anchor of item B5's session. 2026-Q3 only has September.
+  quarterly: {
+    "2026-Q3": {
+      B: ["Annual plans launched with a two-month discount", "Checkout got faster once invoice PDFs moved to a background worker"],
+      D: ["The guides were reorganised into Get started, Build and Operate, with a runnable playground"],
+      C: ["`tidy` made its first public release, built for macOS and Linux"],
+      F: ["The note editor and map view were prototyped on a SQLite store"],
+    },
+    "2026-Q4": {
+      B: [
+        ["No customer is charged twice any more: retries and refunds share one idempotent job queue", ["Duplicate charges traced to two webhook workers; retries now keyed by invoice id (11-17–11-18) {B1} {B2}", "Refunds moved onto the same queue after a race was found (11-18–11-19) {B5}"]],
+        ["Billing now handles mid-cycle upgrades, and usage-based billing is designed", ["Proration for upgrades; metered usage billed at the end of each period (11-09–11-16) {B11} {B14}"]],
+        ["Payments run on the provider's v12 SDK with zero-decimal currencies fixed", ["SDK upgraded and JPY/KRW rounding corrected (10-26–10-27) {B6} {B13}"]],
+        ["Large accounts load the invoice list in 180 ms instead of 4.1 s", ["A composite index on account and creation date (11-02) {B9}"]],
+      ],
+      D: [
+        ["The docs are versioned for v2 and v3, with a migration guide", ["A version switcher, then the v2 → v3 guide drafted from the changelog (11-02–11-04) {D5} {D6}"]],
+        ["Docs pages are faster on phones and easier to search", ["The API playground loads lazily, halving the JavaScript (11-10) {D8}", "Search indexing fixed and internal links checked in CI (10-26–10-28) {D3} {D4}"]],
+      ],
+      C: [
+        ["`tidy` now releases itself on three platforms whenever a tag is pushed", ["Tagged builds for macOS, Linux and Windows (11-05) {C6}"]],
+        ["Everyday use is smoother: config discovery, JSON output and readable errors", ["The config file is found in the project root, then the XDG folder (10-26) {C2}", "API errors print a one-line summary (11-06) {C7}"]],
+      ],
+      F: [
+        ["TestFlight 0.9 is out with offline sync, photos and map clustering", ["Per-field last-writer-wins chosen for offline sync (10-27) {F1}", "Build 0.9 shipped with release notes (11-12) {F8}"]],
+        ["The app holds up better in the field: no iOS 17 launch crash, less battery drain", ["Launch crash on iOS 17 fixed (11-10) {F6}", "Fewer background location updates (11-15) {F10}"]],
+      ],
     },
   },
 

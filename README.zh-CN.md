@@ -6,7 +6,7 @@
 
 **Agent 记下过程，你写下意义。**
 
-兰台读取 Agent 留在本机的会话，起草日报、周报和月报，每条结论都能追溯到原始对话。<br>
+兰台读取 Agent 留在本机的会话，起草日报、周报、月报和季报，每条结论都能追溯到原始对话。<br>
 在它旁边，你写下会话里没有的东西。
 
 [![许可：MIT 或 Apache-2.0](https://img.shields.io/badge/license-MIT%20%7C%20Apache--2.0-1f2d45?style=flat-square)](#许可)
@@ -78,7 +78,7 @@
 
 **② 起草**
 
-每个会话先压缩成带缓存的摘要，模型再按项目起草报告：核心结论在前，细节与锚点在后。周报和月报在日报的基础上汇总。
+每个会话先压缩成带缓存的摘要，模型再按项目起草报告：核心结论在前，细节与锚点在后。周报、月报和季报逐级在下一级报告的基础上汇总。
 
 </td>
 <td width="33%" valign="top">
@@ -99,9 +99,11 @@ flowchart LR
   D --> E["日报"]
   E --> F["周报"]
   F --> G["月报"]
+  G --> Q["季报"]
   H["你的笔记"] -.- E
   H -.- F
   H -.- G
+  H -.- Q
 ```
 
 ## 功能
@@ -130,8 +132,8 @@ flowchart LR
 </td>
 <td valign="top">
 
-### 日报、周报、月报
-周报把每个项目一周的工作归纳成几条主线，月报在周报的基础上汇总。项目视图可以按日、周、月汇总任意项目，笔记也在其中。
+### 日报、周报、月报、季报
+周报把每个项目一周的工作归纳成几条主线，月报在周报的基础上汇总，季报再在月报的基础上汇总。项目视图可以按日、周、月、季汇总任意项目，笔记也在其中。
 
 </td>
 </tr>
@@ -283,6 +285,7 @@ aj unassign <会话...>             撤销人工归属
 aj report daily   [--date ...]  [--update] [--prompt 名称] [--model 别名] [--dry-run]
 aj report weekly  [--week 2026-W47 | --date ...] [--update]
 aj report monthly [--month 2026-11 | --date ...] [--update]
+aj report quarterly [--quarter 2026-Q4 | --date ...] [--update]
 aj report history | show         查看报告的各个版本
 aj prompt list | show | new | edit | rename | delete | default
 aj export [--session <前缀>]      以 IR 交换格式导出会话
@@ -297,7 +300,7 @@ aj doctor                        查看各数据源的解析状态和读取的�
 
 ### 打磨提示词
 
-提示词决定报告的结构、详略和语气。日报、周报、月报的内置提示词可以在「设置 → 提示词」里直接修改，也可以在命令行保存多份对照（`aj prompt new mine --from standard`，再 `aj prompt default mine`）。锚点格式、只依据素材等规则由程序固定追加，改提示词不会破坏溯源。程序自己用的提示词（摘要、任务聚类、报告固定规则）以只读方式列在下方，也可以用 `aj prompt show --internal digest` 查看。每个报告版本都记录生成它所用的提示词；摘要有缓存，换提示词重新生成只需要一次模型调用。
+提示词决定报告的结构、详略和语气。日报、周报、月报、季报的内置提示词可以在「设置 → 提示词」里直接修改，也可以在命令行保存多份对照（`aj prompt new mine --from standard`，再 `aj prompt default mine`）。锚点格式、只依据素材等规则由程序固定追加，改提示词不会破坏溯源。程序自己用的提示词（摘要、任务聚类、报告固定规则）以只读方式列在下方，也可以用 `aj prompt show --internal digest` 查看。每个报告版本都记录生成它所用的提示词；摘要有缓存，换提示词重新生成只需要一次模型调用。
 
 ### 设置文件
 

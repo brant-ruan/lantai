@@ -57,6 +57,14 @@
   var CUR_WEEK = weekKey(TODAY);
   var CUR_MONTH = TODAY.slice(0, 7);
   var SHOWN_MONTH = CUR_MONTH; // The calendar is fixed to this month.
+  // A quarter is its three months, and a month its weeks, so the current quarter is the one
+  // of the current week's month.
+  function monthQuarter(m) { return m.slice(0, 4) + "-Q" + Math.ceil(parseInt(m.slice(5), 10) / 3); }
+  function quarterMonths(q) {
+    var first = (parseInt(q.slice(6), 10) - 1) * 3;
+    return [1, 2, 3].map(function (i) { return q.slice(0, 4) + "-" + pad(first + i); });
+  }
+  var CUR_QUARTER = monthQuarter(weekMonth(mondayOf(TODAY)));
   var GRID_START = mondayOf(SHOWN_MONTH + "-01");
 
   /* ------------------------------------------------------------ projects */
@@ -102,6 +110,7 @@
         var num = parseInt(code.slice(1), 10);
         var proj = projByKey[key];
         s.kind = key;
+        s.num = num;
         s.item = DATA.items[key][num];
         s.title = s.item.s;
         s.agent = proj.agents[num % proj.agents.length];
@@ -236,6 +245,33 @@
     };
   }
 
+  function quarterOverview(q) {
+    var months = quarterMonths(q).map(monthOverview).filter(Boolean);
+    if (!months.length) return null;
+    var rep = reports.quarterly[q];
+    return {
+      quarter: q,
+      months: months,
+      activeMonths: months.length,
+      reportedMonths: months.filter(function (m) { return m.status; }).length,
+      minutes: months.reduce(function (a, m) { return a + m.minutes; }, 0),
+      unassigned: months.reduce(function (a, m) { return a + m.unassigned; }, 0),
+      status: rep ? rep.status : null,
+    };
+  }
+  // Quarters with activity, newest last.
+  var QUARTERS = [];
+  Object.keys(DATA.monthly).sort().forEach(function (m) { var q = monthQuarter(m); if (QUARTERS.indexOf(q) < 0) QUARTERS.push(q); });
+  // Monthly and quarterly reports are written from the reports one level down: their parts.
+  function isLayered(kind) { return kind === "monthly" || kind === "quarterly"; }
+  function layeredOverview(kind, key) {
+    var o = kind === "monthly" ? monthOverview(key) : kind === "quarterly" ? quarterOverview(key) : null;
+    if (!o) return null;
+    var parts = kind === "monthly" ? o.weeks.map(function (w) { return { key: w.week, status: w.status }; })
+      : o.months.map(function (m) { return { key: m.month, status: m.status }; });
+    return { parts: parts, reported: parts.filter(function (p) { return p.status; }).length };
+  }
+
   /* ----------------------------------------------------------- reports */
 
   // Slices that go into a report: assigned to a project and not ignored.
@@ -270,6 +306,10 @@
     }
     return m + " · W" + weeks[0].slice(6) + " ~ W" + weeks[weeks.length - 1].slice(6);
   }
+  function quarterTitle(q) {
+    var ms = quarterMonths(q);
+    return q + " · " + ms[0] + " ~ " + ms[2];
+  }
   function statsLine(list) {
     var days = {};
     list.forEach(function (s) { days[s.date] = true; });
@@ -282,19 +322,41 @@
   }
 
   function monthDates(m) { return [].concat.apply([], monthWeeks(m).map(weekDates)); }
+  function quarterDates(q) { return [].concat.apply([], quarterMonths(q).map(monthDates)); }
+  function periodDates(kind, key) {
+    return kind === "weekly" ? weekDates(key) : kind === "monthly" ? monthDates(key) : quarterDates(key);
+  }
   function periodSlices(kind, key) {
     if (kind === "daily") return slicesOn(key);
-    var dates = kind === "weekly" ? weekDates(key) : monthDates(key);
+    var dates = periodDates(kind, key);
     return slices.filter(function (s) { return dates.indexOf(s.date) >= 0; });
   }
 
+  // "{B5}" in hand-written text stands for the anchor of item B5's slice.
+  function resolveAnchors(text) {
+    return text.replace(/\{([A-Z])(\d+)\}/g, function (all, k, n) {
+      var s = slices.filter(function (x) { return x.kind === k && x.num === parseInt(n, 10); })[0];
+      return s ? "[#S" + s.id + ".T" + s.k + "]" : "";
+    });
+  }
+  // A hand-written point is a string, or [text, [indented points]].
+  function handLines(points) {
+    var out = [];
+    points.forEach(function (pt) {
+      var text = typeof pt === "string" ? pt : pt[0];
+      out.push("- " + resolveAnchors(text));
+      if (typeof pt !== "string") pt[1].forEach(function (c) { out.push("  - " + resolveAnchors(c)); });
+    });
+    return out;
+  }
+
   function buildSections(kind, key, list) {
-    if (kind === "monthly") {
-      var hand = DATA.monthly[key] || {};
-      var all = reportable(list).concat(syntheticSlices(monthDates(key)));
+    if (isLayered(kind)) {
+      var hand = (kind === "monthly" ? DATA.monthly : DATA.quarterly)[key] || {};
+      var all = reportable(list).concat(syntheticSlices(periodDates(kind, key)));
       return projects.filter(function (p) { return hand[p.key]; }).map(function (p) {
         var mine = all.filter(function (s) { return s.projectId === p.id; });
-        return { name: p.name, lines: (mine.length ? [statsLine(mine)] : []).concat(hand[p.key].map(function (t) { return "- " + t; })) };
+        return { name: p.name, lines: (mine.length ? [statsLine(mine)] : []).concat(handLines(hand[p.key])) };
       });
     }
     return byProject(list).map(function (g) {
@@ -304,7 +366,7 @@
     });
   }
   function titleOf(kind, key) {
-    return kind === "daily" ? dailyTitle(key) : kind === "weekly" ? weekTitle(key) : monthTitle(key);
+    return kind === "daily" ? dailyTitle(key) : kind === "weekly" ? weekTitle(key) : kind === "monthly" ? monthTitle(key) : quarterTitle(key);
   }
   function serialize(title, sections) {
     var out = ["# " + title, ""];
@@ -322,21 +384,24 @@
     return { title: title, sections: sections };
   }
 
+  // A monthly (quarterly) report's inputs are its weeks' (months') sections, without stats lines.
   function reportManifest(kind, key, list) {
-    if (kind !== "monthly") return manifestOf(list);
+    if (!isLayered(kind)) return manifestOf(list);
     var manifest = {};
-    monthWeeks(key).forEach(function (week) {
-      var rep = reports.weekly[week];
+    var parts = kind === "monthly" ? monthWeeks(key) : quarterMonths(key);
+    var below = kind === "monthly" ? reports.weekly : reports.monthly;
+    parts.forEach(function (part) {
+      var rep = below[part];
       if (!rep) return;
       splitMarkdown(rep.md).sections.forEach(function (sec) {
         var lines = sec.lines.filter(function (line) { return line.charAt(0) !== ">"; });
-        if (lines.length) (manifest[sec.name] = manifest[sec.name] || []).push(week + "\n" + lines.join("\n"));
+        if (lines.length) (manifest[sec.name] = manifest[sec.name] || []).push(part + "\n" + lines.join("\n"));
       });
     });
     return manifest;
   }
 
-  var reports = { daily: {}, weekly: {}, monthly: {} };
+  var reports = { daily: {}, weekly: {}, monthly: {}, quarterly: {} };
   function makeReport(kind, key, opts) {
     opts = opts || {};
     var list = periodSlices(kind, key);
@@ -362,6 +427,10 @@
     Object.keys(DATA.monthly).forEach(function (m) {
       var st = m in rs.monthly ? rs.monthly[m] : "final";
       if (st) reports.monthly[m] = makeReport("monthly", m, { status: st });
+    });
+    Object.keys(DATA.quarterly).forEach(function (q) {
+      var st = q in rs.quarterly ? rs.quarterly[q] : "final";
+      if (st) reports.quarterly[q] = makeReport("quarterly", q, { status: st });
     });
     // Two versions already exist for a couple of days, as after a prompt tweak.
     ["2026-11-12", "2026-11-16"].forEach(function (d) { if (reports.daily[d]) reports.daily[d].v = 2; });
@@ -398,21 +467,22 @@
     date: "2026-11-18",
     week: CUR_WEEK,
     month: CUR_MONTH,
+    quarter: CUR_QUARTER,
     projectId: projByKey.B.id,
-    tab: { daily: "report", weekly: "report", monthly: "report", projects: "report" },
+    tab: { daily: "report", weekly: "report", monthly: "report", quarterly: "report", projects: "report" },
     editing: false,
     filter: "all",
     granularity: "daily",
     drawer: null,
     jobs: {},
-    batches: { daily: null, weekly: null, monthly: null },
+    batches: { daily: null, weekly: null, monthly: null, quarterly: null },
     expanded: {},
     foldedNotes: {},
     menu: null,
     source: "both",
     // How agent replies show in the drawer, like the app's Preview / Raw switch.
     turnView: "preview",
-    ranges: { daily: "30d", weekly: "8w", monthly: "6m" },
+    ranges: { daily: "30d", weekly: "8w", monthly: "6m", quarterly: "4q" },
     oldestFirst: false,
     manage: null,
     showAllSuggestions: false,
@@ -423,7 +493,7 @@
   // Start with the first point of the first project open, so the outline's depth is visible.
   state.expanded["daily|2026-11-18|0|0"] = true;
 
-  function periodKey(kind) { return kind === "daily" ? state.date : kind === "weekly" ? state.week : state.month; }
+  function periodKey(kind) { return kind === "daily" ? state.date : kind === "weekly" ? state.week : kind === "monthly" ? state.month : state.quarter; }
 
   /* ----------------------------------------------------------- render: bits */
 
@@ -450,6 +520,7 @@
     day: svg(CAL + '<rect x="8.6" y="8.6" width="3" height="3" rx="0.7"' + DOT + "/>"),
     week: svg(CAL + '<rect x="4.2" y="8.9" width="7.6" height="2.4" rx="0.8"' + DOT + "/>"),
     month: svg(CAL + [5, 8, 11].map(function (x) { return [8.9, 11.6].map(function (y) { return '<circle cx="' + x + '" cy="' + y + '" r="0.85"' + DOT + "/>"; }).join(""); }).join("")),
+    quarter: svg(CAL + [4.3, 6.9, 9.5].map(function (x) { return '<rect x="' + x + '" y="9.2" width="2.2" height="2.2" rx="0.6"' + DOT + "/>"; }).join("")),
     projects: svg('<path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.8l1.4 1.5h4.8A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z"/>'),
     target: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="1.6"' + DOT + "/></svg>",
   };
@@ -487,6 +558,7 @@
     daily: [["7d", "Last 7 days"], ["14d", "Last 14 days"], ["30d", "Last 30 days"], ["all", "All time"]],
     weekly: [["4w", "Last 4 weeks"], ["8w", "Last 8 weeks"], ["12w", "Last 12 weeks"], ["all", "All time"]],
     monthly: [["3m", "Last 3 months"], ["6m", "Last 6 months"], ["12m", "Last 12 months"], ["all", "All time"]],
+    quarterly: [["4q", "Last 4 quarters"], ["8q", "Last 8 quarters"], ["all", "All time"]],
   };
   function rangeSelect() {
     var cur = state.ranges[state.granularity];
@@ -502,9 +574,11 @@
     var unit = r.slice(-1);
     if (unit === "d") return addDays(TODAY, -back);
     if (unit === "w") return addDays(mondayOf(TODAY), -7 * back);
-    // Months of weeks: start at the Monday of the first week whose Thursday is in that month.
+    // Months (quarters) of weeks: start at the Monday of the first week whose Thursday is in
+    // the first month.
     var ym = weekMonth(mondayOf(TODAY)).split("-").map(Number);
-    var start = new Date(Date.UTC(ym[0], ym[1] - 1 - back, 1));
+    if (unit === "q") ym[1] = (Math.ceil(ym[1] / 3) - 1) * 3 + 1;
+    var start = new Date(Date.UTC(ym[0], ym[1] - 1 - back * (unit === "q" ? 3 : 1), 1));
     var first = fmt(start);
     return mondayOf(addDays(first, (4 - weekday(first) + 7) % 7));
   }
@@ -657,12 +731,13 @@
       return '<button type="button" role="tab" aria-selected="' + on + '" class="dm-pill' + (on ? " active" : "") + '" data-act="mode" data-mode="' + t[0] + '"' + tip(t[1], align) + ">" + IC[t[2]] + "</button>";
     };
     html += '<div class="dm-view-switch" role="tablist" aria-label="View"><div class="dm-pills">';
-    html += viewTab(["daily", "Daily", "day"], "start") + viewTab(["weekly", "Weekly", "week"]) + viewTab(["monthly", "Monthly", "month"]);
+    html += viewTab(["daily", "Daily", "day"], "start") + viewTab(["weekly", "Weekly", "week"]) + viewTab(["monthly", "Monthly", "month"]) + viewTab(["quarterly", "Quarterly", "quarter"]);
     html += '</div><span class="dm-sep"></span><div class="dm-pills dm-view-projects">' + viewTab(["projects", "Projects", "projects"], "end") + "</div></div>";
     if (mode !== "projects") html += renderCalendar();
     if (mode === "daily") html += renderDayList();
     else if (mode === "weekly") html += renderWeekList();
     else if (mode === "monthly") html += renderMonthList();
+    else if (mode === "quarterly") html += renderQuarterList();
     else html += renderProjectList();
     if (mode !== "projects" && state.batches[mode]) html += renderBatchBar(mode);
     html += '<div class="dm-side-foot">';
@@ -678,13 +753,14 @@
   function renderCalendar() {
     var mode = state.mode;
     var html = '<div class="dm-section dm-cal">';
-    var label = mode === "monthly" ? CUR_MONTH.slice(0, 4) : SHOWN_MONTH;
-    var jump = mode === "monthly" ? "Jump to this month" : mode === "weekly" ? "Jump to this week" : "Jump to today";
-    var atCurrent = mode === "monthly" ? state.month === CUR_MONTH : mode === "weekly" ? state.week === CUR_WEEK : state.date === TODAY;
+    var yearMode = isLayered(mode);
+    var label = yearMode ? CUR_MONTH.slice(0, 4) : SHOWN_MONTH;
+    var jump = mode === "quarterly" ? "Jump to this quarter" : mode === "monthly" ? "Jump to this month" : mode === "weekly" ? "Jump to this week" : "Jump to today";
+    var atCurrent = mode === "quarterly" ? state.quarter === CUR_QUARTER : mode === "monthly" ? state.month === CUR_MONTH : mode === "weekly" ? state.week === CUR_WEEK : state.date === TODAY;
     html += '<div class="dm-cal-head"><span class="dm-cal-title">' + label + '</span><div class="dm-cal-nav">';
-    html += '<button type="button" class="dm-iconbtn" disabled title="The demo stays on this ' + (mode === "monthly" ? "year" : "month") + '">&lt;</button>';
+    html += '<button type="button" class="dm-iconbtn" disabled title="The demo stays on this ' + (yearMode ? "year" : "month") + '">&lt;</button>';
     html += '<button type="button" class="dm-iconbtn dm-today" data-act="jump"' + tip(jump) + (atCurrent ? " disabled" : "") + ">" + IC.target + "</button>";
-    html += '<button type="button" class="dm-iconbtn" disabled title="The demo stays on this ' + (mode === "monthly" ? "year" : "month") + '">&gt;</button>';
+    html += '<button type="button" class="dm-iconbtn" disabled title="The demo stays on this ' + (yearMode ? "year" : "month") + '">&gt;</button>';
     html += "</div></div>";
 
     var cells = [];
@@ -722,6 +798,25 @@
         }
         html += "</button>";
       }
+      html += "</div>";
+    } else if (mode === "quarterly") {
+      // The year as quarter rows of three months, like the app's quarterly calendar.
+      var qYear = CUR_MONTH.slice(0, 4);
+      var qMax = 60, mMax = 60;
+      [1, 2, 3, 4].forEach(function (n) { var o = quarterOverview(qYear + "-Q" + n); if (o) qMax = Math.max(qMax, o.minutes); });
+      MONTHS.forEach(function (_, i) { var o = monthOverview(qYear + "-" + pad(i + 1)); if (o) mMax = Math.max(mMax, o.minutes); });
+      html += '<div class="dm-week-grid">';
+      [1, 2, 3, 4].forEach(function (n) {
+        var q = qYear + "-Q" + n;
+        var qo = quarterOverview(q);
+        html += '<button type="button" class="dm-week-row dm-quarter-row' + (q === state.quarter ? " selected" : "") + (q === CUR_QUARTER ? " current" : "") + '" data-act="quarter" data-quarter="' + q + '"' + (qo ? "" : " disabled") + ' title="' + q + (qo ? ": " + qo.reportedMonths + "/" + qo.activeMonths + " monthly reports, " + qo.minutes + " min" : "") + '">';
+        html += '<span class="dm-wnum lv-' + (qo ? level(qo.minutes, qMax) : 0) + '">Q' + n + "</span>";
+        quarterMonths(q).forEach(function (m) {
+          var mo = monthOverview(m);
+          html += '<span class="dm-day lv-' + (mo ? level(mo.minutes, mMax) : 0) + '">' + MONTHS[parseInt(m.slice(5), 10) - 1] + "</span>";
+        });
+        html += "</button>";
+      });
       html += "</div>";
     } else {
       var year = CUR_MONTH.slice(0, 4);
@@ -783,12 +878,12 @@
 
   function batchItem(kind, key, includeFinal) {
     var rep = reports[kind][key];
-    var month = kind === "monthly" && monthOverview(key);
-    var available = month ? month.reportedWeeks > 0 : reportable(periodSlices(kind, key)).length > 0;
+    var layered = isLayered(kind) && layeredOverview(kind, key);
+    var available = layered ? layered.reported > 0 : reportable(periodSlices(kind, key)).length > 0;
     var eligible = available && (!rep || rep.status !== "final" || includeFinal);
     return {
       key: key, eligible: eligible, missing: eligible && !rep, stale: eligible && !!staleness(kind, key),
-      missingWeeks: month ? month.weeks.filter(function (w) { return !w.status; }).map(function (w) { return w.week; }) : [],
+      missingParts: layered ? layered.parts.filter(function (x) { return !x.status; }).map(function (x) { return x.key; }) : [],
       available: available,
     };
   }
@@ -818,9 +913,9 @@
     }
     if (batch.confirm) html += '<div>Regenerate ' + eligible + ' reports?' +
       button("Confirm", "batch-run", "confirmed", !eligible) + button("Cancel", "batch-dismiss", "", false) + '</div>';
-    if (kind === "monthly") plan.forEach(function (p) {
-      if (p.missingWeeks.length) html += '<p>' + p.key + (p.available ? ' is missing ' : ' will be skipped. Missing ') +
-        p.missingWeeks.join(", ") + '</p>';
+    if (isLayered(kind)) plan.forEach(function (p) {
+      if (p.missingParts.length) html += '<p>' + p.key + (p.available ? ' is missing ' : ' will be skipped. Missing ') +
+        p.missingParts.join(", ") + '</p>';
     });
     if (batch.summary) html += '<p role="status">' + esc(batch.summary) + '</p>';
     return html + '</div>';
@@ -859,6 +954,18 @@
       var sub = m === CUR_MONTH ? "This month" : monthTitle(m).split(" · ")[1];
       var meta = (o.unassigned ? '<span class="dm-badge warn">' + o.unassigned + "</span>" : "") + '<span class="dm-stats">' + o.reportedWeeks + "/" + o.activeWeeks + "w · " + fmtMinutes(o.minutes) + "</span>" + statusDot(o.status, state.jobs["monthly|" + m]);
       html += batchRow("monthly", m, m === state.month, m + '<span class="dm-row-wd">' + sub + "</span>", meta, "month", 'data-month="' + m + '"');
+    });
+    return html + "</div></div>";
+  }
+  function renderQuarterList() {
+    var html = '<div class="dm-section dm-list-wrap">' + batchListHeader("quarterly", "Quarters") + '<div class="dm-list" data-scroll="quarters">';
+    QUARTERS.slice().reverse().forEach(function (q) {
+      var o = quarterOverview(q);
+      if (!o) return;
+      var ms = quarterMonths(q);
+      var sub = q === CUR_QUARTER ? "This quarter" : ms[0].slice(5) + " ~ " + ms[2].slice(5);
+      var meta = (o.unassigned ? '<span class="dm-badge warn">' + o.unassigned + "</span>" : "") + '<span class="dm-stats">' + o.reportedMonths + "/" + o.activeMonths + "m · " + fmtMinutes(o.minutes) + "</span>" + statusDot(o.status, state.jobs["quarterly|" + q]);
+      html += batchRow("quarterly", q, q === state.quarter, q + '<span class="dm-row-wd">' + sub + "</span>", meta, "quarter", 'data-quarter="' + q + '"');
     });
     return html + "</div></div>";
   }
@@ -1039,7 +1146,7 @@
     if (tab === "report") {
       html += sourceFilter(false);
       html += '<div class="dm-pills" role="radiogroup" aria-label="Summarise by">';
-      [["daily", "Day", "By day"], ["weekly", "Week", "By week"], ["monthly", "Month", "By month"]].forEach(function (g) {
+      [["daily", "Day", "By day"], ["weekly", "Week", "By week"], ["monthly", "Month", "By month"], ["quarterly", "Quarter", "By quarter"]].forEach(function (g) {
         html += '<button type="button" role="radio" aria-checked="' + (state.granularity === g[0]) + '" class="dm-pill' + (state.granularity === g[0] ? " active" : "") + '" data-act="granularity" data-g="' + g[0] + '"' + tip(g[2]) + ">" + g[1] + "</button>";
       });
       html += "</div>";
@@ -1056,12 +1163,13 @@
       var keys;
       if (g === "daily") keys = datesWithSessions.filter(function (d) { return mine.some(function (s) { return s.date === d && !s.ignored; }); });
       else if (g === "weekly") keys = Object.keys(weekMondays).filter(function (wk) { return mine.some(function (s) { return weekKey(s.date) === wk; }); });
-      else keys = Object.keys(DATA.monthly).filter(function (m) { return !from || m + "-31" >= from; });
+      else if (g === "monthly") keys = Object.keys(DATA.monthly).filter(function (m) { return !from || m + "-31" >= from; });
+      else keys = QUARTERS.filter(function (q) { return !from || quarterMonths(q)[2] + "-31" >= from; });
       keys = keys.sort();
       if (!state.oldestFirst) keys.reverse();
       var missing = keys.filter(function (k) { return !reports[g][k]; });
       if (missing.length) {
-        html += '<div class="dm-banner info"><span>No ' + (g === "daily" ? "daily" : g === "weekly" ? "weekly" : "monthly") + " report yet for:</span><div class=\"dm-chips\">";
+        html += '<div class="dm-banner info"><span>No ' + g + " report yet for:</span><div class=\"dm-chips\">";
         missing.forEach(function (k) { html += '<button type="button" class="dm-chip" data-act="goto" data-kind="' + g + '" data-key="' + k + '">' + (g === "daily" ? k.slice(5) : k) + "</button>"; });
         html += "</div></div>";
       }
@@ -1074,7 +1182,7 @@
         var pn = state.source === "agent" ? {} : projectNotes(g, k, p.key);
         if (state.source === "human" && !hasNotes(pn)) return;
         shownAny = true;
-        var label = g === "daily" ? k + " · " + WD_SHORT[weekday(k)] : g === "weekly" ? weekTitle(k) : monthTitle(k);
+        var label = g === "daily" ? k + " · " + WD_SHORT[weekday(k)] : titleOf(g, k);
         html += '<div class="dm-card"><div class="dm-card-head"><strong>' + esc(label) + "</strong>" + statusDot(rep.status) + '<button type="button" class="dm-btn dm-btn-ghost dm-btn-xs dm-card-act" data-act="goto" data-kind="' + g + '" data-key="' + k + '">Open -&gt;</button></div>';
         html += sectionBody(sec.lines, "proj|" + g + "|" + k, false, pn, state.source, g + "|" + k + "|" + p.key) + "</div>";
       });
@@ -1316,7 +1424,7 @@
       if (skipped) parts.push(skipped + " skipped");
       if (job.cancelled) parts.push(job.total - completed + " cancelled");
       batch.running = null;
-      batch.keys = kind === "monthly" ? plan.filter(function (p) { return !p.available; })
+      batch.keys = isLayered(kind) ? plan.filter(function (p) { return !p.available; })
         .map(function (p) { return p.key; }) : [];
       batch.summary = parts.join(" · ");
       render();
@@ -1332,7 +1440,8 @@
     state.menu = null;
     if (kind === "daily") state.date = key;
     else if (kind === "weekly") state.week = key;
-    else state.month = key;
+    else if (kind === "monthly") state.month = key;
+    else state.quarter = key;
     state.tab[kind] = "report";
   }
 
@@ -1397,10 +1506,12 @@
       case "day": openPeriod("daily", el.getAttribute("data-date")); break;
       case "week": openPeriod("weekly", el.getAttribute("data-week")); break;
       case "month": openPeriod("monthly", el.getAttribute("data-month")); break;
+      case "quarter": openPeriod("quarterly", el.getAttribute("data-quarter")); break;
       case "jump":
         if (state.mode === "daily") state.date = TODAY;
         else if (state.mode === "weekly") state.week = CUR_WEEK;
-        else state.month = CUR_MONTH;
+        else if (state.mode === "monthly") state.month = CUR_MONTH;
+        else state.quarter = CUR_QUARTER;
         break;
       case "project":
         state.projectId = parseInt(el.getAttribute("data-project"), 10);
