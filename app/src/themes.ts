@@ -14,8 +14,6 @@ export interface ThemeMeta {
   mode: ThemeMode;
   /** Background, surface, accent, text. */
   swatches: [string, string, string, string];
-  /** A CSS image drawn over the background in the settings preview (camouflage, bamboo slips). */
-  pattern?: string;
 }
 
 /** In settings order, a family's light member before its dark one. */
@@ -40,7 +38,6 @@ export const THEMES: ThemeMeta[] = [
     family: "Lantai",
     mode: "light",
     swatches: ["#ece4d3", "#f8f3e8", "#2f5670", "#2b2622"],
-    pattern: "var(--slips-lantai-paper-swatch)",
   },
   {
     id: "lantai-ink",
@@ -48,7 +45,6 @@ export const THEMES: ThemeMeta[] = [
     family: "Lantai",
     mode: "dark",
     swatches: ["#161412", "#1c1a17", "#8fb2c6", "#e3dac8"],
-    pattern: "var(--slips-lantai-ink-swatch)",
   },
   {
     id: "one-light",
@@ -140,7 +136,6 @@ export const THEMES: ThemeMeta[] = [
     family: "Desert Camo",
     mode: "light",
     swatches: ["#e3d8c1", "#f3ede0", "#4b5634", "#2b2820"],
-    pattern: "var(--camo-desert-sand-swatch)",
   },
   {
     id: "desert-coyote",
@@ -148,7 +143,6 @@ export const THEMES: ThemeMeta[] = [
     family: "Desert Camo",
     mode: "dark",
     swatches: ["#191510", "#1f1b15", "#c9ab78", "#e2d6bc"],
-    pattern: "var(--camo-desert-coyote-swatch)",
   },
   {
     id: "woodland-khaki",
@@ -156,7 +150,6 @@ export const THEMES: ThemeMeta[] = [
     family: "Woodland Camo",
     mode: "light",
     swatches: ["#dbd6c0", "#f1efe4", "#4a5a2c", "#22241b"],
-    pattern: "var(--camo-woodland-khaki-swatch)",
   },
   {
     id: "woodland-night",
@@ -164,7 +157,6 @@ export const THEMES: ThemeMeta[] = [
     family: "Woodland Camo",
     mode: "dark",
     swatches: ["#15180f", "#1b1f15", "#a7b37c", "#d5d1ba"],
-    pattern: "var(--camo-woodland-night-swatch)",
   },
 ];
 
