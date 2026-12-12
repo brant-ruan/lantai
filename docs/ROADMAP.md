@@ -36,6 +36,39 @@ What Lantai does today, what comes next, and what was set aside. The design of w
 
 ## Next
 
+### Quarterly reports
+
+The next item. A report per quarter, between monthly reports and the year in review; to be
+designed in SPEC.md first. Starting points:
+
+- A quarter (`2026-Q4`) is three months by their key, so its weeks follow `Week::month` as
+  monthly reports do.
+- Material is the quarter's monthly sections per project, as monthly reports read weekly ones;
+  months with activity but no monthly report are listed and suggested first.
+- One request per project, written more generally than a monthly report (the quarter's main
+  results, a few points each), with the program's title and stats line; manifest, staleness and
+  Update as for monthly reports (`report_io.rs`).
+- Its own prompts in every report language, a sidebar view and batch like the other periods,
+  `aj report quarterly`, export under `quarterly/`.
+- `report_type = 'quarterly'` needs no schema change. The year in review keeps reading monthly
+  reports, not quarterly ones.
+
+### Year in review
+
+Designed in [SPEC.md](SPEC.md#year-in-review). In two phases:
+
+1. **The year in numbers:** `YearStats`, the page with its year selector, cards 1, 2, 4 and 5
+   and the closing in its numbers-only form, placeholders for the narrative cards, the entries
+   (menu, monthly view, statistics page, December notice), `aj year`.
+2. **The narrative:** `aj-report/src/yearly/` (the two steps, `yearly_project`, `yearly_rules`
+   and the yearly prompts in every report language), month anchors, staleness, Update,
+   Regenerate and Another motto, the narrative cards, `aj report yearly`, export.
+
+Then, needing the owner's decision because it adds a table (a schema change): let the user
+override a project's level (key, other, not mentioned) from its card, stored per year and project
+and passed to the next generation as fixed. Also: an interface for restoring older narrative
+versions, and the website demo.
+
 ### Human journal, phase 3: notes as report material
 
 The rule: **notes on a period become material for the report one level up.** Annotations and day
