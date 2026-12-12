@@ -3,7 +3,7 @@
 What Lantai does today, what comes next, and what was set aside. The design of what exists is in
 [SPEC.md](SPEC.md); the formats of each agent are in [ADAPTERS.md](ADAPTERS.md).
 
-## Where it stands (0.8.0)
+## Where it stands (0.9.0)
 
 - **Sources:** Claude Code, Codex CLI, Antigravity, DeepSeek Harness, WorkBuddy and OpenCode 1.x,
   read into one versioned IR, with a compatibility check per source; agents are named by open
@@ -16,7 +16,8 @@ What Lantai does today, what comes next, and what was set aside. The design of w
   built in. Reasoning effort and temperature per alias; digests and reports record which model
   wrote them and when. Common failures are explained.
 - **Evening review:** a day's sessions laid out by project, assignment rules and suggestions,
-  ignoring sessions, batch operations across days, a configurable day boundary.
+  ignoring sessions, batch operations across days, a configurable day boundary; agent replies in
+  the session drawer rendered as Markdown or shown raw.
 - **Reports:** daily, weekly and monthly reports as multi-level outlines with checked anchors,
   each task led by what was decided, found out or produced, its points ordered by importance;
   digests that separate decisions, findings and changes; cached digests (kept per report
@@ -28,9 +29,10 @@ What Lantai does today, what comes next, and what was set aside. The design of w
   marks where a person edited the model's text; source filter (both, agent only, human only);
   copy as Markdown.
 - **Around it:** project pages at daily, weekly or monthly granularity, a statistics dashboard
-  (including token use), search over reports and session text, colour themes (camouflage
-  included), backup and restore, database upgrades that ask first and back up before migrating, a
-  universal macOS app with the `aj` CLI inside, opt-in update checks.
+  (including token use), search over reports and session text, colour theme families with a
+  light and a dark member each and an Auto mode that follows the system, backup and restore,
+  database upgrades that ask first and back up before migrating, a universal macOS app with the
+  `aj` CLI inside, opt-in update checks.
 
 ## Next
 
