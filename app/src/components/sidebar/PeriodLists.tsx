@@ -3,7 +3,7 @@
 import type { ReportBatch } from "../../hooks/useReportBatch";
 import { useT } from "../../i18n";
 import type { GenStage, MonthOverview, WeekOverview } from "../../types";
-import { formatMinutes } from "./dates";
+import { formatMinutes } from "../../dates";
 import { ReportList } from "./ReportList";
 
 interface ListProps {

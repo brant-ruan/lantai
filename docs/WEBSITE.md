@@ -83,7 +83,8 @@ The hero demo imitates the desktop app's layout with made-up data and can be cli
 - Four fictional projects and five agents; a `schedule` says what happened each day, and sessions,
   turns, daily and weekly reports are derived from it; the monthly report is hand-written. Human
   notes are in `notes`. The calendar is fixed to one month.
-- It supports the views, tabs, toolbar and source filter, folding, anchors opening the drawer,
+- It supports the views, tabs, toolbar and source filter, folding, anchors opening the drawer
+  (with its Preview / Raw switch for agent replies; Preview renders inline code only),
   reassigning and ignoring followed by Update, generation progress, draft / final, editing, the
   project page, statistics, and sidebar report batches in all three period lists. Version
   history, export and settings do nothing.

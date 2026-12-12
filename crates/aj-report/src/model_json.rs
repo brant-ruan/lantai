@@ -8,7 +8,7 @@ use anyhow::{Context, Result};
 use serde::de::DeserializeOwned;
 
 /// The outermost JSON object in model output. Tolerates code fences and extra text around it.
-pub fn extract_json_object(output: &str) -> Result<&str> {
+fn extract_json_object(output: &str) -> Result<&str> {
     let start = output.find('{').context("no JSON object in the output")?;
     let end = output.rfind('}').context("no JSON object in the output")?;
     anyhow::ensure!(end > start, "no complete JSON object in the output");

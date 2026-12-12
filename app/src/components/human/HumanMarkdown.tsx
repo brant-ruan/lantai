@@ -3,7 +3,7 @@
 // 2026-11-20 and weeks like 2026-W47). Headings, tables, HTML and checkboxes stay plain text.
 import React from "react";
 import { AnchorChip, parseAnchorToken, type AnchorClickHandler } from "../../anchors";
-import { api } from "../../api";
+import { WebLink } from "../WebLink";
 
 export interface JournalLinkHandlers {
   onSelectAnchor: AnchorClickHandler;
@@ -15,22 +15,6 @@ const INLINE_RE =
   /(`[^`\n]+`|\*\*[^*\n]+\*\*|~~[^~\n]+~~|\*[^*\s][^*\n]*\*|\[[^\]\n]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"]|\[#?S\d+(?:\.T\d+)?\]|\b\d{4}-\d{2}-\d{2}\b|\b\d{4}-W\d{2}\b)/g;
 const LINK_RE = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/;
 
-function WebLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <a
-      href={href}
-      className="human-link"
-      title={href}
-      onClick={(e) => {
-        e.preventDefault();
-        void api.openWebLink(href);
-      }}
-    >
-      {children}
-    </a>
-  );
-}
-
 function renderInline(text: string, h: JournalLinkHandlers, key: string): React.ReactNode[] {
   return text.split(INLINE_RE).map((part, i) => {
     const k = `${key}-${i}`;
@@ -41,8 +25,8 @@ function renderInline(text: string, h: JournalLinkHandlers, key: string): React.
     if (part.startsWith("~~")) return <del key={k}>{renderInline(part.slice(2, -2), h, k)}</del>;
     if (part.startsWith("*")) return <em key={k}>{renderInline(part.slice(1, -1), h, k)}</em>;
     const link = LINK_RE.exec(part);
-    if (link) return <WebLink key={k} href={link[2]}>{link[1]}</WebLink>;
-    if (part.startsWith("http")) return <WebLink key={k} href={part}>{part}</WebLink>;
+    if (link) return <WebLink key={k} href={link[2]} className="human-link">{link[1]}</WebLink>;
+    if (part.startsWith("http")) return <WebLink key={k} href={part} className="human-link">{part}</WebLink>;
     const anchors = parseAnchorToken(part);
     if (anchors) {
       return (

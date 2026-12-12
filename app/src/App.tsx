@@ -10,7 +10,7 @@ import { useResizableValue } from "./components/Resizable";
 import { resetReportWidth } from "./hooks/useReportWidth";
 import { SettingsModal } from "./components/settings/SettingsModal";
 import { Sidebar } from "./components/Sidebar";
-import { weekMonth } from "./components/sidebar/dates";
+import { weekMonth } from "./dates";
 import { SliceDrawer } from "./components/slices/SliceDrawer";
 import { SliceList } from "./components/slices/SliceList";
 import { StatsView } from "./components/stats/StatsView";
