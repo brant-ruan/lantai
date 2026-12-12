@@ -340,7 +340,10 @@ What the code does not make obvious. The design behind each is in the spec.
 - **Adapters** need fixtures and golden tests for their parsing behaviour.
 - **Versioning** (details in [docs/RELEASING.md](docs/RELEASING.md)): semantic versioning, single
   source in `[workspace.package] version` of the root `Cargo.toml` (`tauri.conf.json` and
-  `package.json` carry none). Never edit the version by hand; release with
+  `package.json` carry none). Before 1.0 a release bumps the patch number by default, even with
+  new features or breaking changes; the minor number moves only when the owner chooses. When the
+  owner asks for a release, propose two or three candidate versions with reasons and a
+  recommendation, and let the owner pick. Never edit the version by hand; release with
   `scripts/release.sh <version>`. User-visible changes add an entry under `## [Unreleased]` in
   `CHANGELOG.md`; bumping `IR_VERSION` or `SCHEMA_VERSION` updates that section's "IR x · Schema
   y" line and adds what users must do under Breaking.

@@ -2,9 +2,9 @@
 
 All notable changes to Lantai are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html). While Lantai is at `0.x`, a minor
-release may include breaking changes; those are always listed under **Breaking**, together with
-what, if anything, you need to do.
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). While Lantai is at `0.x`, any
+release may include breaking changes, a patch release too; those are always listed under
+**Breaking**, together with what, if anything, you need to do.
 
 Each release also notes the internal format versions it ships with, so you can tell whether
 stored data or exported IR is affected:

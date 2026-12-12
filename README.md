@@ -369,7 +369,7 @@ Lantai is a Rust workspace with a thin Tauri + React shell. Each agent's log for
 
 ## Versioning
 
-Lantai follows [Semantic Versioning](https://semver.org), and releases are tagged `vX.Y.Z`. Until `1.0.0`, a minor release may contain breaking changes; the [changelog](CHANGELOG.md) lists them under **Breaking**. See [docs/RELEASING.md](docs/RELEASING.md) for the policy and release steps.
+Lantai follows [Semantic Versioning](https://semver.org), and releases are tagged `vX.Y.Z`. Until `1.0.0`, any release may contain breaking changes, a patch release too; the [changelog](CHANGELOG.md) lists them under **Breaking**. See [docs/RELEASING.md](docs/RELEASING.md) for the policy and release steps.
 
 ## Why I built it
 
