@@ -5,6 +5,7 @@
 
 use crate::error::CmdResult;
 use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::menu::{
     Menu, MenuEvent, MenuItem, Submenu, SubmenuBuilder, HELP_SUBMENU_ID, WINDOW_SUBMENU_ID,
 };
@@ -17,15 +18,23 @@ const ID_ABOUT: &str = "app.about";
 const ID_CHECK_UPDATES: &str = "app.check-updates";
 const ID_SETTINGS: &str = "app.settings";
 const ID_SHOW_MAIN_WINDOW: &str = "window.show-main";
+const ID_VIEW_MENU: &str = "view";
+const ID_NEXT_CARD: &str = "view.next-card";
+const ID_PREVIOUS_CARD: &str = "view.previous-card";
+
+/// Whether Next Card / Previous Card are enabled: only while the year in review is open.
+/// Kept here so a rebuilt menu (new labels) keeps the state.
+static YEAR_CARD_KEYS: AtomicBool = AtomicBool::new(false);
 
 /// View menu entries: (menu id, view mode sent to the frontend, accelerator).
-const VIEW_ITEMS: [(&str, &str, &str); 7] = [
+const VIEW_ITEMS: [(&str, &str, &str); 8] = [
     ("view.daily", "daily", "CmdOrCtrl+1"),
     ("view.weekly", "weekly", "CmdOrCtrl+2"),
     ("view.monthly", "monthly", "CmdOrCtrl+3"),
     ("view.quarterly", "quarterly", "CmdOrCtrl+4"),
     ("view.projects", "projects", "CmdOrCtrl+5"),
     ("view.stats", "stats", "CmdOrCtrl+6"),
+    ("view.year", "year", "CmdOrCtrl+7"),
     ("view.search", "search", "CmdOrCtrl+F"),
 ];
 
@@ -33,7 +42,13 @@ const VIEW_ITEMS: [(&str, &str, &str); 7] = [
 #[derive(Clone, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 enum MenuAction {
-    View { mode: &'static str },
+    View {
+        mode: &'static str,
+    },
+    /// Move between the year in review's cards: 1 for the next, -1 for the previous.
+    YearCard {
+        step: i8,
+    },
     Settings,
     About,
     CheckUpdates,
@@ -67,6 +82,9 @@ pub struct MenuLabels {
     pub quarterly: String,
     pub projects: String,
     pub statistics: String,
+    pub year_in_review: String,
+    pub next_card: String,
+    pub previous_card: String,
     pub search: String,
     pub full_screen: String,
     pub window: String,
@@ -104,6 +122,9 @@ impl Default for MenuLabels {
             quarterly: s("Quarterly"),
             projects: s("Projects"),
             statistics: s("Statistics"),
+            year_in_review: s("Year in Review"),
+            next_card: s("Next Card"),
+            previous_card: s("Previous Card"),
             search: s("Search"),
             full_screen: s("Enter Full Screen"),
             window: s("Window"),
@@ -179,13 +200,30 @@ pub fn build_with<R: Runtime>(app: &AppHandle<R>, l: &MenuLabels) -> tauri::Resu
         &l.quarterly,
         &l.projects,
         &l.statistics,
+        &l.year_in_review,
         &l.search,
     ];
-    let mut view_builder = SubmenuBuilder::new(app, &l.view);
+    let mut view_builder = SubmenuBuilder::with_id(app, ID_VIEW_MENU, &l.view);
     for ((id, _, accel), label) in VIEW_ITEMS.iter().zip(view_labels) {
         view_builder = view_builder.item(&MenuItem::with_id(app, *id, label, true, Some(*accel))?);
     }
+    let cards = YEAR_CARD_KEYS.load(Ordering::Relaxed);
     let view_menu = view_builder
+        .separator()
+        .item(&MenuItem::with_id(
+            app,
+            ID_NEXT_CARD,
+            &l.next_card,
+            cards,
+            Some("CmdOrCtrl+]"),
+        )?)
+        .item(&MenuItem::with_id(
+            app,
+            ID_PREVIOUS_CARD,
+            &l.previous_card,
+            cards,
+            Some("CmdOrCtrl+["),
+        )?)
         .separator()
         .fullscreen_with_text(&l.full_screen)
         .build()?;
@@ -224,6 +262,26 @@ pub fn set_menu_labels(app: AppHandle, labels: MenuLabels) -> CmdResult<()> {
     Ok(())
 }
 
+/// Enable or disable Next Card / Previous Card; the year in review calls this when it opens
+/// and closes.
+#[tauri::command]
+pub fn set_year_card_keys(app: AppHandle, enabled: bool) -> CmdResult<()> {
+    YEAR_CARD_KEYS.store(enabled, Ordering::Relaxed);
+    let Some(view) = app
+        .menu()
+        .and_then(|m| m.get(ID_VIEW_MENU))
+        .and_then(|i| i.as_submenu().cloned())
+    else {
+        return Ok(());
+    };
+    for id in [ID_NEXT_CARD, ID_PREVIOUS_CARD] {
+        if let Some(item) = view.get(id).and_then(|i| i.as_menuitem().cloned()) {
+            item.set_enabled(enabled).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
 /// Handle a click on one of our own items. Every action brings the main window back first,
 /// since the menu bar stays usable after Cmd+W has hidden it.
 pub fn handle_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
@@ -233,6 +291,8 @@ pub fn handle_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
         ID_SETTINGS => Some(MenuAction::Settings),
         ID_ABOUT => Some(MenuAction::About),
         ID_CHECK_UPDATES => Some(MenuAction::CheckUpdates),
+        ID_NEXT_CARD => Some(MenuAction::YearCard { step: 1 }),
+        ID_PREVIOUS_CARD => Some(MenuAction::YearCard { step: -1 }),
         _ => match VIEW_ITEMS.iter().find(|(item_id, ..)| *item_id == id) {
             Some((_, mode, ..)) => Some(MenuAction::View { mode }),
             None => return,

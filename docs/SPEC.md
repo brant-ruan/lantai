@@ -531,6 +531,7 @@ See `aj --help` for arguments:
 aj scan                               incremental scan
 aj reslice                            reslice everything after a day boundary change
 aj days / sessions --date …           active dates / a day's slices
+aj year [YEAR]                        the year in numbers
 aj show <session|S12>                 replay a session or slice in the terminal
 aj digest <S12> [--lang L]            the dehydrated text sent to the model and the cached digest
 aj search <terms…>                    search reports and session text
@@ -1100,7 +1101,8 @@ It has two parts that ship and work separately:
 2. **The year's narrative**, written by a model from the year's monthly reports, generated on
    request and stored as a yearly report (`aj-report/src/yearly/`).
 
-Without the narrative the page still opens, with placeholders that offer to generate it.
+Without the narrative the page still opens, with placeholders that offer to generate it, and
+one card listing every project's numbers in place of the project cards.
 
 ### What counts
 
@@ -1271,8 +1273,10 @@ rules, a folio on each card ("3 / 10"). Every card is a solid colour; the cards 
 light: the number cards (1–5) are deep, the narrative from the chronicle on is light, the closing
 is the lightest with an accent mark. The colours are mixed from the theme's own variables with
 `color-mix()` (`--text`, `--bg`, `--surface`, `--accent`, `--series-*`), so every theme works
-without new tokens and no texture or gradient is added. The heat map uses shades of the text
-colour, the busiest day ringed in the accent; days before the data starts are empty outlines.
+without new tokens and no texture or gradient is added. The heat map uses shades of the card's
+text colour, the busiest day ringed in the theme's calendar highlight (`--cal-select`, which
+stands out on deep cards where the accent does not); days before the data starts are empty
+outlines.
 Lantai themes add a cinnabar seal with the year's sexagenary name on the cover. Motion is slow and
 steady (600–900 ms, eased, nothing bounces or flashes), numbers count up once, and with reduced
 motion everything is still.

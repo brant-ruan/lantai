@@ -1,5 +1,5 @@
-// Carries out actions from the native menu bar (View > Daily … Statistics with Cmd+1…5,
-// Lantai > Settings… with Cmd+, About Lantai and Check for Updates…). The menu and its shortcuts are defined in
+// Carries out actions from the native menu bar (View > Daily … Year in Review with Cmd+1…7,
+// Next Card / Previous Card, Lantai > Settings… with Cmd+, About Lantai and Check for Updates…). The menu and its shortcuts are defined in
 // the Tauri backend (`menu.rs`), which forwards clicks as `menu-action` events.
 import { useEffect, useRef } from "react";
 import { api } from "../api";
@@ -12,6 +12,8 @@ interface MenuActionHandlers {
   closeSettings: () => void;
   /** Check for a new release now (a manual check reports its result either way). */
   checkUpdates: () => void;
+  /** Move between the year in review's cards. */
+  yearCard: (step: 1 | -1) => void;
 }
 
 export function useMenuActions(handlers: MenuActionHandlers) {
@@ -26,6 +28,9 @@ export function useMenuActions(handlers: MenuActionHandlers) {
           // The modal would hide the switch, so leave it first.
           h.closeSettings();
           h.setViewMode(action.mode);
+          break;
+        case "yearCard":
+          h.yearCard(action.step);
           break;
         case "settings":
           h.openSettings();

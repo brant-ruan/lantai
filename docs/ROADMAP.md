@@ -43,9 +43,7 @@ What Lantai does today, what comes next, and what was set aside. The design of w
 
 Designed in [SPEC.md](SPEC.md#year-in-review). In two phases:
 
-1. **The year in numbers:** `YearStats`, the page with its year selector, cards 1, 2, 4 and 5
-   and the closing in its numbers-only form, placeholders for the narrative cards, the entries
-   (menu, monthly view, statistics page, December notice), `aj year`.
+1. **The year in numbers:** done (`YearStats`, the page, the entries, `aj year`).
 2. **The narrative:** `aj-report/src/yearly/` (the two steps, `yearly_project`, `yearly_rules`
    and the yearly prompts in every report language), month anchors, staleness, Update,
    Regenerate and Another motto, the narrative cards, `aj report yearly`, export.

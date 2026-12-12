@@ -7,7 +7,7 @@ use anyhow::Result;
 use chrono::{DateTime, Utc};
 use rusqlite::params;
 
-use crate::sql::{agent_at, SLICE_INCLUDED, SLICE_PROJECT};
+use crate::sql::{agent_at, parse_ts, SLICE_INCLUDED, SLICE_PROJECT};
 use crate::Store;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -44,6 +44,45 @@ pub struct ToolAggregateRow {
     pub added: u64,
     pub removed: u64,
 }
+
+/// Tool call totals of one (effective project, tool kind) group; `None` is unassigned.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProjectToolAggregateRow {
+    pub project_id: Option<i64>,
+    pub tools: ToolAggregateRow,
+}
+
+/// Reads a [`ToolAggregateRow`] from five columns starting at `at`: kind, calls, errors,
+/// lines added, lines removed.
+fn tool_row(r: &rusqlite::Row, at: usize) -> rusqlite::Result<ToolAggregateRow> {
+    let kind_raw: Option<String> = r.get(at)?;
+    let count = |i: usize| r.get::<_, i64>(at + i).map(|v| v.max(0) as u64);
+    Ok(ToolAggregateRow {
+        tool_kind: ToolKind::parse(kind_raw.as_deref().unwrap_or_default()),
+        calls: count(1)?,
+        errors: count(2)?,
+        added: count(3)?,
+        removed: count(4)?,
+    })
+}
+
+/// The tool columns [`tool_row`] reads, over `turn_items ti`.
+const TOOL_COLS: &str = "ti.tool_kind,
+                    COUNT(*),
+                    COALESCE(SUM(CASE WHEN ti.is_error = 1 THEN 1 ELSE 0 END), 0),
+                    COALESCE(SUM(COALESCE(ti.added, 0)), 0),
+                    COALESCE(SUM(COALESCE(ti.removed, 0)), 0)";
+
+/// Tool items reached through their turn's slice, filtered by date range and ignore state.
+const TOOL_FROM: &str = "FROM turn_items ti
+             JOIN turns t ON t.id = ti.turn_id
+             JOIN session_daily_slices sds
+               ON sds.session_id = t.session_id
+              AND t.turn_index BETWEEN sds.start_turn_index AND sds.end_turn_index
+             JOIN sessions s ON s.id = sds.session_id
+             WHERE ti.item_type = 'tool'
+               AND (?1 IS NULL OR sds.local_date >= ?1)
+               AND (?2 IS NULL OR sds.local_date <= ?2)";
 
 impl Store {
     /// Load slices in `[since_date, until_date]` for statistics aggregation.
@@ -169,37 +208,51 @@ impl Store {
         include_ignored: bool,
     ) -> Result<Vec<ToolAggregateRow>> {
         let mut stmt = self.conn.prepare(&format!(
-            "SELECT ti.tool_kind,
-                    COUNT(*),
-                    COALESCE(SUM(CASE WHEN ti.is_error = 1 THEN 1 ELSE 0 END), 0),
-                    COALESCE(SUM(COALESCE(ti.added, 0)), 0),
-                    COALESCE(SUM(COALESCE(ti.removed, 0)), 0)
-             FROM turn_items ti
-             JOIN turns t ON t.id = ti.turn_id
-             JOIN session_daily_slices sds
-               ON sds.session_id = t.session_id
-              AND t.turn_index BETWEEN sds.start_turn_index AND sds.end_turn_index
-             JOIN sessions s ON s.id = sds.session_id
-             WHERE ti.item_type = 'tool'
-               AND (?1 IS NULL OR sds.local_date >= ?1)
-               AND (?2 IS NULL OR sds.local_date <= ?2)
+            "SELECT {TOOL_COLS}
+             {TOOL_FROM}
                AND (?3 != 0 OR {SLICE_INCLUDED})
              GROUP BY ti.tool_kind",
         ))?;
         let rows = stmt
             .query_map(
                 params![since_date, until_date, i32::from(include_ignored)],
-                |r| {
-                    let kind_raw: Option<String> = r.get(0)?;
-                    Ok(ToolAggregateRow {
-                        tool_kind: ToolKind::parse(kind_raw.as_deref().unwrap_or_default()),
-                        calls: r.get::<_, i64>(1)?.max(0) as u64,
-                        errors: r.get::<_, i64>(2)?.max(0) as u64,
-                        added: r.get::<_, i64>(3)?.max(0) as u64,
-                        removed: r.get::<_, i64>(4)?.max(0) as u64,
-                    })
-                },
+                |r| tool_row(r, 0),
             )?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+
+    /// Tool call totals per effective project and [`ToolKind`] across the slices in
+    /// `[since_date, until_date]` that take part in reports.
+    pub fn stats_project_tool_aggregates(
+        &self,
+        since_date: &str,
+        until_date: &str,
+    ) -> Result<Vec<ProjectToolAggregateRow>> {
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {SLICE_PROJECT}, {TOOL_COLS}
+             {TOOL_FROM}
+               AND {SLICE_INCLUDED}
+             GROUP BY {SLICE_PROJECT}, ti.tool_kind",
+        ))?;
+        let rows = stmt
+            .query_map(params![since_date, until_date], |r| {
+                Ok(ProjectToolAggregateRow {
+                    project_id: r.get(0)?,
+                    tools: tool_row(r, 1)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+
+    /// When each project was created, by ID.
+    pub fn project_created_at(&self) -> Result<Vec<(i64, DateTime<Utc>)>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, created_at FROM logical_projects ORDER BY id")?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get(0)?, parse_ts(&r.get::<_, String>(1)?)?)))?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(rows)
     }

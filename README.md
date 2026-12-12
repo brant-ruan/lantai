@@ -270,6 +270,7 @@ aj report daily      # write today's report
 aj scan                          Scan sessions incrementally and ingest them
 aj reslice                       Recompute daily slices after changing the day boundary
 aj days                          List recent days that have activity
+aj year [2026]                   Print the year in numbers
 aj sessions [--date 2026-11-16]  List the slices of a day, grouped by project
 aj show <session | S12>          Replay a session or slice in the terminal
 aj digest S12 [--lang en]        Show what is sent to the model and the cached digest

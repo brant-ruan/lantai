@@ -59,6 +59,8 @@ import type {
   SliceDetail,
   StatsRangeKey,
   StatsReport,
+  YearStats,
+  YearsResponse,
   SearchParams,
   SearchResults,
   StoredDigest,
@@ -344,6 +346,10 @@ export const api = {
     invoke<string | null>("pick_export_directory", {
       defaultDir: defaultDir ?? null,
     }),
+  listYears: () => invoke<YearsResponse>("list_years"),
+  getYearStats: (year: number) => invoke<YearStats>("get_year_stats", { year }),
+  /** Enable View > Next Card / Previous Card while the year in review is open. */
+  setYearCardKeys: (enabled: boolean) => invoke<void>("set_year_card_keys", { enabled }),
   getStats: (range: StatsRangeKey, includeIgnored?: boolean) =>
     invoke<StatsReport>("get_stats", {
       range,

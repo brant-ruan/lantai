@@ -1,0 +1,526 @@
+/* The year in review: a full-workspace page of cards, one per screen. Every card is a solid
+   colour mixed from the theme's own variables; number cards are deep, narrative cards light,
+   the closing lightest. `light-dark()` follows each theme's color-scheme. */
+
+.year-page {
+  --yr-deep: light-dark(
+    color-mix(in srgb, var(--text) 90%, var(--accent)),
+    color-mix(in srgb, var(--bg) 88%, var(--accent))
+  );
+  --yr-deep-fg: light-dark(var(--bg), var(--text));
+  --yr-light: light-dark(
+    color-mix(in srgb, var(--bg) 55%, var(--surface)),
+    color-mix(in srgb, var(--surface) 92%, var(--text))
+  );
+  --yr-lightest: light-dark(var(--surface), color-mix(in srgb, var(--surface) 84%, var(--text)));
+  --yr-ease: cubic-bezier(0.22, 0.7, 0.2, 1);
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--yr-deep);
+}
+
+.year-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.year-header-title {
+  margin: 0;
+  font-family: var(--heading-font);
+  font-size: 15px;
+  font-weight: 600;
+}
+.year-close {
+  font-size: 14px;
+}
+.year-selector {
+  display: flex;
+  gap: 2px;
+  margin-left: 8px;
+}
+.year-selector button {
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--muted);
+  padding: 2px 10px;
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.year-selector button.active {
+  border-color: var(--border);
+  background: var(--bg);
+  color: var(--text);
+}
+.year-loading {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.year-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+}
+.year-scroll > .empty-state {
+  color: var(--yr-deep-fg);
+}
+
+/* ---- Cards ---- */
+
+.year-card {
+  --c-bg: var(--yr-deep);
+  --c-fg: var(--yr-deep-fg);
+  /* The calendar's highlight colour stands out on deep cards in every theme. */
+  --c-accent: var(--cal-select);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 420px;
+  scroll-snap-align: start;
+  background: var(--c-bg);
+  color: var(--c-fg);
+  overflow: hidden;
+}
+/* The number cards lighten a little, card by card. */
+.year-card--deep[data-card="1"] { --c-bg: color-mix(in srgb, var(--yr-deep) 96%, var(--yr-light)); }
+.year-card--deep[data-card="2"] { --c-bg: color-mix(in srgb, var(--yr-deep) 93%, var(--yr-light)); }
+.year-card--deep[data-card="3"] { --c-bg: color-mix(in srgb, var(--yr-deep) 90%, var(--yr-light)); }
+.year-card--deep[data-card="4"] { --c-bg: color-mix(in srgb, var(--yr-deep) 87%, var(--yr-light)); }
+.year-card--light {
+  --c-bg: var(--yr-light);
+  --c-fg: var(--text);
+  --c-accent: var(--accent);
+}
+.year-card--lightest {
+  --c-bg: var(--yr-lightest);
+  --c-fg: var(--text);
+  --c-accent: var(--accent);
+}
+.year-card {
+  --c-muted: color-mix(in srgb, var(--c-fg) 62%, var(--c-bg));
+  --c-rule: color-mix(in srgb, var(--c-fg) 18%, var(--c-bg));
+}
+
+.year-card-inner {
+  width: min(900px, 84%);
+  opacity: 0;
+  transform: translateY(14px);
+  /* Keeps the layer after the fade: WebKit otherwise leaves parts unpainted when it ends. */
+  will-change: opacity, transform;
+  transition:
+    opacity 800ms var(--yr-ease),
+    transform 800ms var(--yr-ease);
+}
+.year-card.is-seen .year-card-inner {
+  opacity: 1;
+  transform: none;
+}
+
+.year-card-label {
+  margin: 0 0 36px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--c-rule);
+  font-family: var(--heading-font);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: var(--c-muted);
+}
+.year-sub-label {
+  margin: 0 0 14px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--c-muted);
+}
+.year-folio {
+  position: absolute;
+  right: 28px;
+  bottom: 22px;
+  font-family: var(--heading-font);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-muted);
+}
+.year-muted {
+  color: var(--c-muted);
+  font-size: 13px;
+}
+
+/* ---- Numerals ---- */
+
+.year-big {
+  font-family: var(--heading-font);
+  font-size: clamp(36px, 5vw, 64px);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.year-big-unit {
+  margin-left: 6px;
+  font-size: 0.36em;
+  letter-spacing: 0.04em;
+  color: var(--c-muted);
+}
+.year-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 40px 48px;
+}
+.year-figure-label {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--c-muted);
+}
+.year-figure-sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--c-muted);
+}
+.year-lines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  font-family: var(--heading-font);
+  font-size: clamp(22px, 2.6vw, 34px);
+}
+.year-lines .year-big {
+  font-size: inherit;
+}
+.year-lines-removed {
+  color: var(--c-muted);
+}
+
+/* ---- Cover ---- */
+
+.year-cover-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 28px;
+}
+.year-cover-year {
+  font-family: var(--heading-font);
+  font-size: clamp(96px, 15vw, 200px);
+  font-weight: 400;
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+  font-variant-numeric: lining-nums;
+}
+.year-cover-title {
+  margin-top: 18px;
+  font-family: var(--heading-font);
+  font-size: clamp(20px, 2.4vw, 30px);
+  letter-spacing: 0.12em;
+}
+.year-cover-rule {
+  width: 72px;
+  height: 1px;
+  margin: 32px 0 18px;
+  background: var(--c-fg);
+  opacity: 0.5;
+}
+.year-cover-coverage {
+  display: flex;
+  gap: 18px;
+  font-size: 13px;
+  color: var(--c-muted);
+}
+.year-seal {
+  display: none;
+}
+/* The Lantai themes stamp the year's sexagenary name in cinnabar. */
+:root[data-theme="lantai-paper"] .year-seal,
+:root[data-theme="lantai-ink"] .year-seal {
+  display: flex;
+  flex: none;
+  margin-top: 14px;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  padding: 4px;
+  border-radius: var(--r-4);
+  background: #b03a2e;
+  color: #f8f1e4;
+  font-family: var(--serif);
+  font-size: 22px;
+  line-height: 1.05;
+  writing-mode: vertical-rl;
+  letter-spacing: 0.08em;
+}
+
+/* ---- Rhythm ---- */
+
+.year-heat-months,
+.year-heat-grid {
+  display: grid;
+  gap: 3px;
+}
+.year-heat-months {
+  margin-bottom: 6px;
+  font-size: 11px;
+  color: var(--c-muted);
+}
+.year-heat-months span {
+  white-space: nowrap;
+}
+.year-heat-grid {
+  grid-template-rows: repeat(7, auto);
+}
+.year-heat-cell {
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--c-fg) 7%, transparent);
+}
+.year-heat-cell.level-1 { background: color-mix(in srgb, var(--c-fg) 24%, transparent); }
+.year-heat-cell.level-2 { background: color-mix(in srgb, var(--c-fg) 44%, transparent); }
+.year-heat-cell.level-3 { background: color-mix(in srgb, var(--c-fg) 66%, transparent); }
+.year-heat-cell.level-4 { background: color-mix(in srgb, var(--c-fg) 90%, transparent); }
+.year-heat-cell.before {
+  background: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-fg) 16%, transparent);
+}
+.year-heat-cell.outside {
+  visibility: hidden;
+}
+.year-heat-cell.busiest {
+  box-shadow: 0 0 0 2px var(--c-accent);
+}
+
+.year-rhythm-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px 64px;
+  margin: 32px 0 28px;
+}
+.year-fact-label {
+  font-size: 12px;
+  color: var(--c-muted);
+}
+.year-fact-value {
+  margin-top: 6px;
+  font-family: var(--heading-font);
+  font-size: clamp(22px, 2.6vw, 32px);
+  line-height: 1.1;
+}
+.year-fact-sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--c-muted);
+}
+.year-link {
+  display: block;
+  padding: 0;
+  border: none;
+  border-bottom: 1px solid var(--c-rule);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.year-link:hover {
+  border-bottom-color: var(--c-accent);
+}
+
+.year-months {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 10px;
+  height: 120px;
+}
+.year-month {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+}
+.year-month-bar {
+  display: flex;
+  flex-direction: column-reverse;
+  flex: 1;
+  width: 60%;
+  min-height: 0;
+  border-bottom: 1px solid var(--c-rule);
+}
+.year-month-label {
+  font-size: 11px;
+  color: var(--c-muted);
+}
+.year-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--c-muted);
+}
+.year-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.year-legend li span {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+/* ---- Agents and models ---- */
+
+.year-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+}
+.year-share-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.year-share-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 11em) 1fr 3.2em;
+  align-items: center;
+  gap: 12px;
+}
+.year-share-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.year-share-bar {
+  height: 4px;
+  background: color-mix(in srgb, var(--c-fg) 10%, transparent);
+}
+.year-share-bar span {
+  display: block;
+  height: 100%;
+  background: color-mix(in srgb, var(--c-fg) 75%, transparent);
+}
+.year-share-pct {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-muted);
+}
+.year-token-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px 72px;
+  margin-top: 44px;
+  padding-top: 28px;
+  border-top: 1px solid var(--c-rule);
+}
+
+/* ---- Projects ---- */
+
+.year-projects {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.year-projects li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.5em 9em auto;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--c-rule);
+}
+.year-project-name {
+  overflow: hidden;
+  font-family: var(--heading-font);
+  font-size: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.year-project-time {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.year-project-meta {
+  font-size: 12px;
+  color: var(--c-muted);
+}
+.year-project-months {
+  display: grid;
+  grid-template-columns: repeat(12, 8px);
+  gap: 3px;
+}
+.year-project-months span {
+  height: 8px;
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 1px var(--c-rule);
+}
+.year-project-months span.on {
+  background: color-mix(in srgb, var(--c-fg) 70%, transparent);
+  box-shadow: none;
+}
+
+/* ---- Narrative placeholders ---- */
+
+.year-placeholder-hint {
+  max-width: 34em;
+  margin: 0;
+  font-family: var(--heading-font);
+  font-size: clamp(18px, 2vw, 24px);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.year-placeholder-note {
+  margin: 24px 0 0;
+  font-size: 13px;
+  color: var(--c-muted);
+}
+
+/* ---- Closing ---- */
+
+.year-closing-mark {
+  width: 40px;
+  height: 3px;
+  margin-bottom: 28px;
+  background: var(--c-accent);
+}
+.year-closing-text {
+  max-width: 28em;
+  margin: 0;
+  font-family: var(--heading-font);
+  font-size: clamp(22px, 2.6vw, 32px);
+  line-height: 1.55;
+  text-wrap: balance;
+  /* Break at spaces and punctuation only, so "495 小时" stays whole. */
+  word-break: keep-all;
+}
+.year-closing-stays {
+  margin: 36px 0 0;
+  font-size: 12px;
+  color: var(--c-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .year-card-inner {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

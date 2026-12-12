@@ -118,9 +118,9 @@ files.
 
 The desktop app (`app/`, Tauri v2 + React): `App.tsx` only composes views and cross-view actions;
 view state lives in `app/src/hooks/` (`useAppMetadata` for the lists every view shares,
-`usePeriodView` for day, week and month, `useProjectView`, `useStatsView`, …). `components/` keeps
+`usePeriodView` for day, week and month, `useProjectView`, `useStatsView`, `useYearView`, …). `components/` keeps
 shared widgets at the top and groups the rest by area (`sidebar/`, `slices/`, `report/`, `project/`,
-`human/`, `stats/`, `settings/` with `settings/models/`). `storage.ts` wraps `localStorage`,
+`human/`, `stats/`, `year/`, `settings/` with `settings/models/`). `storage.ts` wraps `localStorage`,
 `errors.ts` turns errors into text, `dates.ts` holds the pure date helpers every area shares, and
 `components/WebLink.tsx` is the only way a link from a note or a session opens; styles are per area in `styles/`, imported in cascade order by
 `styles/index.css`. The website (`website/`) is described in [docs/WEBSITE.md](docs/WEBSITE.md).
@@ -267,7 +267,19 @@ What the code does not make obvious. The design behind each is in the spec.
   that cannot be accelerators without breaking text editing: the note marquee (see "Human
   journal") and Up / Down in the sidebar period lists (`components/sidebar/ReportList.tsx`,
   stepping in `listStep.ts`), handled only on the focused `.days-list`, which a row click focuses
-  because WebKit does not focus clicked buttons.
+  because WebKit does not focus clicked buttons. View → Next Card / Previous Card are enabled
+  only while the year in review is open (`set_year_card_keys`); the state lives in a static in
+  `menu.rs` so rebuilding the menu for new labels keeps it.
+- **Year in review:** the numbers are `aj_core::stats::YearStats` (pure `compute_year_stats`,
+  sharing the statistics helpers in `stats/mod.rs`); only included slices count, and per-project
+  lines come from `Store::stats_project_tool_aggregates`. The page (`components/year/`,
+  `styles/year.css`) replaces the sidebar and main area; its card colours are `color-mix()` of
+  theme variables chosen with `light-dark()`, so a new theme needs nothing for it. Two WebKit
+  traps, both invisible in Chrome: IntersectionObserver with the scroll box as root stops firing
+  after scrolling (the current card is read from `scrollTop`), and a fading card loses parts of
+  its paint when its layer is dropped (hence `will-change`). The sexagenary
+  stems and branches for the Lantai themes' seal are in the locale files (the only source files
+  allowed Chinese).
 - **Themes:** a theme is a block of variables in `styles/tokens.css` plus an entry in `themes.ts`
   and a subtitle in each locale. Every family has exactly one light and one dark member
   (`themeFamilies` throws otherwise), because "Auto" in settings switches between them with the
@@ -361,7 +373,8 @@ What the code does not make obvious. The design behind each is in the spec.
   this), assignment menus (`projectOptions.ts`), project page ranges
   (`components/project/projectRange.ts`), stepping through the sidebar lists
   (`components/sidebar/listStep.ts`), theme families and Auto (`themes.ts`) and which generation
-  warnings show (`components/report/generationWarnings.ts`). Logic worth a test moves into a pure module first.
+  warnings show (`components/report/generationWarnings.ts`) and the year in review's layout
+  (`components/year/yearLayout.ts`). Logic worth a test moves into a pure module first.
 - **Tauri commands** that touch the database or call a model are `#[tauri::command(async)]` or
   `async fn`: synchronous commands run on the main thread in Tauri v2, and a query or a wait on the
   write lock (`busy_timeout` of 15 seconds) would freeze the UI. Only commands that need the main

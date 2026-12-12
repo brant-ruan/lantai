@@ -5,8 +5,12 @@
 //! and token usage (see [`tokens`]).
 
 mod tokens;
+mod year;
 
 pub use tokens::{TokenAgentStat, TokenModelStat, TokenStats};
+pub use year::{
+    default_year, load_year_stats, years_offered, YearMonth, YearProject, YearRun, YearStats,
+};
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -182,7 +186,7 @@ pub fn load_stats<Tz: TimeZone>(
 }
 
 type Interval = (DateTime<Utc>, DateTime<Utc>);
-type IntervalsByDay = BTreeMap<NaiveDate, Vec<Interval>>;
+pub(super) type IntervalsByDay = BTreeMap<NaiveDate, Vec<Interval>>;
 type ProjectIntervals = BTreeMap<(Option<i64>, String), IntervalsByDay>;
 
 #[derive(Default)]
@@ -195,11 +199,11 @@ struct ProjectAcc {
 }
 
 #[derive(Default)]
-struct AgentAcc {
-    by_day: IntervalsByDay,
-    sessions: BTreeSet<i64>,
-    turns: u64,
-    files: BTreeSet<String>,
+pub(super) struct AgentAcc {
+    pub(super) by_day: IntervalsByDay,
+    pub(super) sessions: BTreeSet<i64>,
+    pub(super) turns: u64,
+    pub(super) files: BTreeSet<String>,
 }
 
 #[derive(Default)]
@@ -376,7 +380,7 @@ fn add_trend_tokens(
     }
 }
 
-fn canonical_files(slice: &StatsSliceRow) -> BTreeSet<String> {
+pub(super) fn canonical_files(slice: &StatsSliceRow) -> BTreeSet<String> {
     let mut roots: Vec<&str> = Vec::new();
     if let Some(cwd) = slice.detected_cwd.as_deref().filter(|s| !s.is_empty()) {
         roots.push(cwd);
@@ -408,7 +412,7 @@ fn canonical_files(slice: &StatsSliceRow) -> BTreeSet<String> {
         .collect()
 }
 
-fn sum_daily_union_minutes(by_day: &IntervalsByDay) -> i64 {
+pub(super) fn sum_daily_union_minutes(by_day: &IntervalsByDay) -> i64 {
     by_day.values().map(|iv| union_minutes(iv.clone())).sum()
 }
 
@@ -598,7 +602,7 @@ fn build_projects(accs: HashMap<Option<i64>, ProjectAcc>) -> Vec<ProjectStat> {
         .collect()
 }
 
-fn build_agents(accs: HashMap<AgentId, AgentAcc>) -> Vec<AgentStat> {
+pub(super) fn build_agents(accs: HashMap<AgentId, AgentAcc>) -> Vec<AgentStat> {
     let mut rows: Vec<(AgentId, AgentAcc, i64)> = accs
         .into_iter()
         .map(|(agent, acc)| {
@@ -624,7 +628,7 @@ fn build_agents(accs: HashMap<AgentId, AgentAcc>) -> Vec<AgentStat> {
         .collect()
 }
 
-fn build_tools(rows: &[ToolAggregateRow]) -> (u64, u64, u64, Vec<ToolCategoryStat>) {
+pub(super) fn build_tools(rows: &[ToolAggregateRow]) -> (u64, u64, u64, Vec<ToolCategoryStat>) {
     const CATEGORIES: [(&str, &str); 5] = [
         ("code", "Edit & Write"),
         ("shell", "Shell Commands"),
@@ -739,7 +743,7 @@ fn compute_hourly_rhythm<Tz: TimeZone>(
     (hourly, peak_hour, late_night_pct)
 }
 
-fn pct(part: f64, total: f64) -> f64 {
+pub(super) fn pct(part: f64, total: f64) -> f64 {
     if total <= 0.0 {
         0.0
     } else {

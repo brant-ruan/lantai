@@ -14,6 +14,8 @@ import { isLayered, monthQuarter, weekMonth } from "./dates";
 import { SliceDrawer } from "./components/slices/SliceDrawer";
 import { SliceList } from "./components/slices/SliceList";
 import { StatsView } from "./components/stats/StatsView";
+import { YearNotice } from "./components/year/YearNotice";
+import { YearView } from "./components/year/YearView";
 import { SearchView } from "./components/SearchView";
 import { WorkspaceTabs } from "./components/WorkspaceTabs";
 import { useAppMetadata, type MetadataSelections } from "./hooks/useAppMetadata";
@@ -29,6 +31,8 @@ import { useReportJobs } from "./hooks/useReportJobs";
 import { useGenerationWarnings } from "./hooks/useGenerationWarnings";
 import { useSliceDrawer } from "./hooks/useSliceDrawer";
 import { useStatsView } from "./hooks/useStatsView";
+import { useYearNotice } from "./hooks/useYearNotice";
+import { useYearView } from "./hooks/useYearView";
 import { useUpdateCheck } from "./hooks/useUpdateCheck";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { ErrorBanner } from "./components/FailureNote";
@@ -92,6 +96,10 @@ export function App() {
   // The view to go back to when Search is left with Escape.
   const beforeSearchRef = useRef<ViewMode>("daily");
   if (viewMode !== "search") beforeSearchRef.current = viewMode;
+  // The view the year in review's close button goes back to.
+  const beforeYearRef = useRef<ViewMode>("daily");
+  if (viewMode !== "search" && viewMode !== "year") beforeYearRef.current = viewMode;
+  const yearCardStepRef = useRef<((step: 1 | -1) => void) | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("appearance");
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
@@ -109,6 +117,7 @@ export function App() {
     },
     closeSettings,
     checkUpdates: () => void updates.checkNow(true),
+    yearCard: (step) => yearCardStepRef.current?.(step),
   });
   const appearance = useAppearance();
   const drawerSize = useResizableValue("aj-drawer-width", 540, 360, 820);
@@ -170,6 +179,8 @@ export function App() {
   const quarterly = usePeriodView(QUARTERLY_LOADERS, selectedEngineRef, setSelectedEngine);
   const project = useProjectView(today);
   const stats = useStatsView();
+  const year = useYearView();
+  const yearNotice = useYearNotice(today);
   const drawer = useSliceDrawer(runAction);
 
   selections.current = {
@@ -216,6 +227,8 @@ export function App() {
       await stats.refresh(stats.range, stats.includeIgnored);
     } else if (viewMode === "search") {
       await search.refresh();
+    } else if (viewMode === "year") {
+      await year.refresh();
     }
   }, [
     refreshMetadata,
@@ -315,6 +328,14 @@ export function App() {
       void runAction(() => stats.refresh(stats.range, stats.includeIgnored));
     }
   }, [viewMode, stats.range, stats.includeIgnored, stats.refresh, drawer.close, runAction]);
+
+  useEffect(() => {
+    if (viewMode === "year") {
+      setRuleHint(null);
+      drawer.close();
+      void runAction(() => year.refresh());
+    }
+  }, [viewMode, year.refresh, drawer.close, runAction]);
 
   // ---- Navigation -------------------------------------------------------
 
@@ -688,9 +709,24 @@ export function App() {
         />
       );
     }
+    if (viewMode === "year") {
+      return (
+        <YearView
+          years={year.years}
+          year={year.year}
+          data={year.data}
+          loading={year.loading}
+          onSelectYear={(y) => void runAction(() => year.refresh(y))}
+          onOpenDay={(date) => openDay(date)}
+          onClose={() => setViewMode(beforeYearRef.current)}
+          cardStepRef={yearCardStepRef}
+        />
+      );
+    }
     if (viewMode === "stats") {
       return (
         <StatsView
+          onOpenYear={() => setViewMode("year")}
           stats={stats.data}
           loading={stats.loading}
           range={stats.range}
@@ -728,6 +764,7 @@ export function App() {
 
   return (
     <div className="app-shell">
+      {viewMode !== "year" && (
       <Sidebar
         width={SIDEBAR_WIDTH}
         viewMode={viewMode}
@@ -774,9 +811,14 @@ export function App() {
         scanStatus={scanStatus}
         onScan={() => void handleScan()}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenYear={(y) => {
+          setViewMode("year");
+          void runAction(() => year.refresh(y));
+        }}
       />
+      )}
 
-      <div className="pane-divider" aria-hidden />
+      {viewMode !== "year" && <div className="pane-divider" aria-hidden />}
 
       <main className="main-area">
         {updates.banner && (
@@ -784,6 +826,18 @@ export function App() {
             banner={updates.banner}
             onDismiss={updates.dismissBanner}
             onSkip={updates.skipVersion}
+          />
+        )}
+        {yearNotice.year !== null && viewMode !== "year" && (
+          <YearNotice
+            year={yearNotice.year}
+            onOpen={() => {
+              const y = yearNotice.year!;
+              yearNotice.dismiss();
+              setViewMode("year");
+              void runAction(() => year.refresh(y));
+            }}
+            onDismiss={yearNotice.dismiss}
           />
         )}
         {errorMsg && (

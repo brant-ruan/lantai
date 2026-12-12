@@ -45,7 +45,7 @@ pub use sources::{CursorRow, SourceHealth};
 pub use states::{
     AssignmentSource, HumanPosition, IgnoreState, ReportOrigin, ReportStatus, SuggestionSource,
 };
-pub use stats::{StatsSliceRow, TokenAggregateRow, ToolAggregateRow};
+pub use stats::{ProjectToolAggregateRow, StatsSliceRow, TokenAggregateRow, ToolAggregateRow};
 
 /// The database. Every query is a method on it, defined in the module of what it touches.
 pub struct Store {
