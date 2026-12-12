@@ -1,6 +1,7 @@
 //! Opens web pages in the system browser: Lantai's own pages, whose URLs are fixed here, and
-//! links people write in their notes, which must be plain http(s) addresses so that nothing
-//! else (files, other URL schemes, command-line flags) can be opened through this path.
+//! links people write in their notes or agents write in sessions, which must be plain http(s)
+//! addresses so that nothing else (files, other URL schemes, command-line flags) can be opened
+//! through this path.
 
 use crate::error::CmdResult;
 use serde::Deserialize;
@@ -39,7 +40,7 @@ pub fn open_sponsor_page(channel: SponsorChannel) -> CmdResult<()> {
     open_in_browser(channel.url())
 }
 
-/// A link written in a note: an http or https URL without whitespace.
+/// A link from a note or a session: an http or https URL without whitespace.
 fn is_web_link(url: &str) -> bool {
     (url.starts_with("https://") || url.starts_with("http://"))
         && url.len() > "https://".len()
@@ -47,7 +48,7 @@ fn is_web_link(url: &str) -> bool {
 }
 
 #[tauri::command(async)]
-pub fn open_note_link(url: String) -> CmdResult<()> {
+pub fn open_web_link(url: String) -> CmdResult<()> {
     if !is_web_link(&url) {
         return Err(format!("not a web link: {url}").into());
     }

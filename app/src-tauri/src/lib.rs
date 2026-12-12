@@ -175,7 +175,7 @@ pub fn run() {
             cmd_human::human_load,
             cmd_human::human_restore,
             cmd_human::human_update,
-            cmd_links::open_note_link,
+            cmd_links::open_web_link,
             cmd_search::search_all,
             cmd_self_stats::get_lantai_stats,
         ])

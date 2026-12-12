@@ -542,6 +542,8 @@ export const zhHans = {
   },
 
   drawer: {
+    viewTitle: "智能体消息的显示方式",
+    views: { preview: "预览", raw: "原文" },
     user: "用户：",
     noPrompt: "（没有提示；接着之前的上下文）",
     result: "结果：",

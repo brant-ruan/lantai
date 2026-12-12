@@ -9,6 +9,7 @@ import { formatDateTime, useLanguage, useT } from "../../i18n";
 import type { Messages } from "../../locales/en";
 import { modelName } from "../../modelName";
 import { assignableProjects } from "../../projectOptions";
+import { TurnMarkdown, TurnViewPills, useTurnView, type TurnView } from "./TurnMarkdown";
 
 interface SliceDrawerProps {
   width: number;
@@ -47,10 +48,13 @@ function turnMarkdown(
 function TurnItemCard({
   turn,
   highlighted,
+  view,
   turnRef,
 }: {
   turn: TurnDetail;
   highlighted: boolean;
+  /** How the agent's messages show; the user's prompt always shows as written. */
+  view: TurnView;
   turnRef: (el: HTMLDivElement | null) => void;
 }) {
   const td = useT().drawer;
@@ -75,7 +79,8 @@ function TurnItemCard({
       </div>
       {turn.conclusion && (
         <div className="turn-conclusion">
-          <strong>{td.result}</strong> {turn.conclusion}
+          <strong>{td.result}</strong>
+          <TurnMarkdown text={turn.conclusion} view={view} />
         </div>
       )}
       {(turn.tools.length > 0 || extraMessages > 0) && (
@@ -92,7 +97,7 @@ function TurnItemCard({
               {extraMessages > 0 &&
                 turn.messages.slice(0, -1).map((m, idx) => (
                   <div key={idx} className="turn-submsg">
-                    {m}
+                    <TurnMarkdown text={m} view={view} />
                   </div>
                 ))}
               {turn.tools.map((tool, idx) => (
@@ -173,6 +178,7 @@ export function SliceDrawer({
   const td = tr.drawer;
   const [noteDraft, setNoteDraft] = useState("");
   const turnRefs = useRef<Map<number, HTMLDivElement | null>>(new Map());
+  const [turnView, setTurnView] = useTurnView();
 
   useEffect(() => {
     setNoteDraft(detail?.slice.userNote ?? "");
@@ -408,12 +414,16 @@ export function SliceDrawer({
               </div>
 
               <div className="turns-section">
-                <h4>{td.turns(detail.turns.length)}</h4>
+                <div className="turns-section-header">
+                  <h4>{td.turns(detail.turns.length)}</h4>
+                  <TurnViewPills value={turnView} onChange={setTurnView} />
+                </div>
                 {detail.turns.map((turn) => (
                   <TurnItemCard
                     key={turn.turnIndex}
                     turn={turn}
                     highlighted={highlightTurn === turn.turnIndex}
+                    view={turnView}
                     turnRef={(el) => {
                       turnRefs.current.set(turn.turnIndex, el);
                     }}

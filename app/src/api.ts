@@ -355,8 +355,8 @@ export const api = {
     invoke<{ removed: RemovedHumanNode[]; view: HumanView }>("human_delete", { scope, ids }),
   humanRestore: (scope: HumanScope, rows: RemovedHumanNode[]) =>
     invoke<HumanView>("human_restore", { scope, rows }),
-  /** Open a link written in a note (http and https only) in the system browser. */
-  openNoteLink: (url: string) => invoke<void>("open_note_link", { url }),
+  /** Open a link from a note or a session (http and https only) in the system browser. */
+  openWebLink: (url: string) => invoke<void>("open_web_link", { url }),
   getLantaiStats: (range: StatsRangeKey) => invoke<LantaiStats>("get_lantai_stats", { range }),
 
   onReportProgress: (
