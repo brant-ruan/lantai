@@ -9,10 +9,10 @@ Change this document before changing the design in code.
 **Lantai** is a work journal shared by a person and their coding agents. It reads the session
 records that coding agents leave on the machine, turns them into its own versioned intermediate
 representation (IR), lays them out for browsing, and writes daily, weekly and monthly reports
-through a **curate, then generate** workflow. In the same journal, the person writes what the
-agents cannot see: work done outside sessions, comments on the agents' report, thoughts about the
-day. The agents' part is written by a model, the person's part by the person, and both line up by
-period and project.
+through a **curate, then generate** workflow, and a review of each year. In the same journal, the
+person writes what the agents cannot see: work done outside sessions, comments on the agents'
+report, thoughts about the day. The agents' part is written by a model, the person's part by the
+person, and both line up by period and project.
 
 Four layers:
 
@@ -69,11 +69,12 @@ crates/
                           checking a folder, detection, adapter construction; the only map from
                           agent to adapter
   aj-store/               SQLite persistence, migrations, queries, statistics queries
-  aj-core/                scanning, slicing, dehydration, redaction, statistics; projects split
+  aj-core/                scanning, slicing, dehydration, redaction, statistics (including the
+                          year's numbers); projects split
                           into rule matching (pure), Git detection (read only) and assignment
-  aj-report/              digests, report generation and batches, engines, configuration and
-                          keys, prompt library, anchors, export, search, project roll-ups,
-                          Lantai's own statistics, human journal
+  aj-report/              digests, report generation and batches, the year's narrative,
+                          engines, configuration and keys, prompt library, anchors, export,
+                          search, project roll-ups, Lantai's own statistics, human journal
   aj-backup/              backup archives (export, validation, restore) and upgrading the
                           database after one
   aj-update/              update check against GitHub Releases: parsing and comparison (pure)
@@ -448,7 +449,8 @@ Markdown lists. Project sections are displayed in sidebar order without changing
 
 ### Views
 
-- **Daily, Weekly, Monthly, Projects, Statistics** (Cmd+1–5) and **Search** (Cmd+F).
+- **Daily, Weekly, Monthly, Projects, Statistics** (Cmd+1–5), **Year in review** (Cmd+6, see
+  [Year in review](#year-in-review)) and **Search** (Cmd+F).
 - **Daily:** a 42-day calendar (swipe to change month) above a date list showing weekday,
   unassigned count, active time, and a report status dot. Days whose slices are all ignored are
   hidden unless asked for.
@@ -530,7 +532,8 @@ aj search <terms…>                    search reports and session text
 aj note / ignore / include            notes and ignore state
 aj project / rule / assign / unassign / accept
 aj prompt …                           report prompts
-aj report daily|weekly|monthly        generate (--update, --dry-run, --lang); history / show
+aj report daily|weekly|monthly|yearly generate (--update, --dry-run, --lang); history / show
+aj year [YEAR]                        the year's numbers (see Year in review)
 aj export                             IR events in the exchange format
 aj models [--test] [--find] [--add T] model aliases, connectivity, local tools
 aj migrate [--backup-dir D]           back up and upgrade a database from an older Lantai
@@ -898,7 +901,8 @@ changed. Nothing regenerates by itself. CLI: `aj report daily --update`.
    material. It joins sections in project order, rewrites the title, and saves a new version.
 
 Daily, weekly and monthly reports share versions, manifests, staleness and Update in
-`report_io.rs`; `daily/`, `weekly/` and `monthly/` only orchestrate.
+`report_io.rs`; `daily/`, `weekly/` and `monthly/` only orchestrate. The yearly report shares
+versions; its manifest and Update differ (see [Year in review](#year-in-review)).
 
 ### Anchors
 
@@ -912,6 +916,8 @@ Daily, weekly and monthly reports share versions, manifests, staleness and Updat
   dropped and counted. Updates leave links in carried-over sections as saved.
 - Slice digest points are rendered with full slice-and-turn anchors so the report writer can copy
   the source reference directly.
+- The yearly narrative cites monthly sections instead: `[#M2026-04.P3]` (month, project ID); see
+  [Year in review](#year-in-review).
 
 ### Versions and export
 
@@ -957,6 +963,7 @@ Daily, weekly and monthly reports share versions, manifests, staleness and Updat
     daily/2026-11-16.md
     weekly/2026-W47.md
     monthly/2026-11.md
+    yearly/2026.md
     projects/<project>/…
   ```
 
@@ -964,8 +971,8 @@ Daily, weekly and monthly reports share versions, manifests, staleness and Updat
 
 Prompts set a report's detail, structure and tone, and users refine them over time.
 
-- Daily, weekly and monthly reports each have any number of prompts, one default per language;
-  another can be picked for a single run.
+- Daily, weekly, monthly and yearly reports each have any number of prompts, one default per
+  language; another can be picked for a single run.
 - New, duplicate, rename, edit, delete, set default. Built-in prompts cannot be renamed or
   deleted; editing one turns it into the user's own prompt, which upgrades no longer overwrite.
 - **Two parts:** the user edits the writing instructions; the rules (anchor format, use only the
@@ -975,12 +982,13 @@ Prompts set a report's detail, structure and tone, and users refine them over ti
 - Each version stores the prompt's name and full text.
 - With cached digests, trying another prompt costs one Stage 2 call.
 - Built-in prompts live in `crates/aj-report/prompts/<language>/*.md` and are synced into the
-  `prompts` table at startup: daily, weekly and monthly standard. A built-in no longer
+  `prompts` table at startup: daily, weekly, monthly and yearly standard. A built-in no longer
   shipped is removed from the table; a copy the user edited is theirs and stays. If the default is deleted, the first built-in prompt of that kind becomes the
   default.
 - **Internal prompts** are the program's own and cannot be edited: the system prompt, the
   digest prompts (`digest`, `digest_merge`, `digest_update`), the cluster prompt
-  (`project_brief`) and the report rules (`report_rules`). Settings → Prompts lists them below
+  (`project_brief`), the yearly project prompt (`yearly_project`) and the rules (`report_rules`,
+  `yearly_rules`). Settings → Prompts lists them below
   the report prompts, read only, for the report language, with the version of their cached
   results (`DIGEST_PROMPT_VERSION`, `BRIEF_PROMPT_VERSION`). "Show all languages" lists the
   other languages' too, marked with their language; the English system prompt, shared by every
@@ -1038,6 +1046,209 @@ generated during the week, a weekly report costs one writing request per project
 4. Title `# 2026-11 · W45 ~ W48`; the stats line is computed from the month's slices.
 5. The manifest records the weekly sections' hashes; staleness and Update work as for daily
    reports.
+
+## Year in review
+
+At the end of a year, a page looks back on it: what was done, where the time went and how. It is
+read like the year-end reviews other apps make, one card per screen, but it is a report, not a
+game: no rankings, titles or statistics kept only for fun. The page should feel substantial and
+hopeful, and leave a sense that the year's work mattered and is safely kept.
+
+It has two parts that ship and work separately:
+
+1. **The year in numbers**, computed from stored data without a model, always current
+   (`aj-core/src/stats/year.rs`, queries in `aj-store/src/stats.rs`).
+2. **The year's narrative**, written by a model from the year's monthly reports, generated on
+   request and stored as a yearly report (`aj-report/src/yearly/`).
+
+Without the narrative the page still opens, with placeholders that offer to generate it.
+
+### What counts
+
+- **The year** is the local dates 1 January to 31 December (with the configured day boundary).
+  Months belong to it by their key; a monthly report's weeks follow `Week::month`, as everywhere
+  else.
+- **Slices** are those that take part in reports (`SLICE_INCLUDED`); there is no switch for
+  ignored sessions, unlike the statistics page.
+- **Coverage is stated.** Agents delete old sessions (Claude Code keeps 30 days by default), so a
+  year's data often starts after 1 January. The cover says "data since" (the year's first
+  included slice) and, for the current year, "as of" today. Missing monthly reports are said to
+  be missing; nothing fills the gap.
+- **Years offered** are those with at least one included slice. The current year is the default,
+  except in January, when it is the year just ended.
+
+### The numbers
+
+`YearStats` (pure, from `StatsSliceRow`, token and tool aggregates) holds:
+
+- active time (interval union per day, `union_minutes`), active days, sessions, turns, changed
+  files (deduplicated as on the statistics page), lines added and removed, projects with
+  activity and projects created in the year;
+- minutes per local date (the heat map), the longest run of active days within the year, the
+  day with the most active time, minutes per month split by project (top four and "other");
+- per project: active time, share, active days, sessions, lines changed, first and last active
+  date and the months it was active in (these also feed the narrative as signals);
+- agents by share of active time, the five tool categories by share of calls, tokens in total
+  with the cache hit rate and the number of models used (tokens only, no cost estimates, as on
+  the statistics page).
+
+### The narrative
+
+**Material:** for each project, its section of every monthly report of the year (current
+version, without the stats line), together with its numbers from `YearStats` as signals. Human
+notes are not sent. Months with activity but no monthly report are listed as
+`unreported_months`, and the page suggests generating them first (through the monthly batch),
+as monthly reports do for weeks.
+
+**Weighing.** The narrative must not summarize everything evenly. Two levels are judged, from
+the signals and from what the material says:
+
+| Of | Level | Shown as |
+| :--- | :--- | :--- |
+| Project | **key** (usually two to four) | a card of its own with three to five milestones |
+| | **other** | one line in the "other projects" card |
+| | **not mentioned** | counted in the numbers only (very small, nothing notable) |
+| Item | **milestone** | changed the project's state: launched, released, migrated, a design settled, an old system retired |
+| | **memorable** | not necessarily the largest: a first, something hard won after long effort, a turning point |
+| | **ordinary** | routine progress; stays in the monthly reports and is left out of the year |
+
+Signals the program supplies: active time and share, active days, sessions, lines changed, the
+span from first to last month, how many months have a section for the project, whether the same
+thread recurs across months, and each point's place in its monthly section (monthly reports list
+points by importance). Time alone never decides: a small project that shipped a release can be a
+key project. At most six milestones and three memorable items in the year's achievements; each
+item cites its monthly sections, and "memorable" needs a reason visible in the material (weeks of
+effort, a stated first), never an invented one.
+
+**Two steps:**
+
+1. **One request per project** (projects in parallel, internal prompt `yearly_project`, JSON like
+   digests): a suggested level with a one-line reason, the project's items with level, month or
+   month range and anchors, a one-line summary, and candidates for "foundations" (things built
+   this year that the next can rely on: a system, a settled design, a tool, a way of working).
+2. **One request for the year** (the user's yearly prompt plus `yearly_rules`): from every
+   project's step-1 result and the year's numbers, the final project levels and order, the year's
+   achievements (milestones and memorable items across projects, five to eight, in date order),
+   a chronicle with one line per month on what was achieved that month, the key projects'
+   milestones, one line per other project, the foundations, a closing paragraph and the year's
+   motto.
+
+**Tone** (in `yearly_rules`, appended by the program and not removable): plain and restrained,
+no exclamation marks, emoji or marketing language; achievements are written as completed results,
+never as "started" or "in progress"; nothing about what is unfinished, and no plans for next year.
+"Describe, don't judge progress" still holds everywhere except the closing paragraph and the
+motto, which may say what the year amounted to, built only on what the material shows.
+
+**The motto** is one sentence (at most 40 Chinese characters or 25 English words) that draws on
+the year's overall shape (laying foundations, seeing a hard problem through, building from
+nothing), may use an image, names no specific item and no number, and looks ahead without
+setting tasks. No clichés of the "onwards and upwards" kind, no empty praise, no quotations
+attributed to anyone (they are easily misattributed).
+
+**Checks** by the program: levels come from the fixed set and stay within their limits; anchors
+are valid; every month of the chronicle that has no monthly report gets the program's own line
+("no monthly report yet") instead of the model's; the title and stats line are the program's.
+
+**Anchors** point to a project's section in a monthly report: `[#M2026-04.P3]` (month, project
+ID), so renaming a project does not break them. The valid set for a project section is that
+project's months with a section; for the cross-project parts (achievements, chronicle,
+foundations) it is the union. They open the monthly report at the project. `anchors.rs` handles
+them beside slice anchors.
+
+### Storage, versions and Update
+
+- A yearly report is a `reports` row with `report_type = 'yearly'`, the year as `period_key`
+  and no project, with versions like any report. No schema change: older builds skip report
+  types they do not know (search, lists and roll-ups filter by type).
+- **Markdown layout** (headings from `locale.toml`, project sections as `## <project>` like every
+  report, so renaming a project rewrites them):
+
+  ```text
+  # 2026 · Year in review                (program)
+  > 941 h · 231 days · 4 projects         (program)
+  ## Achievements
+  - [milestone] Multi-currency settlement switched over; old scripts retired (Apr) [#M2026-04.P3]
+  ## Chronicle
+  - Jan: …
+  ## <key project>
+  - Milestone (Jan–Feb): … [#M2026-01.P3]
+  ## <other project>
+  - One line (Mar) [#M2026-03.P5]
+  ## Foundations
+  - **Unified settlement core**: a new currency is configuration, not code.
+  ## Closing
+  Paragraph.
+  > Motto.
+  ```
+
+  Fixed sections are told from project sections by their place: achievements and chronicle
+  first, foundations and closing last. Item level marks are the localized `[milestone]` /
+  `[memorable]` from `locale.toml`, parsed by the program; `structure::strip_marks` does not
+  touch them in yearly reports.
+- **Manifest:** per project, the hashes of the monthly sections read, the level given, the engine
+  and the step-1 result (the material step 2 read); for the year, the prompt and language.
+- **Staleness:** a monthly section added or changed, a project gone, or the prompt changed. The
+  current year naturally becomes stale as its months get reports.
+- **Update** redoes step 1 for changed and new projects only, reuses the manifest's step-1
+  results for the rest, and always redoes step 2 (one request). **Regenerate** redoes everything.
+  **Another motto** sends the current version without its motto and asks for a new one (one
+  short request); the result is a new version that differs only in the motto, with the manifest
+  inherited.
+- The narrative is read as cards and is not edited. Versions are kept; restoring an older one has
+  no interface yet. Status (draft / final) is not shown.
+- A generation costs about the number of projects with monthly sections plus one requests; the
+  page says so before it starts.
+
+### The page
+
+**Entry:** View → Year in Review (Cmd+6), a button beside the year heat map in the monthly view,
+and a link on the statistics page. From 1 December to 31 January a small dismissible notice says
+the review of the current year (in January, the year just ended) is ready, once per year (stored
+in `localStorage`). The page fills the workspace
+without the sidebar.
+
+**Header:** the year selector, each year marked not generated, generated or stale; when the
+narrative was generated, by which model and from how many monthly reports; Copy as Markdown;
+Generate, or Update with Regenerate under its menu.
+
+**Cards**, in this order, one per screen with scroll snapping:
+
+1. Cover: the year, "data since", "as of".
+2. Overview: active time, active days, sessions, turns, changed files, lines added and removed.
+3. Achievements (narrative).
+4. The year's rhythm: heat map, longest run, busiest day (opens that day), busiest month, months
+   stacked by project.
+5. Agents and models: agents, ways of working (tool categories), tokens, cache hit rate.
+6. Chronicle (narrative).
+7. One card per key project (narrative), with its time, active days and months.
+8. Other projects (narrative).
+9. Foundations (narrative).
+10. Closing: paragraph and motto with "Another one" (narrative); without a narrative, the year's
+    numbers in one sentence. Copy as Markdown, and "made on your computer; its content stays on
+    this machine".
+
+**Look:** substantial through type and space: the theme's `--heading-font`, large numerals, fine
+rules, a folio on each card ("3 / 10"). Every card is a solid colour; the cards move from dark to
+light: the number cards (1–5) are deep, the narrative from the chronicle on is light, the closing
+is the lightest with an accent mark. The colours are mixed from the theme's own variables with
+`color-mix()` (`--text`, `--bg`, `--surface`, `--accent`, `--series-*`), so every theme works
+without new tokens and no texture or gradient is added. The heat map uses shades of the text
+colour, the busiest day ringed in the accent; days before the data starts are empty outlines.
+Lantai themes add a cinnabar seal with the year's sexagenary name on the cover. Motion is slow and
+steady (600–900 ms, eased, nothing bounces or flashes), numbers count up once, and with reduced
+motion everything is still.
+
+**Keys:** scrolling moves between cards; View → Next Card / Previous Card (Cmd+] / Cmd+[),
+enabled only while the page is open, keep the rule that shortcuts live on the menu.
+
+**Copy as Markdown** gives the display form of the narrative (title, stats line, sections),
+anchors turned into month references.
+
+### Command line
+
+`aj year [YEAR]` prints the year's numbers. `aj report yearly [--year YEAR]` generates the
+narrative (`--update`, `--dry-run` prints the material and signals, `--lang`); `history` and
+`show` as for other reports.
 
 ## Multiple agents in one report
 
