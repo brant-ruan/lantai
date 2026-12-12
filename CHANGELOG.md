@@ -24,6 +24,11 @@ stored data or exported IR is affected:
 - **Auto theme mode.** Settings → Appearance has a Light / Dark / Auto switch; Auto follows the
   system appearance and switches with it. Each family is one tile with miniatures of its light
   and dark themes and a short description.
+- **Rendered agent messages in the session drawer.** A Preview / Raw switch above the turns
+  shows the agent's replies as rendered Markdown (headings, lists, code blocks, tables) or as
+  source; Preview is the default and the choice is remembered. Your own prompts always show as
+  written. Raw HTML in a session stays text, links open in your browser, and remote images are
+  never loaded: their alt text and address show instead.
 
 ### Changed
 

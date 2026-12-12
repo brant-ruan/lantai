@@ -419,7 +419,12 @@ The main scenario is curating a day's journal in the evening:
 1. **Overview:** the day's sessions, one row each: agent, title, start and end, active time,
    turns, changed files, assignment or suggestion. No content yet.
 2. **Details on demand:** a row opens a drawer with that day's slice: the digest, then each turn's
-   input and conclusion; tool calls and long outputs stay folded.
+   input and conclusion; tool calls and long outputs stay folded. The agent's messages show
+   rendered (GitHub-flavoured Markdown) or as source, by a switch kept on this machine; rendered
+   is the default. The user's prompt always shows as written, since it is often pasted logs or
+   paths. Session text is untrusted, so rendering never runs raw HTML, links open in the
+   system browser, and remote images are not loaded (a request would tell a server the session
+   is being read): they show as their alt text and address.
 3. **Assign and decide:** assign to a project (or create one), accept suggestions, ignore
    sessions, add a note. The list supports marquee selection, Cmd-click and Shift-click, with a
    batch bar (move to project, ignore / include).

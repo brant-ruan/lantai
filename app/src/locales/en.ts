@@ -565,6 +565,8 @@ export const en = {
   },
 
   drawer: {
+    viewTitle: "How agent messages show",
+    views: { preview: "Preview", raw: "Raw" },
     user: "User:",
     noPrompt: "(no prompt; continued from previous context)",
     result: "Result:",

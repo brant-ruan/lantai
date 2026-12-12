@@ -23,7 +23,7 @@ function WebLink({ href, children }: { href: string; children: React.ReactNode }
       title={href}
       onClick={(e) => {
         e.preventDefault();
-        void api.openNoteLink(href);
+        void api.openWebLink(href);
       }}
     >
       {children}
