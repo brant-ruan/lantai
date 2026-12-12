@@ -484,7 +484,7 @@
   flex-shrink: 0;
   gap: 4px;
 }
-/* A miniature window: the theme's background (or pattern) as a sidebar, its surface with an
+/* A miniature window: the theme's background as a sidebar, its surface with an
    accent bar and two lines of text. The colours come in as --p-* from the component. */
 .theme-preview {
   display: flex;
@@ -502,9 +502,6 @@
 .theme-preview-side {
   width: 11px;
   flex-shrink: 0;
-  background-image: var(--p-pattern);
-  background-size: 96px 96px;
-  image-rendering: pixelated;
 }
 .theme-preview-main {
   position: relative;

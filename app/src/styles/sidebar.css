@@ -9,15 +9,8 @@
   gap: var(--gap-panel);
   padding: var(--pad-panel);
   background: var(--bg);
-  background-image: var(--sidebar-texture);
-  background-size: 256px 256px;
-  image-rendering: pixelated;
   overflow-y: auto;
   overscroll-behavior-x: contain;
-}
-/* image-rendering is inherited; only the texture should be pixelated. */
-.sidebar > * {
-  image-rendering: auto;
 }
 
 .calendar-swipe-area {

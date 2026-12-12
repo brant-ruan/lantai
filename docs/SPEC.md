@@ -487,14 +487,14 @@ Markdown lists. Project sections are displayed in sidebar order without changing
   Coyote) and Woodland Camo (Khaki, Night). A theme is a set of CSS variables. The settings page
   has a mode switch (Light, Dark, Auto) above one tile per family; a tile shows miniatures of
   both members, and choosing it picks the family in the current mode. Auto follows the system's
-  light or dark appearance and switches live. The camouflage themes are muted, military-style
-  palettes with a few extras, all driven by the same variables so other themes are unaffected: a
-  faint digital camouflage texture behind the sidebar only (never behind reading text), squarer
-  corners, stencil-like monospaced section labels, and a bar marking the selected row. Signal
-  orange is kept for the selected date alone. Lantai is an original family after the Han archive
-  the app is named for: xuan paper and indigo ink by day, ink black and celadon by night, a
-  cinnabar seal on the selected row and date, a calendar shaded like ink washes, serif report
-  headings and section labels, and faint bamboo slips behind the sidebar.
+  light or dark appearance and switches live. Every theme is solid colours, with no texture or
+  pattern behind any surface. The camouflage themes are muted, military-style palettes with a
+  few extras, all driven by the same variables so other themes are unaffected: squarer corners,
+  stencil-like monospaced section labels, and a bar marking the selected row. Signal orange is
+  kept for the selected date alone. Lantai is an original family after the Han archive the app
+  is named for: xuan paper and indigo ink by day, ink black and celadon by night, a cinnabar seal
+  on the selected row and date, a calendar shaded like ink washes, and serif report headings
+  and section labels.
 
 ### Running
 

@@ -20,7 +20,6 @@ function ThemePreview({ theme, shown }: { theme: ThemeMeta; shown: boolean }) {
         ["--p-surface" as string]: surface,
         ["--p-accent" as string]: accent,
         ["--p-text" as string]: text,
-        ["--p-pattern" as string]: theme.pattern ?? "none",
       }}
     >
       <span className="theme-preview-side" />
