@@ -12,8 +12,11 @@ use super::matcher::{match_rules, MatchContext};
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct EvaluateStats {
     pub evaluated: u64,
-    pub assigned: u64,
-    pub suggested: u64,
+    /// Sessions an auto-apply rule put into a project they were not already assigned to by rule.
+    pub new_assignments: u64,
+    /// Sessions that now carry a rule suggestion for a project they were not suggested before;
+    /// suggestions still pending from an earlier run are not counted again.
+    pub new_suggestions: u64,
 }
 
 /// The rules in effect: those of archived projects are paused.
@@ -84,7 +87,11 @@ pub fn evaluate_session(
     match matched {
         Some(m) if m.auto_apply => {
             store.assign_by_rule(session.id, m.project_id)?;
-            stats.assigned += 1;
+            let already = session.assignment_source == AssignmentSource::Rule
+                && session.project_id == Some(m.project_id);
+            if !already {
+                stats.new_assignments += 1;
+            }
         }
         Some(m) => {
             // Previously assigned by an auto-apply rule, now only a suggestion: back to unassigned.
@@ -93,7 +100,9 @@ pub fn evaluate_session(
                 session.id,
                 Some((m.project_id, SuggestionSource::Rule, &m.reason)),
             )?;
-            stats.suggested += 1;
+            if session.suggested_project_id != Some(m.project_id) {
+                stats.new_suggestions += 1;
+            }
         }
         None => {
             store.unassign_rule(session.id)?;
@@ -176,10 +185,12 @@ mod tests {
             stats,
             EvaluateStats {
                 evaluated: 1,
-                assigned: 0,
-                suggested: 1
+                new_assignments: 0,
+                new_suggestions: 1
             }
         );
+        // The same suggestion, still pending, is not new on the next run.
+        assert_eq!(evaluate_all(&store, &info).unwrap().new_suggestions, 0);
         let s = store.session(sid).unwrap().unwrap();
         assert_eq!((s.project_id, s.suggested_project_id), (None, Some(pid)));
         assert_eq!(
@@ -188,12 +199,14 @@ mod tests {
         );
 
         store.set_rule_auto_apply(rule_id, true).unwrap();
-        evaluate_all(&store, &info).unwrap();
+        assert_eq!(evaluate_all(&store, &info).unwrap().new_assignments, 1);
         let s = store.session(sid).unwrap().unwrap();
         assert_eq!(
             (s.project_id, s.assignment_source),
             (Some(pid), AssignmentSource::Rule)
         );
+        // Already assigned by the same rule: not new on the next run.
+        assert_eq!(evaluate_all(&store, &info).unwrap().new_assignments, 0);
 
         // Once the rule is deleted, the assignment it caused is undone.
         store.delete_rule(rule_id).unwrap();

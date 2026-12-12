@@ -14,6 +14,14 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+### Changed
+
+- **Scans only count new rule assignments and suggestions.** The counts used to repeat every
+  session already assigned by an automatic rule and every suggestion still waiting for
+  confirmation, so a scan that found nothing new could still report over a hundred. They now
+  show 0 unless a rule assigned or suggested a project the session did not have before. `aj scan`
+  and the rule commands say "newly assigned" and "new suggestions" accordingly.
+
 ## [0.9.0] - 2026-12-12
 
 IR 0.3.0 · Schema 14 (unchanged; no action needed when upgrading).

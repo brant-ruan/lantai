@@ -7,8 +7,8 @@ export interface ScanResult {
   filesFailed: number;
   newTurns: number;
   newItems: number;
-  assignedByRule: number;
-  suggestionsPending: number;
+  newRuleAssignments: number;
+  newSuggestions: number;
   failures: string[];
 }
 

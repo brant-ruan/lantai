@@ -269,8 +269,8 @@ fn reevaluate(app: &App) -> Result<()> {
     let refs: Vec<&dyn SourceAdapter> = adapters.iter().map(|a| a.as_ref()).collect();
     let stats = evaluate_all(&app.store, &|s| normalized_cwd(&refs, s))?;
     println!(
-        "Re-evaluated by rule: {} sessions assigned, {} suggestions pending",
-        stats.assigned, stats.suggested
+        "Re-evaluated by rule: {} sessions newly assigned, {} new suggestions",
+        stats.new_assignments, stats.new_suggestions
     );
     Ok(())
 }

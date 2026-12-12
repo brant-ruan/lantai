@@ -387,6 +387,10 @@ assignment by themselves:
 - Rules marked `auto_apply` assign directly (`assignment_source = rule`).
 - Other suggestions appear as tags to accept, change or dismiss; accepting makes it `manual`.
 - A manual assignment is never overwritten automatically.
+- Every scan, and every change to rules or projects, re-evaluates all sessions by rule. The count
+  it reports are new ones only: a session an auto-apply rule put into a project it was not
+  already assigned to by rule, and a session suggested a project it was not suggested before.
+  Assignments and suggestions left from an earlier run are not counted again.
 - When a session is assigned by hand and has a folder or remote no rule covers, Lantai offers to
   turn it into a rule.
 
