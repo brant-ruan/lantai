@@ -38,8 +38,8 @@ What Lantai does today, what comes next, and what was set aside. The design of w
 
 ### Quarterly reports
 
-The next item. A report per quarter, between monthly reports and the year in review; to be designed in SPEC.md
-first. Starting points:
+The next item. A report per quarter, between monthly reports and the year in review; to be
+designed in SPEC.md first. Starting points:
 
 - A quarter (`2026-Q4`) is three months by their key, so its weeks follow `Week::month` as
   monthly reports do.
