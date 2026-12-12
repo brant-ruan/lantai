@@ -316,6 +316,9 @@ button.dm-week-row:disabled { opacity: 0.55; }
   background: currentColor;
 }
 .dm-week-row.selected .dm-wnum { font-weight: 800; }
+.dm-quarter-row { grid-template-columns: 30px repeat(3, 1fr); }
+.dm-quarter-row .dm-day,
+.dm-quarter-row .dm-wnum { height: 26px; }
 
 .dm-month-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .dm-month-cell { height: 28px; }
