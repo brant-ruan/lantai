@@ -22,6 +22,7 @@ interface StatsViewProps {
   onJumpToDay: (date: string) => void;
   onJumpToWeek: (week: string) => void;
   onJumpToMonth: (month: string) => void;
+  onJumpToQuarter: (quarter: string) => void;
   onJumpToProject: (projectId: number) => void;
   lantai: LantaiStats | null;
   lantaiLoading: boolean;
@@ -40,6 +41,7 @@ export function StatsView({
   onJumpToDay,
   onJumpToWeek,
   onJumpToMonth,
+  onJumpToQuarter,
   onJumpToProject,
   lantai,
   lantaiLoading,
@@ -147,6 +149,7 @@ export function StatsView({
               onJumpToDay={onJumpToDay}
               onJumpToWeek={onJumpToWeek}
               onJumpToMonth={onJumpToMonth}
+              onJumpToQuarter={onJumpToQuarter}
             />
           </div>
         )}

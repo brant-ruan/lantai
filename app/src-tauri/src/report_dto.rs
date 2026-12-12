@@ -14,7 +14,8 @@ use serde::Serialize;
 use crate::error::CmdResult;
 
 /// What generating would cost and whether the current version is out of date. The fields are
-/// shared by every kind; a monthly report counts weeks where the others count digests.
+/// shared by every kind; a monthly (quarterly) report counts weeks (months) where the others
+/// count digests.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportEstimateDto {
@@ -27,8 +28,9 @@ pub struct ReportEstimateDto {
     pub estimated_chars: usize,
     /// Set when the current version was generated from different material than there is now.
     pub staleness: Option<StalenessDto>,
-    /// Active weeks in a month that have no weekly report yet (monthly reports only).
-    pub unreported_weeks: Vec<String>,
+    /// Active parts without a report yet: weeks of a month, months of a quarter (monthly and
+    /// quarterly reports only).
+    pub unreported_parts: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -103,7 +105,7 @@ pub struct RemovedLinesDto {
     pub lines: Vec<String>,
 }
 
-/// A daily, weekly or monthly report as the report panel shows it.
+/// A daily, weekly, monthly or quarterly report as the report panel shows it.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportStateDto {
@@ -183,7 +185,7 @@ impl From<DailyResult> for DailyResultDto {
     }
 }
 
-/// The outcome of a weekly or monthly report run; the report itself is read back with its state.
+/// The outcome of a weekly, monthly or quarterly report run; the report itself is read back with its state.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PeriodResultDto {
@@ -210,8 +212,8 @@ impl From<aj_report::weekly::WeeklyResult> for PeriodResultDto {
     }
 }
 
-impl From<aj_report::monthly::MonthlyResult> for PeriodResultDto {
-    fn from(r: aj_report::monthly::MonthlyResult) -> Self {
+impl From<aj_report::layered::LayeredResult> for PeriodResultDto {
+    fn from(r: aj_report::layered::LayeredResult) -> Self {
         Self {
             slices_used: r.slices_used,
             projects_written: r.projects_written,
@@ -336,7 +338,7 @@ impl From<DailyEstimate> for ReportEstimateDto {
             digests_other_model: est.digests_other_model,
             estimated_chars: est.estimated_chars,
             staleness: est.staleness.map(Into::into),
-            unreported_weeks: Vec::new(),
+            unreported_parts: Vec::new(),
         }
     }
 }

@@ -1,10 +1,11 @@
 // Sidebar calendar: a day heatmap (daily view), the same month as ISO-week rows (weekly
-// view), or a 4x3 month heatmap of one year (monthly view). The shown month and year are
+// view), a 4x3 month heatmap of one year (monthly view), or that year as quarter rows of three
+// months (quarterly view). The shown month and year are
 // owned by the sidebar so its lists can move the calendar too.
 
 import { useMemo } from "react";
 import { monthName, useLanguage, weekdayInitials } from "../../i18n";
-import type { DayOverview, MonthOverview, WeekOverview } from "../../types";
+import type { DayOverview, MonthOverview, QuarterOverview, WeekOverview } from "../../types";
 import {
   activityLevel,
   isoWeekKey,
@@ -16,14 +17,14 @@ import {
 import { useSwipeStep } from "./useSwipeStep";
 import { TargetIcon } from "../icons";
 
-export type CalendarMode = "daily" | "weekly" | "monthly";
+export type CalendarMode = "daily" | "weekly" | "monthly" | "quarterly";
 
 interface SidebarCalendarProps {
   mode: CalendarMode;
   /** Shown month ("YYYY-MM") in day and week modes. */
   month: string;
   setMonth: (update: (prev: string) => string) => void;
-  /** Shown year ("YYYY") in month mode. */
+  /** Shown year ("YYYY") in month and quarter modes. */
   year: string;
   setYear: (update: (prev: string) => string) => void;
   today: string;
@@ -38,6 +39,10 @@ interface SidebarCalendarProps {
   currentMonth: string;
   selectedMonth: string;
   onSelectMonth: (month: string) => void;
+  quarters: QuarterOverview[];
+  currentQuarter: string;
+  selectedQuarter: string;
+  onSelectQuarter: (quarter: string) => void;
 }
 
 /** Overviews keyed by period, plus the largest active time for the heat scale. */
@@ -55,7 +60,8 @@ export function SidebarCalendar(props: SidebarCalendarProps) {
   const { lang, t } = useLanguage();
   const tc = t.calendar;
   const weekdays = useMemo(() => weekdayInitials(lang), [lang]);
-  const monthMode = mode === "monthly";
+  // Month and quarter modes show a year; the others a month.
+  const monthMode = mode === "monthly" || mode === "quarterly";
   const step = (delta: 1 | -1) =>
     monthMode ? setYear((y) => shiftYear(y, delta)) : setMonth((m) => shiftMonth(m, delta));
   const swipe = useSwipeStep(step);
@@ -63,6 +69,7 @@ export function SidebarCalendar(props: SidebarCalendarProps) {
   const dayHeat = useHeat(props.days, (d) => d.localDate);
   const weekHeat = useHeat(props.weeks, (w) => w.week);
   const monthHeat = useHeat(props.months, (m) => m.month);
+  const quarterHeat = useHeat(props.quarters, (q) => q.quarter);
   const cells = useMemo(() => monthCells(month), [month]);
   const todayMonth = today.slice(0, 7);
   const dayLevel = (date: string) =>
@@ -195,9 +202,73 @@ export function SidebarCalendar(props: SidebarCalendarProps) {
     </div>
   );
 
+  // One row per quarter: its label shaded by the quarter's activity, then its three months
+  // shaded by theirs (muted, as dates are in week rows); the selected quarter is framed.
+  const quarterGrid = (
+    <div className="calendar-week-grid">
+      {[1, 2, 3, 4].map((n) => {
+        const key = `${year}-Q${n}`;
+        const info = quarterHeat.map.get(key);
+        const level = activityLevel(info?.activeMinutes ?? 0, quarterHeat.max);
+        return (
+          <button
+            key={key}
+            type="button"
+            className={`calendar-week-row calendar-quarter-row ${
+              key === props.selectedQuarter ? "selected" : ""
+            } ${key === props.currentQuarter ? "current" : ""}`}
+            title={
+              info
+                ? tc.quarterSummary(
+                    key,
+                    info.reportedMonths,
+                    info.activeMonths,
+                    info.slices,
+                    info.activeMinutes,
+                  )
+                : key
+            }
+            onClick={() => props.onSelectQuarter(key)}
+          >
+            <span className={`calendar-week-num level-${level}`}>Q{n}</span>
+            {[0, 1, 2].map((i) => {
+              const idx = (n - 1) * 3 + i;
+              const month = `${year}-${String(idx + 1).padStart(2, "0")}`;
+              const minutes = monthHeat.map.get(month)?.activeMinutes ?? 0;
+              return (
+                <span
+                  key={month}
+                  className={`calendar-day level-${activityLevel(minutes, monthHeat.max)}`}
+                >
+                  {monthName(lang, idx)}
+                </span>
+              );
+            })}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   // "Jump to the current period" button, per mode.
   const jump =
-    mode === "monthly"
+    mode === "quarterly"
+      ? {
+          label: tc.thisQuarter,
+          title: props.currentQuarter
+            ? tc.jumpTo(tc.thisQuarter, props.currentQuarter)
+            : tc.thisQuarter,
+          current: props.currentQuarter,
+          disabled:
+            !props.currentQuarter ||
+            (props.selectedQuarter === props.currentQuarter &&
+              year === props.currentQuarter.slice(0, 4)),
+          go: () => {
+            setYear(() => props.currentQuarter.slice(0, 4));
+            props.onSelectQuarter(props.currentQuarter);
+          },
+        }
+      : mode === "monthly"
       ? {
           label: tc.thisMonth,
           title: props.currentMonth ? tc.jumpTo(tc.thisMonth, props.currentMonth) : tc.thisMonth,
@@ -280,7 +351,13 @@ export function SidebarCalendar(props: SidebarCalendarProps) {
           </button>
         </div>
       </div>
-      {monthMode ? monthGrid : mode === "weekly" ? weekGrid : dayGrid}
+      {mode === "quarterly"
+        ? quarterGrid
+        : mode === "monthly"
+          ? monthGrid
+          : mode === "weekly"
+            ? weekGrid
+            : dayGrid}
     </div>
   );
 }

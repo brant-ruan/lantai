@@ -40,6 +40,7 @@ import type {
   ModelSettings,
   ProviderPreset,
   MonthsResponse,
+  QuartersResponse,
   ProviderInput,
   ProjectDeleteImpact,
   ProjectRollup,
@@ -79,6 +80,10 @@ export const api = {
   /** The month's sessions; `date` of the result is the month key. */
   monthWorkbench: (month: string) =>
     invoke<DayWorkbench>("month_workbench", { month }),
+  listQuarters: () => invoke<QuartersResponse>("list_quarters"),
+  /** The quarter's sessions; `date` of the result is the quarter key. */
+  quarterWorkbench: (quarter: string) =>
+    invoke<DayWorkbench>("quarter_workbench", { quarter }),
   projectWorkbench: (
     projectId: number,
     sinceDate: string | null,
@@ -258,6 +263,8 @@ export const api = {
     invoke<ReportState>("get_weekly_report_state", { week, engine }),
   getMonthlyReportState: (month: string, engine: string | null) =>
     invoke<ReportState>("get_monthly_report_state", { month, engine }),
+  getQuarterlyReportState: (quarter: string, engine: string | null) =>
+    invoke<ReportState>("get_quarterly_report_state", { quarter, engine }),
   generatePeriodReport: (
     mode: PeriodMode,
     key: string,
@@ -270,12 +277,14 @@ export const api = {
         return invoke<PeriodResult>("generate_weekly_report", { week: key, ...options });
       case "monthly":
         return invoke<PeriodResult>("generate_monthly_report", { month: key, ...options });
+      case "quarterly":
+        return invoke<PeriodResult>("generate_quarterly_report", { quarter: key, ...options });
     }
   },
-  /** Cancel the job of a period: a date or a week key. */
+  /** Cancel the job of a period: a date, week, month or quarter key. */
   cancelReportGeneration: (period: string) =>
     invoke<void>("cancel_report_generation", { period }),
-  /** Keys (a date, week or month key) of report jobs running in the backend. */
+  /** Keys (a date, week, month or quarter key) of report jobs running in the backend. */
   runningReportJobs: () => invoke<string[]>("running_report_jobs"),
   saveReportEdit: (params: {
     reportType: ReportType;

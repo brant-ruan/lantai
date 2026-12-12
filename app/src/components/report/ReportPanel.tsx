@@ -1,4 +1,4 @@
-// The report panel of a day, week or month: generate and update, versions and compare, edit,
+// The report panel of a day, week, month or quarter: generate and update, versions and compare, edit,
 // status, export, and the human notes drawn over the report.
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -9,6 +9,7 @@ import {
 } from "../../anchors";
 import type {
   GenStage,
+  PeriodMode,
   ReportState,
   ExportResult,
   PromptOption,
@@ -27,6 +28,7 @@ import { ReportCanvas } from "./ReportCanvas";
 import { GenerationNotice } from "./GenerationNotice";
 import { formatDateTime, useLanguage } from "../../i18n";
 import { readItem, storeItem } from "../../storage";
+import { isLayered } from "../../dates";
 import { useHumanJournal } from "../../hooks/useHumanJournal";
 import { useNoteMarquee } from "../../hooks/useNoteMarquee";
 import { useHumanLayer } from "../human/HumanLayer";
@@ -37,9 +39,9 @@ import { SourceFilterPills, useSourceFilter } from "../human/SourceFilter";
 const SHOW_EDITS_KEY = "lantai.report.showEdits";
 
 interface ReportPanelProps {
-  /** The period: a date, a week key, or a month key. */
+  /** The period: a date, a week, month or quarter key. */
   date: string;
-  kind?: "daily" | "weekly" | "monthly";
+  kind?: PeriodMode;
   scopeKey: string;
   workspaceSwitcher?: React.ReactNode;
   reportState: ReportState | null;
@@ -72,7 +74,9 @@ interface ReportPanelProps {
   /** Project names that have a project view; their sections get an "Open Project Report" link. */
   projectNames?: string[];
   onOpenProject?: (name: string) => void;
-  onOpenWeek?: (week: string) => void;
+  /** Open a part of this period that has no report yet: a week of a month, a month of a
+   * quarter. */
+  onOpenPart?: (key: string) => void;
   onOpenSessions?: () => void;
   /** All projects in the user's order, for the human journal. */
   projects: ProjectRef[];
@@ -118,7 +122,7 @@ export function ReportPanel({
   onSelectAnchor,
   projectNames,
   onOpenProject,
-  onOpenWeek,
+  onOpenPart,
   onOpenSessions,
   projects,
   onOpenPeriod,
@@ -127,6 +131,8 @@ export function ReportPanel({
 }: ReportPanelProps) {
   const { lang, t: tr } = useLanguage();
   const t = tr.report;
+  // Monthly and quarterly reports are written from the reports one level down.
+  const layered = isLayered(kind);
   // A version as listed in the history: number, when it was saved, origin, prompt and the
   // language it is in.
   const versionLabel = (v: ReportVersion) =>
@@ -269,8 +275,8 @@ export function ReportPanel({
     : "";
 
   const estimateSummary = estimate
-    ? (kind === "monthly"
-        ? t.estimateMonthly(estimate.digestsCached, estimate.slicesUsed)
+    ? (layered
+        ? t.estimateLayered(kind, estimate.digestsCached, estimate.slicesUsed)
         : t.estimate(
             estimate.slicesUsed,
             estimate.digestsCached,
@@ -281,22 +287,21 @@ export function ReportPanel({
     : "";
   const canGenerate =
     !!estimate &&
-    (kind === "monthly" ? estimate.digestsCached > 0 : estimate.slicesUsed > 0);
-  const unreportedWeeks =
-    kind === "monthly" ? (estimate?.unreportedWeeks ?? []) : [];
+    (layered ? estimate.digestsCached > 0 : estimate.slicesUsed > 0);
+  const unreportedParts = layered ? (estimate?.unreportedParts ?? []) : [];
 
   const unreportedBanner =
-    unreportedWeeks.length > 0 ? (
+    unreportedParts.length > 0 ? (
       <div className="banner banner-info rollup-unreported">
-        <span>{t.unreportedWeeks(date)}</span>
+        <span>{t.unreportedParts(kind, date)}</span>
         <div className="rollup-date-pills">
-          {unreportedWeeks.map((w) => (
+          {unreportedParts.map((w) => (
             <button
               key={w}
               type="button"
               className="date-chip"
-              onClick={() => onOpenWeek?.(w)}
-              title={t.openWeek(w)}
+              onClick={() => onOpenPart?.(w)}
+              title={t.openPart(kind, w)}
             >
               {w}
             </button>
@@ -511,8 +516,8 @@ export function ReportPanel({
                 {t.noReport(kind, date)}
               </div>
               <div className="muted-line">
-                {kind === "monthly" && estimate?.digestsCached === 0
-                  ? t.weeklyFirst
+                {layered && estimate?.digestsCached === 0
+                  ? t.partsFirst(kind)
                   : estimateSummary || t.reviewThen(kind)}
               </div>
               <div className="toolbar-actions">

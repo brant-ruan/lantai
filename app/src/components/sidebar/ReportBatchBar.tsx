@@ -1,9 +1,10 @@
-// Sidebar actions, monthly coverage preview and progress for a selected report batch.
+// Sidebar actions, monthly and quarterly coverage preview and progress for a selected report batch.
 
 import { useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import type { ReportBatch } from "../../hooks/useReportBatch";
 import type { PeriodMode } from "../../types";
+import { isLayered } from "../../dates";
 import { DropdownMenu } from "../DropdownMenu";
 
 export function ReportBatchBar({ batch, kind }: { batch: ReportBatch; kind: PeriodMode }) {
@@ -22,8 +23,8 @@ export function ReportBatchBar({ batch, kind }: { batch: ReportBatch; kind: Peri
   const staleCount = plan?.staleCount ?? 0;
   const regenerateCount = plan?.regenerateCount ?? 0;
   const smartCount = missingCount + staleCount;
-  const coverage = kind === "monthly"
-    ? plan?.items.filter((item) => !item.hasInputs || item.missingWeeks.length > 0) ?? []
+  const coverage = isLayered(kind)
+    ? plan?.items.filter((item) => !item.hasInputs || item.missingParts.length > 0) ?? []
     : [];
 
   if (run !== null) {
@@ -189,11 +190,11 @@ export function ReportBatchBar({ batch, kind }: { batch: ReportBatch; kind: Peri
 
       {coverage.length > 0 && (
         <ul className="report-batch-coverage">
-          {coverage.map(({ periodKey, hasInputs, missingWeeks }) => (
+          {coverage.map(({ periodKey, hasInputs, missingParts }) => (
             <li key={periodKey}>
               {hasInputs
-                ? t.partialMonth(periodKey, missingWeeks.join(", "))
-                : t.unavailableMonth(periodKey, missingWeeks.join(", "))}
+                ? t.partialPeriod(kind, periodKey, missingParts.join(", "))
+                : t.unavailablePeriod(kind, periodKey, missingParts.join(", "))}
             </li>
           ))}
         </ul>

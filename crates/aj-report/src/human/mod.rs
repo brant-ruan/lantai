@@ -29,6 +29,7 @@ pub fn period_kind(report_kind: &str) -> Result<&'static str> {
         "daily" => Ok("day"),
         "weekly" => Ok("week"),
         "monthly" => Ok("month"),
+        "quarterly" => Ok("quarter"),
         PROJECT_PAGE => Ok(PROJECT_PERIOD),
         other => bail!("no human journal for report kind {other:?}"),
     }
@@ -40,6 +41,7 @@ pub fn report_kind(period_kind: &str) -> Option<&'static str> {
         "day" => Some("daily"),
         "week" => Some("weekly"),
         "month" => Some("monthly"),
+        "quarter" => Some("quarterly"),
         _ => None,
     }
 }

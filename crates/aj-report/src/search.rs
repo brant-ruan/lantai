@@ -14,7 +14,6 @@ use chrono::NaiveDate;
 
 use crate::anchors;
 use crate::human;
-use crate::period::{Month, Week};
 use crate::rollup::Granularity;
 
 /// Most candidate turns scanned per search.
@@ -117,15 +116,6 @@ impl SearchResults {
     }
 }
 
-/// The first day of a report's period, for ordering reports of different kinds.
-fn period_start(kind: Granularity, key: &str) -> Option<NaiveDate> {
-    match kind {
-        Granularity::Daily => key.parse().ok(),
-        Granularity::Weekly => Week::parse(key).ok().map(|w| w.monday()),
-        Granularity::Monthly => Month::parse(key).ok().map(|m| m.first_day()),
-    }
-}
-
 /// Split a report into `(heading, body)` sections at `## ` headings. The `# ` title line is
 /// dropped; text before the first section has no heading.
 pub fn sections(markdown: &str) -> Vec<(Option<String>, String)> {
@@ -223,7 +213,7 @@ fn search_units(
         if since.is_some_and(|s| *key < s) || until.is_some_and(|until| *key > until) {
             continue;
         }
-        let Some(start) = period_start(u.kind, key) else {
+        let Some(start) = u.kind.start(key) else {
             continue;
         };
         if project.is_some() && u.section.as_deref() != project {

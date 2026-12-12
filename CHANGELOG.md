@@ -14,7 +14,26 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+### Added
+
+- **Quarterly reports.** A quarter (`2026-Q4`, October to December) is written from its months'
+  monthly reports, the way a monthly report is written from weekly ones: one request per project,
+  at most five threads with where each ended up, results that changed the project's state first,
+  each with a date range and source anchors. Months with activity but no monthly report are
+  listed and can be opened from the report; the quarter is written from the months that have
+  one. The new Quarterly view reads the year as quarter rows, lists the active quarters and has
+  the same Report and Sessions tabs and batch bar as the other periods. Project pages gain a
+  quarter granularity (last 4 or 8 quarters), the statistics page's "Lantai itself" panel a
+  quarter row, and notes can be written for a quarter. Exports go to `quarterly/2026-Q4.md`.
+  On the command line: `aj report quarterly [--quarter 2026-Q4]`, and `--quarter` for
+  `aj report history` and `aj report show`. Editing or regenerating a monthly report makes the
+  quarter's report out of date, and Update rewrites only the projects whose monthly sections
+  changed.
+
 ### Changed
+
+- **View shortcuts renumbered.** Quarterly takes Cmd+4, so Projects moves to Cmd+5 and Statistics
+  to Cmd+6.
 
 - **Scans only count new rule assignments and suggestions.** The counts used to repeat every
   session already assigned by an automatic rule and every suggestion still waiting for

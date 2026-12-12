@@ -19,12 +19,13 @@ const ID_SETTINGS: &str = "app.settings";
 const ID_SHOW_MAIN_WINDOW: &str = "window.show-main";
 
 /// View menu entries: (menu id, view mode sent to the frontend, accelerator).
-const VIEW_ITEMS: [(&str, &str, &str); 6] = [
+const VIEW_ITEMS: [(&str, &str, &str); 7] = [
     ("view.daily", "daily", "CmdOrCtrl+1"),
     ("view.weekly", "weekly", "CmdOrCtrl+2"),
     ("view.monthly", "monthly", "CmdOrCtrl+3"),
-    ("view.projects", "projects", "CmdOrCtrl+4"),
-    ("view.stats", "stats", "CmdOrCtrl+5"),
+    ("view.quarterly", "quarterly", "CmdOrCtrl+4"),
+    ("view.projects", "projects", "CmdOrCtrl+5"),
+    ("view.stats", "stats", "CmdOrCtrl+6"),
     ("view.search", "search", "CmdOrCtrl+F"),
 ];
 
@@ -63,6 +64,7 @@ pub struct MenuLabels {
     pub daily: String,
     pub weekly: String,
     pub monthly: String,
+    pub quarterly: String,
     pub projects: String,
     pub statistics: String,
     pub search: String,
@@ -99,6 +101,7 @@ impl Default for MenuLabels {
             daily: s("Daily"),
             weekly: s("Weekly"),
             monthly: s("Monthly"),
+            quarterly: s("Quarterly"),
             projects: s("Projects"),
             statistics: s("Statistics"),
             search: s("Search"),
@@ -173,6 +176,7 @@ pub fn build_with<R: Runtime>(app: &AppHandle<R>, l: &MenuLabels) -> tauri::Resu
         &l.daily,
         &l.weekly,
         &l.monthly,
+        &l.quarterly,
         &l.projects,
         &l.statistics,
         &l.search,

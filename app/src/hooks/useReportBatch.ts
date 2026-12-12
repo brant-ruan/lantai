@@ -5,6 +5,7 @@ import { api } from "../api";
 import { useT } from "../i18n";
 import type { BatchItem, BatchPlan, GenStage, PeriodMode, ReportBatchMode, ReportBatchRun, ReportWarning } from "../types";
 import { errorText } from "../errors";
+import { isLayered } from "../dates";
 
 interface BatchInputs {
   reportType: PeriodMode;
@@ -31,10 +32,10 @@ function shouldRun(item: BatchItem, mode: ReportBatchMode) {
   }
 }
 
-function monthlyCoverage(plan: BatchPlan | null) {
+function layeredCoverage(plan: BatchPlan | null) {
   return plan?.items
-    .filter((item) => !item.hasInputs || item.missingWeeks.length > 0)
-    .map(({ periodKey, hasInputs, missingWeeks }) => [periodKey, hasInputs, missingWeeks]);
+    .filter((item) => !item.hasInputs || item.missingParts.length > 0)
+    .map(({ periodKey, hasInputs, missingParts }) => [periodKey, hasInputs, missingParts]);
 }
 
 export function useReportBatch(inputs: BatchInputs) {
@@ -140,8 +141,8 @@ export function useReportBatch(inputs: BatchInputs) {
     setSummary(null);
     const fresh = await api.planBatch(reportType, selectedKeys, includeFinal);
     setPreview({ request, plan: fresh });
-    if (reportType === "monthly" &&
-        JSON.stringify(monthlyCoverage(fresh)) !== JSON.stringify(monthlyCoverage(plan))) {
+    if (isLayered(reportType) &&
+        JSON.stringify(layeredCoverage(fresh)) !== JSON.stringify(layeredCoverage(plan))) {
       setSummary(ts.coverageChanged);
       return;
     }
@@ -178,7 +179,7 @@ export function useReportBatch(inputs: BatchInputs) {
           }
           ownsJob = true;
           activeKeys.current.add(key);
-          cur.startJob(key, reportType === "monthly" ? "stage2" : "stage1", true);
+          cur.startJob(key, isLayered(reportType) ? "stage2" : "stage1", true);
           cur.setWarnings(key, [], null);
           const result = await api.generatePeriodReport(reportType, key, {
             prompt: prompt || null,
@@ -222,7 +223,7 @@ export function useReportBatch(inputs: BatchInputs) {
     if (failed.size > 0) parts.push(ts.failed(failed.size));
     setSummary(parts.join(" · ") || ts.done);
     const retry = queue.map((item) => item.periodKey).filter((key) => failed.has(key));
-    const blocked = reportType === "monthly"
+    const blocked = isLayered(reportType)
       ? fresh.items.filter((item) => !item.hasInputs).map((item) => item.periodKey)
       : [];
     setSelectedKeys([...retry, ...blocked]);

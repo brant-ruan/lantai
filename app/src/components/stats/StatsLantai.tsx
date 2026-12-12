@@ -19,6 +19,7 @@ interface StatsLantaiProps {
   onJumpToDay: (date: string) => void;
   onJumpToWeek: (week: string) => void;
   onJumpToMonth: (month: string) => void;
+  onJumpToQuarter: (quarter: string) => void;
 }
 
 type Texts = Messages["lantai"];
@@ -119,6 +120,7 @@ export function StatsLantai({
   onJumpToDay,
   onJumpToWeek,
   onJumpToMonth,
+  onJumpToQuarter,
 }: StatsLantaiProps) {
   const { lang, t: tr } = useLanguage();
   const t = tr.lantai;
@@ -154,7 +156,7 @@ export function StatsLantai({
   const digestActive = active(data.digest);
 
   const periodRow = (
-    track: "months" | "weeks" | "days",
+    track: "quarters" | "months" | "weeks" | "days",
     cells: LantaiPeriodCell[],
     text: (c: LantaiPeriodCell, i: number) => string,
     onOpen: (key: string) => void,
@@ -191,6 +193,7 @@ export function StatsLantai({
         <ReportFigure label={t.daily} totals={data.daily} />
         <ReportFigure label={t.weekly} totals={data.weekly} />
         <ReportFigure label={t.monthly} totals={data.monthly} />
+        <ReportFigure label={t.quarterly} totals={data.quarterly} />
         <div
           className="stats-token-figure"
           title={[
@@ -220,6 +223,7 @@ export function StatsLantai({
         className={`lt-timeline${cols > 60 ? " dense" : ""}${cols > 150 ? " crowded" : ""}`}
         style={{ ["--lt-cols" as string]: cols }}
       >
+        {periodRow("quarters", data.quarters, (c) => c.key, onJumpToQuarter)}
         {periodRow("months", data.months, (c, i) => monthLabel(c.key, i === 0, lang), onJumpToMonth)}
         {periodRow("weeks", data.weeks, (c) => weekLabel(c.key), onJumpToWeek)}
         {periodRow("days", data.days, () => "", onJumpToDay)}

@@ -1,8 +1,8 @@
-// Weekly and monthly labels and activity counts for the shared sidebar report list.
+// Weekly, monthly and quarterly labels and activity counts for the shared sidebar report list.
 
 import type { ReportBatch } from "../../hooks/useReportBatch";
 import { useT } from "../../i18n";
-import type { GenStage, MonthOverview, WeekOverview } from "../../types";
+import type { GenStage, MonthOverview, QuarterOverview, WeekOverview } from "../../types";
 import { formatMinutes } from "../../dates";
 import { ReportList } from "./ReportList";
 
@@ -95,6 +95,51 @@ export function MonthList({ months, current, selected, ...props }: ListProps & {
       title={t.dayList.months}
       current={selected}
       emptyText={t.sidebar.noMonths}
+      rows={rows}
+    />
+  );
+}
+
+export function QuarterList({
+  quarters, current, selected, ...props
+}: ListProps & { quarters: QuarterOverview[] }) {
+  const t = useT();
+  const rows = quarters.map((q) => {
+    const span = `${q.months[0]} ~ ${q.months[2]}`;
+    return {
+      key: q.quarter,
+      slices: q.slices,
+      reportStatus: q.reportStatus,
+      label: (
+        <span className="day-row-date" title={span}>
+          {q.quarter}
+          <span className="day-row-weekday">
+            {q.quarter === current ? t.sidebar.thisQuarter : `${q.months[0].slice(5)} ~ ${q.months[2].slice(5)}`}
+          </span>
+        </span>
+      ),
+      meta: (
+        <>
+          <UnassignedBadge count={q.unassignedSlices} />
+          <span
+            className="day-row-stats"
+            title={t.sidebar.quarterStatsTitle(
+              q.reportedMonths, q.activeMonths, q.activeDays, q.slices, q.activeMinutes,
+            )}
+          >
+            {t.sidebar.quarterStats(q.reportedMonths, q.activeMonths, formatMinutes(q.activeMinutes))}
+          </span>
+        </>
+      ),
+    };
+  });
+  return (
+    <ReportList
+      {...props}
+      kind="quarterly"
+      title={t.dayList.quarters}
+      current={selected}
+      emptyText={t.sidebar.noQuarters}
       rows={rows}
     />
   );

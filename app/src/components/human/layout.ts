@@ -125,6 +125,7 @@ export const PERIOD_KIND: Record<RollupGranularity, string> = {
   daily: "day",
   weekly: "week",
   monthly: "month",
+  quarterly: "quarter",
 };
 
 /** A project page's own notes (they belong to no period). */

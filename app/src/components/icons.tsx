@@ -141,6 +141,15 @@ export const MonthIcon = () => (
   </CalendarFrame>
 );
 
+/** A quarter: three months side by side. */
+export const QuarterIcon = () => (
+  <CalendarFrame>
+    {[4.3, 6.9, 9.5].map((x) => (
+      <rect key={x} x={x} y="9.2" width="2.2" height="2.2" rx="0.6" fill="currentColor" stroke="none" />
+    ))}
+  </CalendarFrame>
+);
+
 export const ProjectsIcon = () => (
   <Svg>
     <path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.8l1.4 1.5h4.8A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z" />

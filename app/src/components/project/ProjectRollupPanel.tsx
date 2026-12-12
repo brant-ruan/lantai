@@ -54,7 +54,7 @@ interface ProjectRollupPanelProps {
   onNotesChanged?: () => void;
 }
 
-const GRANULARITIES: RollupGranularity[] = ["daily", "weekly", "monthly"];
+const GRANULARITIES: RollupGranularity[] = ["daily", "weekly", "monthly", "quarterly"];
 
 export function ProjectRollupPanel({
   rollup,

@@ -1,9 +1,13 @@
 use super::*;
+use crate::anchors::AnchorCheck;
 use crate::engine::testing::MockEngine;
+use crate::prompt_library;
+use crate::report_io::ReportMode;
 use crate::summarize::Budgets;
 use crate::warning::Warning;
 use aj_core::{slice::reslice_session, Config};
 use aj_ir::{AgentId, IrEvent};
+use aj_store::NewReportVersion;
 use chrono::{DateTime, FixedOffset, Utc};
 
 fn t(s: &str) -> DateTime<Utc> {
@@ -133,8 +137,8 @@ fn consumes_weekly_reports_computes_stats_and_warns_unreported_weeks() {
     let r = generate_monthly(&mut store, &engine, &tz, &opts(), &mut |_| {}).unwrap();
 
     assert_eq!(engine.call_count(), 2, "one request per project");
-    assert_eq!(r.weeks_used, 2);
-    assert_eq!(r.unreported_weeks, vec!["2026-W47".to_string()]);
+    assert_eq!(r.parts_used, 2);
+    assert_eq!(r.unreported_parts, vec!["2026-W47".to_string()]);
     assert!(r.warnings.contains(&Warning::WeeksWithoutReport {
         weeks: vec!["2026-W47".into()]
     }));
@@ -200,8 +204,8 @@ fn update_rewrites_only_projects_whose_weekly_section_changed() {
         },
     )
     .unwrap();
-    assert_eq!(est.weeks_reported, 2);
-    assert_eq!(est.unreported_weeks, vec!["2026-W47".to_string()]);
+    assert_eq!(est.parts_reported, 2);
+    assert_eq!(est.unreported_parts, vec!["2026-W47".to_string()]);
     assert_eq!(est.staleness.unwrap().projects, vec!["lib".to_string()]);
 
     let mut o = opts();

@@ -27,6 +27,9 @@ pub struct PromptSet {
     pub weekly_standard: &'static str,
     /// Monthly report, user-editable part: one project's month. `{period}` is the month key.
     pub monthly_standard: &'static str,
+    /// Quarterly report, user-editable part: one project's quarter. `{period}` is the quarter
+    /// key.
+    pub quarterly_standard: &'static str,
     /// Report, fixed part: appended after the writing requirements so that anchor
     /// verification and the data-only rule cannot be edited away.
     pub report_rules: &'static str,
@@ -45,6 +48,11 @@ macro_rules! prompt_set {
             daily_standard: include_str!(concat!("../prompts/", $tag, "/daily_standard.md")),
             weekly_standard: include_str!(concat!("../prompts/", $tag, "/weekly_standard.md")),
             monthly_standard: include_str!(concat!("../prompts/", $tag, "/monthly_standard.md")),
+            quarterly_standard: include_str!(concat!(
+                "../prompts/",
+                $tag,
+                "/quarterly_standard.md"
+            )),
             report_rules: include_str!(concat!("../prompts/", $tag, "/report_rules.md")),
             locale: include_str!(concat!("../prompts/", $tag, "/locale.toml")),
         }
@@ -59,7 +67,7 @@ pub static SETS: [&PromptSet; 2] = [&EN, &ZH_HANS];
 
 impl PromptSet {
     /// Every prompt text with its file name, for checks across sets.
-    pub fn texts(&self) -> [(&'static str, &'static str); 8] {
+    pub fn texts(&self) -> [(&'static str, &'static str); 9] {
         [
             ("digest.md", self.digest),
             ("digest_merge.md", self.digest_merge),
@@ -68,6 +76,7 @@ impl PromptSet {
             ("daily_standard.md", self.daily_standard),
             ("weekly_standard.md", self.weekly_standard),
             ("monthly_standard.md", self.monthly_standard),
+            ("quarterly_standard.md", self.quarterly_standard),
             ("report_rules.md", self.report_rules),
         ]
     }
@@ -89,6 +98,7 @@ mod tests {
                 set.daily_standard,
                 set.weekly_standard,
                 set.monthly_standard,
+                set.quarterly_standard,
                 set.report_rules,
             ] {
                 assert_eq!(aj_core::redact::redact(text), text, "{}", set.tag);
@@ -130,6 +140,7 @@ mod tests {
                 if name.starts_with("daily")
                     || name.starts_with("weekly")
                     || name.starts_with("monthly")
+                    || name.starts_with("quarterly")
                 {
                     continue; // User-editable bodies may say "Markdown" in their own words.
                 }

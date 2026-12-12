@@ -223,6 +223,9 @@
   cursor: inherit;
 }
 .calendar-week-row .calendar-day.outside-month { opacity: 0.22; }
+.calendar-quarter-row { grid-template-columns: 30px repeat(3, 1fr); }
+.calendar-quarter-row .calendar-day,
+.calendar-quarter-row .calendar-week-num { height: 26px; }
 
 .calendar-week-num {
   position: relative;

@@ -19,7 +19,7 @@ export type ProjectManage = "details" | "rules" | null;
 export function useProjectView(today: string) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [granularity, setGranularity] = useState<RollupGranularity>(() =>
-    readChoice("aj-rollup-granularity", ["daily", "weekly", "monthly"], "daily"),
+    readChoice("aj-rollup-granularity", ["daily", "weekly", "monthly", "quarterly"], "daily"),
   );
   useEffect(() => storeItem("aj-rollup-granularity", granularity), [granularity]);
   const [ranges, setRanges] = useState(DEFAULT_RANGE);

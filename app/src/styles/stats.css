@@ -463,6 +463,8 @@
   gap: 12px;
 }
 .stats-token-figure { min-width: 0; }
+/* Lantai itself: four report kinds and the digest cache. */
+.lt-card .stats-token-figures { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .stats-token-value {
   font-size: 20px;
   font-weight: 600;
@@ -686,7 +688,8 @@
 @media (max-width: 820px) {
   .stats-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stats-split-grid { grid-template-columns: 1fr; }
-  .stats-token-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats-token-figures,
+  .lt-card .stats-token-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stats-token-split { grid-template-columns: 1fr; }
   .stats-token-model-frame { min-height: 0; }
   .stats-token-model-scroll { position: static; max-height: 260px; }

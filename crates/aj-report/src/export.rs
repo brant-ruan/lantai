@@ -12,7 +12,7 @@ use regex::Regex;
 use sha2::{Digest as _, Sha256};
 
 use crate::digest::hex;
-use crate::prompt_library::{KIND_MONTHLY, KIND_WEEKLY};
+use crate::prompt_library::{KIND_MONTHLY, KIND_QUARTERLY, KIND_WEEKLY};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum AnchorExportMode {
@@ -88,7 +88,7 @@ pub fn format_anchors(markdown: &str, mode: AnchorExportMode) -> String {
 
 /// What a default export path is for: a report of a kind, or a project page's roll-up.
 pub enum ExportTarget<'a> {
-    /// A daily, weekly or monthly report (`KIND_*`), named by its period key.
+    /// A daily, weekly, monthly or quarterly report (`KIND_*`), named by its period key.
     Report(&'a str),
     /// A project page's roll-up, named by the project and its period key.
     Project(&'a str),
@@ -102,6 +102,7 @@ pub fn default_export_path(base_dir: &Path, target: ExportTarget, period_key: &s
             let folder = match kind {
                 KIND_WEEKLY => "weekly",
                 KIND_MONTHLY => "monthly",
+                KIND_QUARTERLY => "quarterly",
                 _ => "daily",
             };
             base_dir.join(folder).join(format!("{period_key}.md"))

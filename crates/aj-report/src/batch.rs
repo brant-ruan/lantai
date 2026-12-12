@@ -1,4 +1,5 @@
-//! On-demand planning for daily, weekly and monthly report batches, without model calls.
+//! On-demand planning for daily, weekly, monthly and quarterly report batches, without model
+//! calls.
 
 use std::collections::HashSet;
 
@@ -7,9 +8,11 @@ use anyhow::Result;
 use chrono::{TimeZone, Utc};
 
 use crate::lang::Language;
+use crate::layered::LayeredEstimate;
 use crate::material::{self, MaterialContext};
 use crate::monthly::estimate_monthly;
-use crate::period::{Month, Week};
+use crate::period::{Month, Quarter, Week};
+use crate::quarterly::estimate_quarterly;
 use crate::report_io;
 use crate::rollup::Granularity;
 use crate::summarize::Budgets;
@@ -53,7 +56,8 @@ impl BatchAction {
 pub struct BatchItem {
     pub period_key: String,
     pub has_inputs: bool,
-    pub missing_weeks: Vec<String>,
+    /// Active parts without a report: weeks of a month, months of a quarter.
+    pub missing_parts: Vec<String>,
     pub status: ReportStatus,
     pub stale: bool,
     pub action: BatchAction,
@@ -110,8 +114,8 @@ fn has_active_slices(store: &Store, date: &str) -> Result<bool> {
     Ok(false)
 }
 
-/// Plan distinct periods in input order. Monthly availability is determined by usable
-/// weekly sections, and its staleness is measured against those sections.
+/// Plan distinct periods in input order. A monthly (quarterly) report's availability is
+/// determined by usable weekly (monthly) sections, and its staleness is measured against them.
 pub fn plan_batch<Tz: TimeZone>(
     store: &Store,
     tz: &Tz,
@@ -143,8 +147,7 @@ where
     for key in period_keys {
         let period = match granularity {
             Granularity::Daily => key.clone(),
-            Granularity::Weekly => Week::parse(key)?.key(),
-            Granularity::Monthly => Month::parse(key)?.key(),
+            _ => granularity.normalize(key)?,
         };
         if !seen.insert(period.clone()) {
             continue;
@@ -156,7 +159,15 @@ where
             None => ReportStatus::None,
         };
 
-        let (has_inputs, stale, missing_weeks) = match granularity {
+        // A report written from the level below: usable when some part has a report.
+        let layered = |e: LayeredEstimate| {
+            (
+                e.parts_reported > 0,
+                e.staleness.is_some(),
+                e.unreported_parts,
+            )
+        };
+        let (has_inputs, stale, missing_parts) = match granularity {
             Granularity::Daily => {
                 let version = store.current_report_version(kind, &period, None)?;
                 if version.is_some_and(|v| v.input_manifest.is_some()) {
@@ -176,14 +187,20 @@ where
                     Vec::new(),
                 )
             }
-            Granularity::Monthly => {
-                let estimate = estimate_monthly(store, tz, Month::parse(&period)?, None, &ctx)?;
-                (
-                    estimate.weeks_reported > 0,
-                    estimate.staleness.is_some(),
-                    estimate.unreported_weeks,
-                )
-            }
+            Granularity::Monthly => layered(estimate_monthly(
+                store,
+                tz,
+                Month::parse(&period)?,
+                None,
+                &ctx,
+            )?),
+            Granularity::Quarterly => layered(estimate_quarterly(
+                store,
+                tz,
+                Quarter::parse(&period)?,
+                None,
+                &ctx,
+            )?),
         };
         let action = decide_action(has_inputs, status, stale, include_final);
         let can_regenerate = has_inputs && (status != ReportStatus::Final || include_final);
@@ -193,7 +210,7 @@ where
         plan.items.push(BatchItem {
             period_key: period,
             has_inputs,
-            missing_weeks,
+            missing_parts,
             status,
             stale,
             action,
@@ -210,6 +227,7 @@ mod tests {
     use crate::engine::testing::MockEngine;
     use crate::monthly::{generate_monthly, MonthlyOptions};
     use crate::prompt_library::{self, KIND_DAILY};
+    use crate::quarterly::{generate_quarterly, QuarterlyOptions};
     use crate::weekly::{generate_weekly, WeeklyOptions};
     use crate::{generate_daily, DailyOptions, ReportMode};
     use aj_core::{slice::reslice_session, Config};
@@ -505,14 +523,14 @@ mod tests {
         );
         let blocked = plan(&store);
         assert_eq!(blocked.regenerate_count, 0);
-        assert_eq!(blocked.items[0].missing_weeks, ["2026-W46", "2026-W47"]);
-        assert_eq!(blocked.items[1].missing_weeks, ["2026-W49"]);
+        assert_eq!(blocked.items[0].missing_parts, ["2026-W46", "2026-W47"]);
+        assert_eq!(blocked.items[1].missing_parts, ["2026-W49"]);
         assert_eq!(blocked.items[1].action, BatchAction::Skip);
 
         save_week(&mut store, "2026-W46", "## app\n- early work [#S1]");
         let partial = plan(&store);
         assert_eq!(partial.items[0].action, BatchAction::Generate);
-        assert_eq!(partial.items[0].missing_weeks, ["2026-W47"]);
+        assert_eq!(partial.items[0].missing_parts, ["2026-W47"]);
         assert_eq!(partial.missing_count, 1);
 
         let engine = MockEngine::new(|_| Ok("## app\n- early work [#S1]".into()));
@@ -532,7 +550,7 @@ mod tests {
         assert_eq!(plan(&store).items[0].action, BatchAction::Skip);
         save_week(&mut store, "2026-W47", "## app\n- late work [#S2]");
         let stale = plan(&store);
-        assert!(stale.items[0].missing_weeks.is_empty());
+        assert!(stale.items[0].missing_parts.is_empty());
         assert_eq!(stale.items[0].action, BatchAction::Update);
 
         let marked = store
@@ -541,5 +559,82 @@ mod tests {
         assert_eq!(marked.updated, ["2026-11"]);
         assert_eq!(marked.skipped, ["2026-12"]);
         assert_eq!(plan(&store).items[0].action, BatchAction::Skip);
+    }
+
+    #[test]
+    fn quarterly_batch_requires_usable_monthly_sections_and_updates_when_coverage_grows() {
+        let tz = FixedOffset::east_opt(0).unwrap();
+        let mut store = Store::open_in_memory().unwrap();
+        prompt_library::sync_builtins(&mut store).unwrap();
+        let project = store.create_project("app", None).unwrap();
+        add_session(&mut store, &tz, "oct", project, "2026-10-14T10:00:00Z");
+        add_session(&mut store, &tz, "nov", project, "2026-11-18T10:00:00Z");
+        let keys = ["2026-q4".into(), "2026-Q4".into()];
+        let budgets = Budgets::default();
+        let plan = |store: &Store| {
+            plan_batch(
+                store,
+                &tz,
+                Granularity::Quarterly,
+                &keys,
+                false,
+                &budgets,
+                &crate::lang::EN,
+            )
+            .unwrap()
+        };
+        let save_month = |store: &mut Store, period_key: &str, markdown: &str| {
+            store
+                .save_report_version(&aj_store::NewReportVersion {
+                    report_type: Granularity::Monthly.report_kind(),
+                    period_key,
+                    project_id: None,
+                    origin: aj_store::ReportOrigin::Generated,
+                    markdown,
+                    engine: None,
+                    input_hash: None,
+                    prompt_id: None,
+                    prompt_name: None,
+                    prompt_snapshot: None,
+                    input_manifest: None,
+                    language: "en",
+                })
+                .unwrap();
+        };
+
+        let blocked = plan(&store);
+        assert_eq!(
+            blocked.items.len(),
+            1,
+            "keys are normalized and deduplicated"
+        );
+        assert_eq!(blocked.items[0].period_key, "2026-Q4");
+        assert_eq!(blocked.items[0].missing_parts, ["2026-10", "2026-11"]);
+        assert_eq!(blocked.items[0].action, BatchAction::Skip);
+
+        save_month(&mut store, "2026-10", "## app\n- October work [#S1]");
+        let partial = plan(&store);
+        assert_eq!(partial.items[0].action, BatchAction::Generate);
+        assert_eq!(partial.items[0].missing_parts, ["2026-11"]);
+
+        let engine = MockEngine::new(|_| Ok("## app\n- October work [#S1]".into()));
+        let opts = QuarterlyOptions {
+            period: Quarter::parse("2026-Q4").unwrap(),
+            project: None,
+            prompt: None,
+            concurrency: 1,
+            dry_run: false,
+            budgets: Budgets::default(),
+            cancel: None,
+            mode: ReportMode::Regenerate,
+            now: t("2026-12-31T00:00:00Z"),
+            language: &crate::lang::EN,
+        };
+        generate_quarterly(&mut store, &engine, &tz, &opts, &mut |_| {}).unwrap();
+        assert_eq!(plan(&store).items[0].action, BatchAction::Skip);
+        save_month(&mut store, "2026-11", "## app\n- November work [#S2]");
+        let stale = plan(&store);
+        assert!(stale.items[0].missing_parts.is_empty());
+        assert_eq!(stale.items[0].action, BatchAction::Update);
     }
 }

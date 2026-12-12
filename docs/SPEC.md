@@ -909,7 +909,9 @@ changed. Nothing regenerates by itself. CLI: `aj report daily --update`.
    material. It joins sections in project order, rewrites the title, and saves a new version.
 
 Daily, weekly, monthly and quarterly reports share versions, manifests, staleness and Update in
-`report_io.rs`; `daily/`, `weekly/`, `monthly/` and `quarterly/` only orchestrate. The yearly report
+`report_io.rs`; `daily/`, `weekly/`, `monthly/` and `quarterly/` only orchestrate. A report written
+from the level below (monthly, quarterly) runs one shared pipeline, `layered.rs`; `monthly/` and
+`quarterly/` only say which weeks or months make the period. The yearly report
 shares versions; its manifest and Update differ (see [Year in review](#year-in-review)).
 
 ### Anchors

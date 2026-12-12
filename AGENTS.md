@@ -6,9 +6,9 @@ forms, a pitfall is worth recording, or the state of the project changes, update
 ## Purpose
 
 **Lantai** reads the session records that coding agents leave on the machine, turns them into one
-versioned intermediate representation (IR), and writes daily, weekly and monthly work journals
-from it, together with notes written by the person. The IR is the core asset; reports are its
-first consumer. Each agent's format knowledge lives in its own adapter.
+versioned intermediate representation (IR), and writes daily, weekly, monthly and quarterly work
+journals from it, together with notes written by the person. The IR is the core asset; reports
+are its first consumer. Each agent's format knowledge lives in its own adapter.
 
 - [docs/SPEC.md](docs/SPEC.md): the design, the single source of truth. Change it before changing
   the design in code.
@@ -129,9 +129,13 @@ shared widgets at the top and groups the rest by area (`sidebar/`, `slices/`, `r
 
 What the code does not make obvious. The design behind each is in the spec.
 
-- **Report pipeline:** versions, input manifests, staleness and Update for daily, weekly and monthly
-  reports are shared in `aj-report/src/report_io.rs`, as are their run options (`ReportOptions<P>`,
-  where only the period type differs); `daily/`, `weekly/` and `monthly/` only orchestrate. Showing
+- **Report pipeline:** versions, input manifests, staleness and Update for daily, weekly, monthly
+  and quarterly reports are shared in `aj-report/src/report_io.rs`, as are their run options
+  (`ReportOptions<P>`, where only the period type differs); `daily/`, `weekly/`, `monthly/` and
+  `quarterly/` only orchestrate. Monthly and quarterly reports, written from the level below, share
+  one pipeline in `layered.rs` (its `Part` trait is a week or a month), so their estimates and
+  results are `LayeredEstimate` / `LayeredResult` with `parts_*` fields, and the app's DTOs say
+  `unreportedParts` / `missingParts`. Showing
   versions and saving a user's edit are `aj_report::versions`; `aj` prints reports in the same
   display form (`versions::display_text`). Stage 1's worker pool is `stage1.rs`;
   only the main thread touches the database. Titles come from `structure::report_title` (rewritten
@@ -227,9 +231,9 @@ What the code does not make obvious. The design behind each is in the spec.
   thread are `app/src-tauri/src/report_jobs.rs`; what report commands send is `report_dto.rs`.
   `Store::open` sets a 15-second `busy_timeout` so concurrent writers wait.
 - **Sidebar report batches:** `useReportBatch` owns each view's selection and queue, and
-  `aj_report::batch` plans from the same inputs as single reports. Monthly generation requires
-  usable weekly sections, and editing or generating a weekly report can invalidate a monthly
-  plan. The app refreshes batch previews after report metadata changes.
+  `aj_report::batch` plans from the same inputs as single reports. Monthly (quarterly) generation
+  requires usable weekly (monthly) sections, and editing or generating a report one level down can
+  invalidate the plan above it. The app refreshes batch previews after report metadata changes.
 - **Models and keys:** `config.toml` has providers `[providers.*]`, model aliases `[models.*]` and
   `default_model`. Keys are stored in the macOS keychain by `keystore.rs` (through
   `/usr/bin/security`); keys are never read from environment variables. Nothing is built in: with

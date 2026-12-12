@@ -1,10 +1,12 @@
-//! Reports: report daily/weekly/monthly/history/show.
+//! Reports: report daily/weekly/monthly/quarterly/history/show.
 
 use std::path::PathBuf;
 
+use aj_report::layered::LayeredResult;
 use aj_report::monthly::generate_monthly;
-use aj_report::period::{Month, Week};
-use aj_report::prompt_library::{KIND_DAILY, KIND_MONTHLY, KIND_WEEKLY};
+use aj_report::period::{Month, Quarter, Week};
+use aj_report::prompt_library::{KIND_DAILY, KIND_MONTHLY, KIND_QUARTERLY, KIND_WEEKLY};
+use aj_report::quarterly::generate_quarterly;
 use aj_report::versions::{display_text, shown_versions};
 use aj_report::weekly::generate_weekly;
 use aj_report::{generate_daily, ReportMode, ReportOptions, DEFAULT_CONCURRENCY};
@@ -113,6 +115,39 @@ pub(crate) enum ReportKind {
         #[arg(long)]
         out: Option<PathBuf>,
     },
+    /// Generate a quarterly report: one request per project merges its monthly reports
+    Quarterly {
+        /// Quarter as 2026-Q4; defaults to the quarter of --date
+        #[arg(long)]
+        quarter: Option<String>,
+        /// Any date in the quarter (YYYY-MM-DD); defaults to today
+        #[arg(long, conflicts_with = "quarter")]
+        date: Option<String>,
+        /// Only include this project
+        #[arg(long)]
+        project: Option<String>,
+        /// Prompt to use (see `aj prompt list --kind quarterly`); defaults to the default quarterly prompt
+        #[arg(long)]
+        prompt: Option<String>,
+        /// Language to write the report in (en, zh-Hans); defaults to `[report] language`
+        #[arg(long)]
+        lang: Option<String>,
+        /// Print the requests that would be sent without calling the model
+        #[arg(long)]
+        dry_run: bool,
+        /// Only rewrite the projects whose monthly report sections changed since the current version
+        #[arg(long)]
+        update: bool,
+        /// Model alias to use (see `aj models`); defaults to default_model
+        #[arg(long, env = "AJ_MODEL")]
+        model: Option<String>,
+        /// Number of concurrent model calls for project sections
+        #[arg(long, default_value_t = DEFAULT_CONCURRENCY)]
+        concurrency: usize,
+        /// Write the report to a file
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
     /// List the versions of a report
     History {
         /// Date as YYYY-MM-DD; defaults to today
@@ -124,6 +159,9 @@ pub(crate) enum ReportKind {
         /// A monthly report instead (2026-11)
         #[arg(long, conflicts_with_all = ["date", "week"])]
         month: Option<String>,
+        /// A quarterly report instead (2026-Q4)
+        #[arg(long, conflicts_with_all = ["date", "week", "month"])]
+        quarter: Option<String>,
         /// Versions of the report for this project only
         #[arg(long)]
         project: Option<String>,
@@ -139,6 +177,9 @@ pub(crate) enum ReportKind {
         /// A monthly report instead (2026-11)
         #[arg(long, conflicts_with_all = ["date", "week"])]
         month: Option<String>,
+        /// A quarterly report instead (2026-Q4)
+        #[arg(long, conflicts_with_all = ["date", "week", "month"])]
+        quarter: Option<String>,
         #[arg(long)]
         project: Option<String>,
         /// Version number from `aj report history`; defaults to the current version
@@ -224,28 +265,74 @@ pub(crate) fn cmd_report(app: &mut App, kind: ReportKind) -> Result<()> {
             out,
         } => {
             let month = resolve_month(app, month, date)?;
-            cmd_report_monthly(
-                app,
-                RunArgs {
-                    period: month,
-                    project,
-                    prompt,
-                    lang,
-                    concurrency,
-                    dry_run,
-                    update,
-                },
-                model,
-                out,
-            )
+            let args = RunArgs {
+                period: month,
+                project,
+                prompt,
+                lang,
+                concurrency,
+                dry_run,
+                update,
+            };
+            let (engine, opts) = prepare(app, args, model.as_deref())?;
+            let started = std::time::Instant::now();
+            let r = generate_monthly(&mut app.store, engine.as_ref(), &Local, &opts, &mut |msg| {
+                eprintln!("{msg}")
+            })?;
+            let layered = Layered {
+                kind: KIND_MONTHLY,
+                part_kind: "weekly",
+                period: opts.period.key(),
+                language: opts.language.tag,
+                dry_run: opts.dry_run,
+            };
+            print_layered(app, &layered, &r, started, out)
+        }
+        ReportKind::Quarterly {
+            quarter,
+            date,
+            project,
+            prompt,
+            lang,
+            dry_run,
+            update,
+            model,
+            concurrency,
+            out,
+        } => {
+            let quarter = resolve_quarter(app, quarter, date)?;
+            let args = RunArgs {
+                period: quarter,
+                project,
+                prompt,
+                lang,
+                concurrency,
+                dry_run,
+                update,
+            };
+            let (engine, opts) = prepare(app, args, model.as_deref())?;
+            let started = std::time::Instant::now();
+            let r =
+                generate_quarterly(&mut app.store, engine.as_ref(), &Local, &opts, &mut |msg| {
+                    eprintln!("{msg}")
+                })?;
+            let layered = Layered {
+                kind: KIND_QUARTERLY,
+                part_kind: "monthly",
+                period: opts.period.key(),
+                language: opts.language.tag,
+                dry_run: opts.dry_run,
+            };
+            print_layered(app, &layered, &r, started, out)
         }
         ReportKind::History {
             date,
             week,
             month,
+            quarter,
             project,
         } => {
-            let (kind, period) = resolve_period(app, date, week, month)?;
+            let (kind, period) = resolve_period(app, date, week, month, quarter)?;
             let project_id = project_id(app, project.as_deref())?;
             let versions = app.store.report_versions(kind, &period, project_id)?;
             if versions.is_empty() {
@@ -270,12 +357,13 @@ pub(crate) fn cmd_report(app: &mut App, kind: ReportKind) -> Result<()> {
             date,
             week,
             month,
+            quarter,
             project,
             version,
             prompt,
             raw,
         } => {
-            let (kind, period) = resolve_period(app, date, week, month)?;
+            let (kind, period) = resolve_period(app, date, week, month, quarter)?;
             let project_id = project_id(app, project.as_deref())?;
             let versions = shown_versions(&app.store, kind, &period, project_id)?;
             let chosen = match version {
@@ -338,13 +426,31 @@ fn resolve_month(app: &App, month: Option<String>, date: Option<String>) -> Resu
     }
 }
 
-/// Which report `--date` / `--week` / `--month` select.
+/// The quarter given, or the quarter of the date given (today by default).
+fn resolve_quarter(app: &App, quarter: Option<String>, date: Option<String>) -> Result<Quarter> {
+    match quarter {
+        Some(q) => Quarter::parse(&q),
+        None => {
+            let date = resolve_date(app, date);
+            let d: chrono::NaiveDate = date
+                .parse()
+                .with_context(|| format!("a date looks like 2026-11-17, got {date}"))?;
+            Ok(Quarter::containing(d))
+        }
+    }
+}
+
+/// Which report `--date` / `--week` / `--month` / `--quarter` select.
 fn resolve_period(
     app: &App,
     date: Option<String>,
     week: Option<String>,
     month: Option<String>,
+    quarter: Option<String>,
 ) -> Result<(&'static str, String)> {
+    if let Some(q) = quarter {
+        return Ok((KIND_QUARTERLY, Quarter::parse(&q)?.key()));
+    }
     if let Some(m) = month {
         return Ok((KIND_MONTHLY, Month::parse(&m)?.key()));
     }
@@ -354,36 +460,37 @@ fn resolve_period(
     Ok((KIND_DAILY, resolve_date(app, date)))
 }
 
-fn cmd_report_monthly(
-    app: &mut App,
-    args: RunArgs<Month>,
-    model: Option<String>,
+/// A report written from the reports one level down, for printing.
+struct Layered {
+    kind: &'static str,
+    /// Kind of the reports it reads, for messages.
+    part_kind: &'static str,
+    period: String,
+    language: &'static str,
+    dry_run: bool,
+}
+
+fn print_layered(
+    app: &App,
+    l: &Layered,
+    r: &LayeredResult,
+    started: std::time::Instant,
     out: Option<PathBuf>,
 ) -> Result<()> {
-    let (engine, opts) = prepare(app, args, model.as_deref())?;
-    let started = std::time::Instant::now();
-    let r = generate_monthly(&mut app.store, engine.as_ref(), &Local, &opts, &mut |msg| {
-        eprintln!("{msg}")
-    })?;
-    if opts.dry_run {
+    if l.dry_run {
         println!("{}", r.markdown);
         eprintln!(
-            "\n[preview] {} weekly report(s) ({} slices, {} ignored); {} chars of requests. No model was called.",
-            r.weeks_used, r.slices_used, r.slices_ignored, r.stage2_prompt_chars
+            "\n[preview] {} {} report(s) ({} slices, {} ignored); {} chars of requests. No model was called.",
+            r.parts_used, l.part_kind, r.slices_used, r.slices_ignored, r.stage2_prompt_chars
         );
         return Ok(());
     }
-    let shown = display_text(
-        &app.store,
-        KIND_MONTHLY,
-        &opts.period.key(),
-        &r.markdown,
-        opts.language.tag,
-    )?;
+    let shown = display_text(&app.store, l.kind, &l.period, &r.markdown, l.language)?;
     println!("{shown}");
     eprintln!(
-        "\n{} weekly report(s) ({} slices, {} ignored); {} chars of requests; {} anchors, {} invalid ones removed; {:.0}s",
-        r.weeks_used,
+        "\n{} {} report(s) ({} slices, {} ignored); {} chars of requests; {} anchors, {} invalid ones removed; {:.0}s",
+        r.parts_used,
+        l.part_kind,
         r.slices_used,
         r.slices_ignored,
         r.stage2_prompt_chars,

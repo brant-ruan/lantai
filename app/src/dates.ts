@@ -1,5 +1,5 @@
 // Pure date helpers for the sidebar, the project page and the views that open periods. Dates
-// are local "YYYY-MM-DD", months "YYYY-MM", ISO weeks "YYYY-Www".
+// are local "YYYY-MM-DD", months "YYYY-MM", ISO weeks "YYYY-Www", quarters "YYYY-Qn".
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -45,6 +45,26 @@ export function weekMonth(key: string): string | null {
   const monday = jan4.getTime() - ((jan4.getUTCDay() + 6) % 7) * 86_400_000;
   const thursday = new Date(monday + ((Number(m[2]) - 1) * 7 + 3) * 86_400_000);
   return `${thursday.getUTCFullYear()}-${pad2(thursday.getUTCMonth() + 1)}`;
+}
+
+/** Monthly and quarterly reports are written from the reports one level down. */
+export function isLayered(kind: string): boolean {
+  return kind === "monthly" || kind === "quarterly";
+}
+
+/** "YYYY-Qn" of a month key ("2026-11" → "2026-Q4"). */
+export function monthQuarter(ym: string): string | null {
+  const m = /^(\d{4})-(\d{2})$/.exec(ym);
+  if (!m) return null;
+  return `${m[1]}-Q${Math.floor((Number(m[2]) - 1) / 3) + 1}`;
+}
+
+/** The month keys of a quarter key ("2026-Q4" → 2026-10, 2026-11, 2026-12). */
+export function quarterMonths(key: string): string[] {
+  const m = /^(\d{4})-Q([1-4])$/.exec(key);
+  if (!m) return [];
+  const first = (Number(m[2]) - 1) * 3 + 1;
+  return [0, 1, 2].map((i) => `${m[1]}-${pad2(first + i)}`);
 }
 
 /** Heat level 0..4 of `minutes` relative to the busiest period. */
