@@ -45,6 +45,7 @@
   --backdrop: rgba(15, 23, 42, 0.36);
   --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --serif: "Iowan Old Style", "Songti SC", "Noto Serif CJK SC", Georgia, serif;
   font-family: var(--sans);
   font-size: 13px;
   color: var(--text);
@@ -64,9 +65,9 @@
   --accent-soft-hover: rgba(38, 139, 210, 0.22);
   --accent-border: rgba(38, 139, 210, 0.36);
   --info-text: #1c6ca1;
-  --ok: #2aa198;
+  --ok: #1e8a82;
   --ok-soft: rgba(42, 161, 152, 0.14);
-  --warn: #b58900;
+  --warn: #8f6b00;
   --warn-soft: rgba(181, 137, 0, 0.16);
   --human: #6c71c4;
   --human-soft: rgba(108, 113, 196, 0.12);
@@ -74,8 +75,8 @@
   --err-soft: rgba(220, 50, 47, 0.14);
   --cal-1: rgba(38, 139, 210, 0.18);
   --cal-2: rgba(38, 139, 210, 0.38);
-  --cal-3: rgba(38, 139, 210, 0.7);
-  --cal-4: #268bd2;
+  --cal-3: #268bd2;
+  --cal-4: #1d6fa5;
   --cal-strong-text: #fdf6e3;
   --cal-select: #cb4b16;
   --dot-draft: #cb4b16;
@@ -104,9 +105,9 @@
   --accent-soft-hover: rgba(30, 102, 245, 0.2);
   --accent-border: rgba(30, 102, 245, 0.32);
   --info-text: #1e66f5;
-  --ok: #40a02b;
+  --ok: #2f8a1e;
   --ok-soft: rgba(64, 160, 43, 0.13);
-  --warn: #df8e1d;
+  --warn: #a15f0c;
   --warn-soft: rgba(223, 142, 29, 0.16);
   --human: #8839ef;
   --human-soft: rgba(136, 57, 239, 0.09);
@@ -114,7 +115,7 @@
   --err-soft: rgba(210, 15, 57, 0.12);
   --cal-1: rgba(30, 102, 245, 0.16);
   --cal-2: rgba(30, 102, 245, 0.36);
-  --cal-3: rgba(30, 102, 245, 0.68);
+  --cal-3: rgba(30, 102, 245, 0.82);
   --cal-4: #1e66f5;
   --cal-strong-text: #ffffff;
   --cal-select: #fe640b;
@@ -154,9 +155,9 @@
   --err-soft: rgba(224, 108, 117, 0.15);
   --cal-1: rgba(97, 175, 239, 0.18);
   --cal-2: rgba(97, 175, 239, 0.34);
-  --cal-3: rgba(97, 175, 239, 0.56);
-  --cal-4: #4d8fd6;
-  --cal-strong-text: #f3f6fb;
+  --cal-3: rgba(97, 175, 239, 0.7);
+  --cal-4: #61afef;
+  --cal-strong-text: #1b1f27;
   --cal-select: #f59e0b;
   --dot-draft: #e5c07b;
   --dot-final: #98c379;
@@ -197,9 +198,9 @@
   --err-soft: rgba(247, 118, 142, 0.15);
   --cal-1: rgba(122, 162, 247, 0.18);
   --cal-2: rgba(122, 162, 247, 0.34);
-  --cal-3: rgba(122, 162, 247, 0.58);
-  --cal-4: #5a83e0;
-  --cal-strong-text: #f4f6ff;
+  --cal-3: rgba(122, 162, 247, 0.7);
+  --cal-4: #7aa2f7;
+  --cal-strong-text: #16161e;
   --cal-select: #ff9e64;
   --dot-draft: #e0af68;
   --dot-final: #9ece6a;
@@ -258,6 +259,453 @@
   --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.48);
   --shadow-modal: 0 24px 56px rgba(0, 0, 0, 0.62);
   --backdrop: rgba(10, 10, 18, 0.64);
+}
+
+/* GitHub Dark: Primer's dark default; inset canvas behind, default canvas in front. */
+:root[data-theme="github-dark"] {
+  color-scheme: dark;
+  --bg: #010409;
+  --surface: #0d1117;
+  --surface-alt: #151b23;
+  --border: #30363d;
+  --text: #e6edf3;
+  --muted: #9198a1;
+  --accent: #2f81f7;
+  --accent-soft: rgba(47, 129, 247, 0.15);
+  --accent-soft-hover: rgba(47, 129, 247, 0.25);
+  --accent-border: rgba(47, 129, 247, 0.45);
+  --info-text: #79c0ff;
+  --ok: #3fb950;
+  --ok-soft: rgba(63, 185, 80, 0.15);
+  --warn: #d29922;
+  --warn-soft: rgba(210, 153, 34, 0.15);
+  --human: #ab7df8;
+  --human-soft: rgba(171, 125, 248, 0.12);
+  --err: #f85149;
+  --err-soft: rgba(248, 81, 73, 0.15);
+  --cal-1: rgba(68, 147, 248, 0.18);
+  --cal-2: rgba(68, 147, 248, 0.36);
+  --cal-3: rgba(68, 147, 248, 0.6);
+  --cal-4: #1f6feb;
+  --cal-strong-text: #ffffff;
+  --cal-select: #f0883e;
+  --dot-draft: #d29922;
+  --dot-final: #3fb950;
+  --series-1: #4493f8;
+  --series-2: #2fb8ac;
+  --series-3: #d29922;
+  --series-4: #ab7df8;
+  --series-5: #f778ba;
+  --series-other: #6e7681;
+  --series-unassigned-bg: #262c36;
+  --series-unassigned-stripe: rgba(145, 152, 161, 0.35);
+  --bar-neutral: #6e7681;
+  --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.5);
+  --shadow-modal: 0 24px 56px rgba(0, 0, 0, 0.64);
+  --backdrop: rgba(1, 4, 9, 0.66);
+}
+
+/* Solarized Dark: base03 paper at night; text lifted above base1 for reading. */
+:root[data-theme="solarized-dark"] {
+  color-scheme: dark;
+  --bg: #00212b;
+  --surface: #002b36;
+  --surface-alt: #073642;
+  --border: #12414c;
+  --text: #a7b6b6;
+  --muted: #74898c;
+  --accent: #268bd2;
+  --accent-soft: rgba(38, 139, 210, 0.18);
+  --accent-soft-hover: rgba(38, 139, 210, 0.28);
+  --accent-border: rgba(38, 139, 210, 0.45);
+  --info-text: #6cb4e8;
+  --ok: #2aa198;
+  --ok-soft: rgba(42, 161, 152, 0.16);
+  --warn: #b58900;
+  --warn-soft: rgba(181, 137, 0, 0.18);
+  --human: #8287d2;
+  --human-soft: rgba(108, 113, 196, 0.16);
+  --err: #ec6b66;
+  --err-soft: rgba(220, 50, 47, 0.18);
+  --cal-1: rgba(38, 139, 210, 0.2);
+  --cal-2: rgba(38, 139, 210, 0.38);
+  --cal-3: rgba(38, 139, 210, 0.65);
+  --cal-4: #268bd2;
+  --cal-strong-text: #fdf6e3;
+  --cal-select: #cb4b16;
+  --dot-draft: #cb4b16;
+  --dot-final: #2aa198;
+  --series-1: #268bd2;
+  --series-2: #2aa198;
+  --series-3: #b58900;
+  --series-4: #6c71c4;
+  --series-5: #cb4b16;
+  --series-other: #586e75;
+  --series-unassigned-bg: #0d3c47;
+  --series-unassigned-stripe: rgba(147, 161, 161, 0.3);
+  --bar-neutral: #657b83;
+  --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.5);
+  --shadow-modal: 0 24px 56px rgba(0, 0, 0, 0.64);
+  --backdrop: rgba(0, 14, 18, 0.66);
+}
+
+/* One Light: Atom's light counterpart to One Dark. */
+:root[data-theme="one-light"] {
+  color-scheme: light;
+  --bg: #eaeaeb;
+  --surface: #fafafa;
+  --surface-alt: #f0f0f1;
+  --border: #dbdbdc;
+  --text: #383a42;
+  --muted: #696c77;
+  --accent: #3a6fe0;
+  --accent-soft: rgba(64, 120, 242, 0.1);
+  --accent-soft-hover: rgba(64, 120, 242, 0.18);
+  --accent-border: rgba(64, 120, 242, 0.32);
+  --info-text: #2a5fd6;
+  --ok: #3e8a3d;
+  --ok-soft: rgba(80, 161, 79, 0.13);
+  --warn: #85600a;
+  --warn-soft: rgba(193, 132, 1, 0.14);
+  --human: #a626a4;
+  --human-soft: rgba(166, 38, 164, 0.08);
+  --err: #c94436;
+  --err-soft: rgba(228, 86, 73, 0.12);
+  --cal-1: rgba(64, 120, 242, 0.16);
+  --cal-2: rgba(64, 120, 242, 0.36);
+  --cal-3: rgba(58, 111, 224, 0.82);
+  --cal-4: #3a6fe0;
+  --cal-strong-text: #ffffff;
+  --cal-select: #e07c28;
+  --dot-draft: #c18401;
+  --dot-final: #50a14f;
+  --series-1: #4078f2;
+  --series-2: #0184bc;
+  --series-3: #c18401;
+  --series-4: #a626a4;
+  --series-5: #e45649;
+  --series-other: #a0a1a7;
+  --series-unassigned-bg: #dcdcdd;
+  --series-unassigned-stripe: rgba(105, 108, 119, 0.35);
+  --bar-neutral: #8e9099;
+  --shadow-pop: 0 8px 24px rgba(56, 58, 66, 0.15);
+  --shadow-modal: 0 20px 48px rgba(56, 58, 66, 0.24);
+  --backdrop: rgba(56, 58, 66, 0.38);
+}
+
+/* Tokyo Night Day: the daylight variant; deep indigo text instead of blue. */
+:root[data-theme="tokyo-day"] {
+  color-scheme: light;
+  --bg: #d6d9e4;
+  --surface: #e9eaef;
+  --surface-alt: #dfe1e8;
+  --border: #c4c8da;
+  --text: #2e3a6e;
+  --muted: #4f5d99;
+  --accent: #2368cc;
+  --accent-soft: rgba(46, 125, 233, 0.12);
+  --accent-soft-hover: rgba(46, 125, 233, 0.2);
+  --accent-border: rgba(46, 125, 233, 0.34);
+  --info-text: #2e5fc4;
+  --ok: #587539;
+  --ok-soft: rgba(88, 117, 57, 0.14);
+  --warn: #7a5b30;
+  --warn-soft: rgba(140, 108, 62, 0.16);
+  --human: #9854f1;
+  --human-soft: rgba(152, 84, 241, 0.09);
+  --err: #d61f55;
+  --err-soft: rgba(245, 42, 101, 0.12);
+  --cal-1: rgba(46, 125, 233, 0.16);
+  --cal-2: rgba(46, 125, 233, 0.34);
+  --cal-3: rgba(35, 104, 204, 0.8);
+  --cal-4: #2368cc;
+  --cal-strong-text: #ffffff;
+  --cal-select: #b15c00;
+  --dot-draft: #b15c00;
+  --dot-final: #587539;
+  --series-1: #2e7de9;
+  --series-2: #007197;
+  --series-3: #8c6c3e;
+  --series-4: #9854f1;
+  --series-5: #f52a65;
+  --series-other: #848cb5;
+  --series-unassigned-bg: #c4c8da;
+  --series-unassigned-stripe: rgba(97, 114, 176, 0.35);
+  --bar-neutral: #848cb5;
+  --shadow-pop: 0 8px 24px rgba(46, 58, 110, 0.15);
+  --shadow-modal: 0 20px 48px rgba(46, 58, 110, 0.24);
+  --backdrop: rgba(46, 58, 110, 0.38);
+}
+
+/* Gruvbox Light: retro groove on cream; faded blue accent. */
+:root[data-theme="gruvbox-light"] {
+  color-scheme: light;
+  --bg: #f2e5bc;
+  --surface: #fbf1c7;
+  --surface-alt: #f5e9c0;
+  --border: #d5c4a1;
+  --text: #3c3836;
+  --muted: #7c6f64;
+  --accent: #076678;
+  --accent-soft: rgba(7, 102, 120, 0.1);
+  --accent-soft-hover: rgba(7, 102, 120, 0.18);
+  --accent-border: rgba(7, 102, 120, 0.32);
+  --info-text: #076678;
+  --ok: #79740e;
+  --ok-soft: rgba(121, 116, 14, 0.14);
+  --warn: #946010;
+  --warn-soft: rgba(181, 118, 20, 0.16);
+  --human: #8f3f71;
+  --human-soft: rgba(143, 63, 113, 0.09);
+  --err: #9d0006;
+  --err-soft: rgba(157, 0, 6, 0.1);
+  --cal-1: rgba(7, 102, 120, 0.16);
+  --cal-2: rgba(7, 102, 120, 0.34);
+  --cal-3: rgba(7, 102, 120, 0.76);
+  --cal-4: #076678;
+  --cal-strong-text: #fbf1c7;
+  --cal-select: #af3a03;
+  --dot-draft: #b57614;
+  --dot-final: #79740e;
+  --series-1: #076678;
+  --series-2: #427b58;
+  --series-3: #b57614;
+  --series-4: #8f3f71;
+  --series-5: #af3a03;
+  --series-other: #a89984;
+  --series-unassigned-bg: #e0d0a5;
+  --series-unassigned-stripe: rgba(124, 111, 100, 0.35);
+  --bar-neutral: #928374;
+  --shadow-pop: 0 8px 24px rgba(60, 56, 54, 0.15);
+  --shadow-modal: 0 20px 48px rgba(60, 56, 54, 0.24);
+  --backdrop: rgba(60, 56, 54, 0.38);
+}
+
+/* Gruvbox Dark: hard-contrast charcoal with warm cream text. */
+:root[data-theme="gruvbox-dark"] {
+  color-scheme: dark;
+  --bg: #1d2021;
+  --surface: #282828;
+  --surface-alt: #32302f;
+  --border: #45403d;
+  --text: #ebdbb2;
+  --muted: #a89984;
+  --accent: #83a598;
+  --accent-soft: rgba(131, 165, 152, 0.14);
+  --accent-soft-hover: rgba(131, 165, 152, 0.24);
+  --accent-border: rgba(131, 165, 152, 0.38);
+  --info-text: #9fbfb2;
+  --ok: #b8bb26;
+  --ok-soft: rgba(184, 187, 38, 0.14);
+  --warn: #fabd2f;
+  --warn-soft: rgba(250, 189, 47, 0.13);
+  --human: #d3869b;
+  --human-soft: rgba(211, 134, 155, 0.12);
+  --err: #fb4934;
+  --err-soft: rgba(251, 73, 52, 0.14);
+  --cal-1: rgba(131, 165, 152, 0.18);
+  --cal-2: rgba(131, 165, 152, 0.34);
+  --cal-3: rgba(131, 165, 152, 0.72);
+  --cal-4: #83a598;
+  --cal-strong-text: #1d2021;
+  --cal-select: #fe8019;
+  --dot-draft: #fabd2f;
+  --dot-final: #b8bb26;
+  --series-1: #83a598;
+  --series-2: #8ec07c;
+  --series-3: #fabd2f;
+  --series-4: #d3869b;
+  --series-5: #fe8019;
+  --series-other: #7c6f64;
+  --series-unassigned-bg: #3c3836;
+  --series-unassigned-stripe: rgba(168, 153, 132, 0.32);
+  --bar-neutral: #928374;
+  --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.5);
+  --shadow-modal: 0 24px 56px rgba(0, 0, 0, 0.64);
+  --backdrop: rgba(10, 10, 10, 0.66);
+}
+
+/* Rose Pine Dawn: soft parchment, pine accent, rose-tinted calendar. */
+:root[data-theme="rose-pine-dawn"] {
+  color-scheme: light;
+  --bg: #f2e9e1;
+  --surface: #fffaf3;
+  --surface-alt: #f8f1ea;
+  --border: #dfdad9;
+  --text: #575279;
+  --muted: #797593;
+  --accent: #286983;
+  --accent-soft: rgba(40, 105, 131, 0.1);
+  --accent-soft-hover: rgba(40, 105, 131, 0.18);
+  --accent-border: rgba(40, 105, 131, 0.32);
+  --info-text: #286983;
+  --ok: #3f8590;
+  --ok-soft: rgba(86, 148, 159, 0.15);
+  --warn: #9e6215;
+  --warn-soft: rgba(234, 157, 52, 0.16);
+  --human: #907aa9;
+  --human-soft: rgba(144, 122, 169, 0.1);
+  --err: #b4637a;
+  --err-soft: rgba(180, 99, 122, 0.12);
+  --cal-1: rgba(215, 130, 126, 0.18);
+  --cal-2: rgba(215, 130, 126, 0.38);
+  --cal-3: #c46f6c;
+  --cal-4: #b4637a;
+  --cal-strong-text: #fffaf3;
+  --cal-select: #ea9d34;
+  --dot-draft: #ea9d34;
+  --dot-final: #56949f;
+  --series-1: #286983;
+  --series-2: #56949f;
+  --series-3: #ea9d34;
+  --series-4: #907aa9;
+  --series-5: #b4637a;
+  --series-other: #9893a5;
+  --series-unassigned-bg: #e4dcd6;
+  --series-unassigned-stripe: rgba(121, 117, 147, 0.32);
+  --bar-neutral: #9893a5;
+  --shadow-pop: 0 8px 24px rgba(87, 82, 121, 0.15);
+  --shadow-modal: 0 20px 48px rgba(87, 82, 121, 0.24);
+  --backdrop: rgba(87, 82, 121, 0.38);
+}
+
+/* Rose Pine Moon: muted violet night with iris accent. */
+:root[data-theme="rose-pine-moon"] {
+  color-scheme: dark;
+  --bg: #232136;
+  --surface: #2a273f;
+  --surface-alt: #353149;
+  --border: #44415a;
+  --text: #e0def4;
+  --muted: #908caa;
+  --accent: #c4a7e7;
+  --accent-soft: rgba(196, 167, 231, 0.14);
+  --accent-soft-hover: rgba(196, 167, 231, 0.24);
+  --accent-border: rgba(196, 167, 231, 0.38);
+  --info-text: #9ccfd8;
+  --ok: #9ccfd8;
+  --ok-soft: rgba(156, 207, 216, 0.14);
+  --warn: #f6c177;
+  --warn-soft: rgba(246, 193, 119, 0.14);
+  --human: #ea9a97;
+  --human-soft: rgba(234, 154, 151, 0.12);
+  --err: #eb6f92;
+  --err-soft: rgba(235, 111, 146, 0.15);
+  --cal-1: rgba(196, 167, 231, 0.18);
+  --cal-2: rgba(196, 167, 231, 0.34);
+  --cal-3: rgba(196, 167, 231, 0.58);
+  --cal-4: #c4a7e7;
+  --cal-strong-text: #232136;
+  --cal-select: #f6c177;
+  --dot-draft: #f6c177;
+  --dot-final: #9ccfd8;
+  --series-1: #c4a7e7;
+  --series-2: #9ccfd8;
+  --series-3: #f6c177;
+  --series-4: #ea9a97;
+  --series-5: #3e8fb0;
+  --series-other: #6e6a86;
+  --series-unassigned-bg: #393552;
+  --series-unassigned-stripe: rgba(144, 140, 170, 0.35);
+  --bar-neutral: #6e6a86;
+  --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.5);
+  --shadow-modal: 0 24px 56px rgba(0, 0, 0, 0.64);
+  --backdrop: rgba(14, 12, 24, 0.66);
+}
+
+/* Lantai: an original family after the Han archive the app is named for. Xuan paper and indigo
+   ink by day, ink-black and celadon by night; a cinnabar seal marks the selected row and date,
+   the calendar shades like ink washes, headings and labels are set in a serif, and the sidebar
+   carries faint bamboo slips bound by two cords. */
+/* Lantai Paper: xuan paper, indigo ink, cinnabar seal. */
+:root[data-theme="lantai-paper"] {
+  color-scheme: light;
+  --bg: #ece4d3;
+  --surface: #f8f3e8;
+  --surface-alt: #f0e9da;
+  --border: #dcd1bb;
+  --text: #2b2622;
+  --muted: #6d6457;
+  --accent: #2f5670;
+  --accent-soft: rgba(47, 86, 112, 0.1);
+  --accent-soft-hover: rgba(47, 86, 112, 0.18);
+  --accent-border: rgba(47, 86, 112, 0.32);
+  --info-text: #2f5670;
+  --ok: #4e7650;
+  --ok-soft: rgba(78, 118, 80, 0.13);
+  --warn: #84590f;
+  --warn-soft: rgba(148, 102, 28, 0.14);
+  --human: #6b4f7a;
+  --human-soft: rgba(107, 79, 122, 0.09);
+  --err: #a12f2a;
+  --err-soft: rgba(161, 47, 42, 0.1);
+  --cal-1: #ddd4c2;
+  --cal-2: #b9ae9b;
+  --cal-3: #6f665a;
+  --cal-4: #3a342e;
+  --cal-strong-text: #f8f3e8;
+  --cal-select: #c0392b;
+  --dot-draft: #b8742a;
+  --dot-final: #4e7650;
+  --series-1: #2f5670;
+  --series-2: #4e7650;
+  --series-3: #a8782e;
+  --series-4: #6b4f7a;
+  --series-5: #b0452f;
+  --series-other: #a39a8a;
+  --series-unassigned-bg: #ddd4c1;
+  --series-unassigned-stripe: rgba(109, 100, 87, 0.35);
+  --bar-neutral: #8b8272;
+  --shadow-pop: 0 8px 24px rgba(43, 38, 34, 0.15);
+  --shadow-modal: 0 20px 48px rgba(43, 38, 34, 0.24);
+  --backdrop: rgba(43, 38, 34, 0.38);
+  --selected-mark: inset 2px 0 0 #b8372a;
+  --sidebar-texture: var(--slips-lantai-paper);
+}
+/* Lantai Ink: reading by lamplight; ink-black ground, paper text, celadon accent. */
+:root[data-theme="lantai-ink"] {
+  color-scheme: dark;
+  --bg: #161412;
+  --surface: #1c1a17;
+  --surface-alt: #25221e;
+  --border: #36312a;
+  --text: #e3dac8;
+  --muted: #9a907f;
+  --accent: #8fb2c6;
+  --accent-soft: rgba(143, 178, 198, 0.13);
+  --accent-soft-hover: rgba(143, 178, 198, 0.22);
+  --accent-border: rgba(143, 178, 198, 0.34);
+  --info-text: #a9c6d6;
+  --ok: #93b07c;
+  --ok-soft: rgba(147, 176, 124, 0.14);
+  --warn: #d3a656;
+  --warn-soft: rgba(211, 166, 86, 0.14);
+  --human: #bba3c4;
+  --human-soft: rgba(187, 163, 196, 0.11);
+  --err: #e0705c;
+  --err-soft: rgba(224, 112, 92, 0.15);
+  --cal-1: #2a2622;
+  --cal-2: #4a443b;
+  --cal-3: #9c917f;
+  --cal-4: #d9cfbb;
+  --cal-strong-text: #161412;
+  --cal-select: #d4553c;
+  --dot-draft: #d3a656;
+  --dot-final: #93b07c;
+  --series-1: #8fb2c6;
+  --series-2: #93b07c;
+  --series-3: #d3a656;
+  --series-4: #bba3c4;
+  --series-5: #d4785a;
+  --series-other: #6f675b;
+  --series-unassigned-bg: #2f2b25;
+  --series-unassigned-stripe: rgba(201, 190, 170, 0.3);
+  --bar-neutral: #7d7466;
+  --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.5);
+  --shadow-modal: 0 24px 56px rgba(0, 0, 0, 0.64);
+  --backdrop: rgba(8, 7, 6, 0.66);
+  --selected-mark: inset 2px 0 0 #d4553c;
+  --sidebar-texture: var(--slips-lantai-ink);
 }
 
 /* Camouflage themes: muted military palettes in two families. Besides colours they set the shape
@@ -444,7 +892,7 @@
   --sidebar-texture: var(--camo-woodland-night);
 }
 
-/* Shape and chrome. Every theme but the camouflage ones keeps these defaults. Radii scale with
+/* Shape and chrome. Every theme but the camouflage and Lantai ones keeps these defaults. Radii scale with
    --radius-scale; pills have their own token so they can turn square. --label-weight and
    --label-tracking have no default: each section label keeps its own unless a theme sets them. */
 :root {
@@ -460,9 +908,18 @@
   --r-20: calc(20px * var(--radius-scale));
   --r-pill: 999px;
   --label-font: var(--sans);
+  --heading-font: var(--sans);
   --selected-mark: none;
   --pill-active-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
   --sidebar-texture: none;
+  /* Bamboo slips for the Lantai themes: a seam every 32 px and two binding cords per 256 px tile
+     behind the sidebar; a seam every 4 px in the swatch. */
+  --slips-lantai-paper: repeating-linear-gradient(90deg, transparent 0 31px, rgba(120, 96, 60, 0.1) 31px 32px),
+    linear-gradient(transparent 0 63px, rgba(120, 96, 60, 0.08) 63px 65px, transparent 65px 191px, rgba(120, 96, 60, 0.08) 191px 193px, transparent 193px);
+  --slips-lantai-paper-swatch: repeating-linear-gradient(90deg, transparent 0 3px, rgba(120, 96, 60, 0.3) 3px 4px);
+  --slips-lantai-ink: repeating-linear-gradient(90deg, transparent 0 31px, rgba(214, 198, 168, 0.06) 31px 32px),
+    linear-gradient(transparent 0 63px, rgba(214, 198, 168, 0.05) 63px 65px, transparent 65px 191px, rgba(214, 198, 168, 0.05) 191px 193px, transparent 193px);
+  --slips-lantai-ink-swatch: repeating-linear-gradient(90deg, transparent 0 3px, rgba(214, 198, 168, 0.22) 3px 4px);
   /* Camouflage tiles, generated by scripts/camo-tiles.py: a faint one for the sidebar and a
      full-strength one for the theme's swatch in settings. Defined for every theme so the
      settings page can show all swatches. */
@@ -487,6 +944,15 @@
   --label-tracking: 0.12em;
   --selected-mark: inset 2px 0 0 var(--accent);
   --pill-active-shadow: inset 0 0 0 1px var(--border);
+}
+
+:root[data-theme="lantai-paper"],
+:root[data-theme="lantai-ink"] {
+  --radius-scale: 0.6;
+  --label-font: var(--serif);
+  --label-weight: 600;
+  --label-tracking: 0.08em;
+  --heading-font: var(--serif);
 }
 
 :root,

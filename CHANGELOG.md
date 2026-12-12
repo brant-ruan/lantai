@@ -14,6 +14,23 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+### Added
+
+- **Ten more colour themes, and every family now has a light and a dark theme.** New families:
+  Lantai, an original theme after the Han archive the app is named for (Paper by day: xuan
+  paper, indigo ink and a cinnabar seal; Ink by night; ink-wash calendar, serif headings, faint
+  bamboo slips behind the sidebar), Gruvbox, and Rosé Pine (Dawn, Moon). Existing families gain
+  their missing half: GitHub Dark, One Light, Tokyo Night Day and Solarized Dark.
+- **Auto theme mode.** Settings → Appearance has a Light / Dark / Auto switch; Auto follows the
+  system appearance and switches with it. Each family is one tile with miniatures of its light
+  and dark themes and a short description.
+
+### Changed
+
+- **Better contrast in four existing themes.** One Dark Pro and Tokyo Night use dark text on
+  their blue buttons and darkest calendar days; Solarized Light and Catppuccin Latte have darker
+  warning and success colours and calendar shades. The palettes are otherwise unchanged.
+
 ## [0.8.0] - 2026-12-07
 
 IR 0.3.0 · Schema 14 (unchanged; no action needed when upgrading).

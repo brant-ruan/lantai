@@ -5,7 +5,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../api";
-import { storedTheme } from "../hooks/useAppearance";
+import { storedAppliedTheme } from "../hooks/useAppearance";
 import { messagesFor, resolveUiLanguage, systemLanguages } from "../i18n";
 import type { DatabaseStatus, UpgradedDatabase } from "../types";
 import type { Messages } from "../locales/en";
@@ -20,7 +20,7 @@ export function DatabaseGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // The app applies the theme once it loads; the dialog comes first, so apply it here too.
-    document.documentElement.dataset.theme = storedTheme();
+    document.documentElement.dataset.theme = storedAppliedTheme();
     api
       .databaseStatus()
       .then((s) => {

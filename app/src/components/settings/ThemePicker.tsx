@@ -1,87 +1,110 @@
-// Settings > Appearance: choosing the colour theme. One compact row per theme family, with its
-// light and dark members side by side, so the list stays short as themes are added.
+// Settings > Appearance: choosing the colour theme. A mode switch (light, dark, or follow the
+// system) applies to every family; below it one tile per family shows a small preview of its
+// light and dark members, and choosing a tile picks the family.
 
-import { THEMES, themeFamilies, type ThemeMeta } from "../../themes";
+import { THEMES, THEME_FAMILIES, familyOf, type ThemeFamily, type ThemeMeta } from "../../themes";
 import { useT } from "../../i18n";
 import type { ThemeId } from "../../types";
 
-const FAMILIES = themeFamilies(THEMES);
+type ModeChoice = "light" | "dark" | "system";
+const MODE_CHOICES: ModeChoice[] = ["light", "dark", "system"];
 
-function SwatchHalf({ theme }: { theme: ThemeMeta | null }) {
-  if (!theme) return null;
-  const [bg, , accent] = theme.swatches;
+/** A miniature window in the theme's colours: sidebar, a surface with an accent bar and text. */
+function ThemePreview({ theme, shown }: { theme: ThemeMeta; shown: boolean }) {
+  const [bg, surface, accent, text] = theme.swatches;
   return (
     <span
-      className="theme-family-half"
+      className={`theme-preview ${shown ? "shown" : ""}`}
       style={{
-        backgroundColor: bg,
-        backgroundImage: theme.camo ? `var(--camo-${theme.id}-swatch)` : undefined,
-        ["--swatch-accent" as string]: accent,
+        ["--p-bg" as string]: bg,
+        ["--p-surface" as string]: surface,
+        ["--p-accent" as string]: accent,
+        ["--p-text" as string]: text,
+        ["--p-pattern" as string]: theme.pattern ?? "none",
       }}
-    />
+    >
+      <span className="theme-preview-side" />
+      <span className="theme-preview-main" />
+    </span>
   );
 }
 
 export function ThemePicker({
   theme,
-  onChange,
+  appliedTheme,
+  followSystem,
+  onChangeTheme,
+  onChangeFollowSystem,
 }: {
   theme: ThemeId;
-  onChange: (theme: ThemeId) => void;
+  appliedTheme: ThemeId;
+  followSystem: boolean;
+  onChangeTheme: (theme: ThemeId) => void;
+  onChangeFollowSystem: (follow: boolean) => void;
 }) {
   const t = useT().settings;
-  const current = THEMES.find((th) => th.id === theme);
+  const chosen = familyOf(theme);
+  const applied = THEMES.find((th) => th.id === appliedTheme)!;
+  const mode: ModeChoice = followSystem ? "system" : applied.mode;
 
-  const modeButton = (member: ThemeMeta | null, label: string) =>
-    member && (
-      <button
-        type="button"
-        className={member.id === theme ? "active" : ""}
-        title={`${member.name} · ${t.themeSubtitles[member.id]}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          onChange(member.id);
-        }}
-      >
-        {label}
-      </button>
-    );
+  const chooseMode = (choice: ModeChoice) => {
+    if (choice === "system") {
+      onChangeFollowSystem(true);
+      return;
+    }
+    onChangeFollowSystem(false);
+    onChangeTheme(chosen[choice].id);
+  };
+  // Keeps the mode: the family's member for the mode showing now.
+  const chooseFamily = (family: ThemeFamily) => onChangeTheme(family[applied.mode].id);
 
   return (
     <div className="settings-card">
-      <div className="settings-card-head">
+      <div className="settings-card-head theme-picker-head">
         <h3>{t.colorTheme}</h3>
+        <div className="pill-group" role="radiogroup" aria-label={t.themeMode}>
+          {MODE_CHOICES.map((choice) => (
+            <button
+              key={choice}
+              type="button"
+              role="radio"
+              aria-checked={mode === choice}
+              className={`pill ${mode === choice ? "active" : ""}`}
+              title={choice === "system" ? t.followSystemHint : undefined}
+              onClick={() => chooseMode(choice)}
+            >
+              {t.themeModes[choice]}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="theme-family-list">
-        {FAMILIES.map((family) => {
-          const active = family.light?.id === theme || family.dark?.id === theme;
-          const first = (family.light ?? family.dark)!;
+        {THEME_FAMILIES.map((family) => {
+          const active = family === chosen;
+          const member = family[applied.mode];
           return (
-            <div
+            <button
               key={family.name}
+              type="button"
               className={`theme-family ${active ? "active" : ""}`}
-              onClick={() => !active && onChange(first.id)}
+              aria-pressed={active}
+              title={`${family.light.name} · ${family.dark.name}`}
+              onClick={() => chooseFamily(family)}
             >
-              <span className="theme-family-swatch">
-                <SwatchHalf theme={family.light} />
-                <SwatchHalf theme={family.dark} />
+              <span className="theme-family-previews">
+                <ThemePreview theme={family.light} shown={active && applied === family.light} />
+                <ThemePreview theme={family.dark} shown={active && applied === family.dark} />
               </span>
-              <span className="theme-family-name">{family.name}</span>
-              {/* A missing mode keeps its slot outside the control, so buttons line up. */}
-              {!family.light && <span className="theme-family-gap" />}
-              <span className="theme-family-modes">
-                {modeButton(family.light, t.light)}
-                {modeButton(family.dark, t.dark)}
+              <span className="theme-family-text">
+                <span className="theme-family-name">{family.name}</span>
+                <span className="theme-family-sub">{t.themeSubtitles[member.id]}</span>
               </span>
-              {!family.dark && <span className="theme-family-gap" />}
-            </div>
+            </button>
           );
         })}
       </div>
-      {current && (
-        <div className="theme-current">
-          {t.currentTheme} <b>{current.name}</b> {t.themeSubtitles[current.id]}
-        </div>
+      {followSystem && (
+        <div className="theme-follow-note">{t.followingSystem(applied.name)}</div>
       )}
     </div>
   );

@@ -447,20 +447,28 @@
   align-items: center;
 }
 
-/* Theme picker: one row per family, two columns; light and dark members side by side. */
+/* Theme picker: a mode switch in the card head, then one tile per family in two columns, each
+   with a miniature of its light and dark members. */
+.theme-picker-head {
+  align-items: center;
+}
 .theme-family-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 8px;
+  gap: 6px;
 }
 .theme-family {
   display: flex;
   align-items: center;
-  gap: 9px;
-  height: 34px;
-  padding: 0 6px 0 7px;
-  border: 1px solid transparent;
-  border-radius: var(--r-6);
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 9px 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-8);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
 }
 .theme-family:hover {
@@ -471,84 +479,85 @@
   border-color: var(--accent-border);
   cursor: default;
 }
-.theme-family-swatch {
+.theme-family-previews {
   display: flex;
   flex-shrink: 0;
-  width: 32px;
-  height: 20px;
+  gap: 4px;
+}
+/* A miniature window: the theme's background (or pattern) as a sidebar, its surface with an
+   accent bar and two lines of text. The colours come in as --p-* from the component. */
+.theme-preview {
+  display: flex;
+  width: 40px;
+  height: 28px;
   border-radius: var(--r-4);
   overflow: hidden;
-  border: 1px solid rgba(128, 128, 128, 0.35);
+  background: var(--p-bg);
+  box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.32);
 }
-/* Each half: the theme's background (or camouflage) with a bar of its accent. */
-.theme-family-half {
-  flex: 1;
-  position: relative;
+.theme-preview.shown {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 1.5px;
+}
+.theme-preview-side {
+  width: 11px;
+  flex-shrink: 0;
+  background-image: var(--p-pattern);
   background-size: 96px 96px;
   image-rendering: pixelated;
 }
-.theme-family-half::after {
+.theme-preview-main {
+  position: relative;
+  flex: 1;
+  margin: 4px 4px 0 0;
+  border-radius: 2px 2px 0 0;
+  background: var(--p-surface);
+}
+.theme-preview-main::before,
+.theme-preview-main::after {
   content: "";
   position: absolute;
-  left: 3px;
-  right: 3px;
-  bottom: 3px;
+  left: 4px;
+}
+.theme-preview-main::before {
+  top: 4px;
+  width: 9px;
   height: 3px;
   border-radius: 1px;
-  background: var(--swatch-accent);
+  background: var(--p-accent);
 }
-.theme-family-name {
-  flex: 1;
+.theme-preview-main::after {
+  top: 10px;
+  width: 16px;
+  height: 6px;
+  opacity: 0.6;
+  background:
+    linear-gradient(var(--p-text), var(--p-text)) 0 0 / 100% 2px no-repeat,
+    linear-gradient(var(--p-text), var(--p-text)) 0 4px / 65% 2px no-repeat;
+}
+.theme-family-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
   min-width: 0;
-  font-weight: 600;
-  font-size: 12px;
+}
+.theme-family-name,
+.theme-family-sub {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.theme-family-modes {
-  display: inline-flex;
-  flex-shrink: 0;
-  gap: 2px;
-  padding: 2px;
-  border-radius: var(--r-5);
-  background: var(--surface-alt);
+.theme-family-name {
+  font-weight: 600;
+  font-size: 12px;
 }
-.theme-family-modes button {
-  width: 46px;
-  padding: 1px 0;
-  border: 0;
-  border-radius: var(--r-4);
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
+.theme-family-sub {
   font-size: 11px;
-  cursor: pointer;
+  color: var(--muted);
 }
-.theme-family-modes button:hover:not(:disabled) {
-  color: var(--text);
-}
-.theme-family-modes button.active {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--pill-active-shadow);
-}
-/* Stands in for a mode the family lacks: one button plus the gap between buttons. */
-.theme-family-gap {
-  flex-shrink: 0;
-  width: 48px;
-  margin-left: -9px;
-}
-.theme-current {
-  padding-top: 9px;
-  border-top: 1px solid var(--border);
+.theme-follow-note {
   font-size: 12px;
   color: var(--muted);
-}
-.theme-current b {
-  margin: 0 4px;
-  color: var(--text);
-  font-weight: 600;
 }
 
 .stats-grid {

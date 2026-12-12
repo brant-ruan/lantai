@@ -44,8 +44,13 @@ interface SettingsModalProps {
   /** Selected category; owned by the caller so menu items can open a specific one. */
   tab: SettingsTab;
   onChangeTab: (tab: SettingsTab) => void;
+  /** The theme the viewer chose; with `followSystem` on, only its family counts. */
   theme: ThemeId;
+  /** The theme showing now. */
+  appliedTheme: ThemeId;
+  followSystem: boolean;
   onChangeTheme: (theme: ThemeId) => void;
+  onChangeFollowSystem: (follow: boolean) => void;
   density: DensityId;
   onChangeDensity: (density: DensityId) => void;
   layoutSizes: { drawer: number };
@@ -207,7 +212,10 @@ export function SettingsModal({
   tab,
   onChangeTab,
   theme,
+  appliedTheme,
+  followSystem,
   onChangeTheme,
+  onChangeFollowSystem,
   density,
   onChangeDensity,
   layoutSizes,
@@ -332,7 +340,13 @@ export function SettingsModal({
           >
             {tab === "appearance" && (
               <div className="settings-stack">
-                <ThemePicker theme={theme} onChange={onChangeTheme} />
+                <ThemePicker
+                  theme={theme}
+                  appliedTheme={appliedTheme}
+                  followSystem={followSystem}
+                  onChangeTheme={onChangeTheme}
+                  onChangeFollowSystem={onChangeFollowSystem}
+                />
 
                 <AppIconPicker />
 
