@@ -151,13 +151,15 @@ pub struct SelfStats {
     /// The window: `since`, or the first active day when there is none, to `until`.
     pub from: NaiveDate,
     pub to: NaiveDate,
-    /// Days, weeks and months with slices, oldest first.
+    /// Days, weeks, months and quarters with slices, oldest first.
     pub days: Vec<PeriodCell>,
     pub weeks: Vec<PeriodCell>,
     pub months: Vec<PeriodCell>,
+    pub quarters: Vec<PeriodCell>,
     pub daily: KindTotals,
     pub weekly: KindTotals,
     pub monthly: KindTotals,
+    pub quarterly: KindTotals,
     pub digest_days: Vec<DayDigest>,
     pub digest: DigestTally,
     /// Per agent, in display order; agents without slices are left out.

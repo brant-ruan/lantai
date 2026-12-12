@@ -23,6 +23,16 @@ describe("rangeStart", () => {
     expect(rangeStart("2026-12-06", "12m")).toBe("2025-12-29");
   });
 
+  it("counts quarters of months, starting on the quarter's first Monday", () => {
+    // 2026-Q4 starts with October's first week (Monday 2026-09-28, Thursday 10-01).
+    expect(rangeStart("2026-12-06", "4q")).toBe("2025-12-29");
+    expect(rangeStart("2026-10-01", "4q")).toBe("2025-12-29");
+    // 2027-01-01 still belongs to December's last week, so it counts as 2026-Q4.
+    expect(rangeStart("2027-01-01", "4q")).toBe("2025-12-29");
+    expect(rangeStart("2027-01-04", "4q")).toBe("2026-03-30");
+    expect(rangeStart("2026-12-06", "8q")).toBe("2024-12-30");
+  });
+
   it("has no start for all time or an unknown today", () => {
     expect(rangeStart("2026-12-06", "all")).toBeNull();
     expect(rangeStart("", "30d")).toBeNull();
@@ -41,10 +51,12 @@ describe("projectRangeParams", () => {
   });
 
   it("offers each granularity its own unit, defaults included", () => {
-    for (const g of ["daily", "weekly", "monthly"] as const) {
+    for (const g of ["daily", "weekly", "monthly", "quarterly"] as const) {
       expect(RANGE_OPTIONS[g]).toContain(DEFAULT_RANGE[g]);
     }
     expect(RANGE_OPTIONS.weekly.every((r) => r === "all" || r.endsWith("w"))).toBe(true);
     expect(RANGE_OPTIONS.monthly.every((r) => r === "all" || r.endsWith("m"))).toBe(true);
+    expect(RANGE_OPTIONS.quarterly.every((r) => r === "all" || r.endsWith("q"))).toBe(true);
+    expect(projectRangeParams("2026-12-06", "4q", "quarterly").periodKey).toBe("last-4q-quarterly");
   });
 });

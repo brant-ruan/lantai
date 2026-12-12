@@ -13,7 +13,7 @@ use crate::state::AppState;
 pub struct BatchItemDto {
     pub period_key: String,
     pub has_inputs: bool,
-    pub missing_weeks: Vec<String>,
+    pub missing_parts: Vec<String>,
     pub status: String,
     pub stale: bool,
     pub action: String,
@@ -67,7 +67,7 @@ pub async fn plan_batch(
                 .map(|item| BatchItemDto {
                     period_key: item.period_key,
                     has_inputs: item.has_inputs,
-                    missing_weeks: item.missing_weeks,
+                    missing_parts: item.missing_parts,
                     status: item.status.as_str().to_string(),
                     stale: item.stale,
                     action: item.action.as_str().to_string(),

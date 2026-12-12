@@ -10,7 +10,7 @@ import { useResizableValue } from "./components/Resizable";
 import { resetReportWidth } from "./hooks/useReportWidth";
 import { SettingsModal } from "./components/settings/SettingsModal";
 import { Sidebar } from "./components/Sidebar";
-import { weekMonth } from "./dates";
+import { isLayered, monthQuarter, weekMonth } from "./dates";
 import { SliceDrawer } from "./components/slices/SliceDrawer";
 import { SliceList } from "./components/slices/SliceList";
 import { StatsView } from "./components/stats/StatsView";
@@ -57,6 +57,10 @@ const WEEKLY_LOADERS: PeriodLoaders = {
 const MONTHLY_LOADERS: PeriodLoaders = {
   workbench: api.monthWorkbench,
   reportState: api.getMonthlyReportState,
+};
+const QUARTERLY_LOADERS: PeriodLoaders = {
+  workbench: api.quarterWorkbench,
+  reportState: api.getQuarterlyReportState,
 };
 
 
@@ -143,6 +147,8 @@ export function App() {
     currentWeek,
     months,
     currentMonth,
+    quarters,
+    currentQuarter,
     prompts,
     projectsOverview,
     health,
@@ -153,6 +159,7 @@ export function App() {
     dayPeriods,
     weekPeriods,
     monthPeriods,
+    quarterPeriods,
   } = useAppMetadata(selections, setErrorMsg);
 
   const jobs = useReportJobs();
@@ -160,6 +167,7 @@ export function App() {
   const daily = usePeriodView(DAILY_LOADERS, selectedEngineRef, setSelectedEngine);
   const weekly = usePeriodView(WEEKLY_LOADERS, selectedEngineRef, setSelectedEngine);
   const monthly = usePeriodView(MONTHLY_LOADERS, selectedEngineRef, setSelectedEngine);
+  const quarterly = usePeriodView(QUARTERLY_LOADERS, selectedEngineRef, setSelectedEngine);
   const project = useProjectView(today);
   const stats = useStatsView();
   const drawer = useSliceDrawer(runAction);
@@ -168,6 +176,7 @@ export function App() {
     setSelectedDate: daily.setSelected,
     setSelectedWeek: weekly.setSelected,
     setSelectedMonth: monthly.setSelected,
+    setSelectedQuarter: quarterly.setSelected,
     setSelectedProjectId: project.setSelectedId,
   };
 
@@ -183,6 +192,11 @@ export function App() {
       if ((type === "monthly" && key === month) || (type === "weekly" && weekMonth(key) === month)) {
         await monthly.refresh(month);
       }
+    } else if (shown === "quarterly") {
+      const quarter = quarterly.selectedRef.current;
+      if ((type === "quarterly" && key === quarter) || (type === "monthly" && monthQuarter(key) === quarter)) {
+        await quarterly.refresh(quarter);
+      }
     }
   };
 
@@ -194,6 +208,8 @@ export function App() {
       await weekly.refresh(weekly.selected);
     } else if (viewMode === "monthly") {
       await monthly.refresh(monthly.selected);
+    } else if (viewMode === "quarterly") {
+      await quarterly.refresh(quarterly.selected);
     } else if (viewMode === "projects" && project.selectedId !== null) {
       await project.refresh(project.selectedId);
     } else if (viewMode === "stats") {
@@ -210,6 +226,8 @@ export function App() {
     weekly.selected,
     monthly.refresh,
     monthly.selected,
+    quarterly.refresh,
+    quarterly.selected,
     project.refresh,
     project.selectedId,
     search.refresh,
@@ -237,6 +255,9 @@ export function App() {
   });
   const monthBatch = useReportBatch({
     ...batchInputs, reportType: "monthly", periods: monthPeriods, prompt: monthly.prompt,
+  });
+  const quarterBatch = useReportBatch({
+    ...batchInputs, reportType: "quarterly", periods: quarterPeriods, prompt: quarterly.prompt,
   });
 
   // Prompts, defaults, digests and estimates depend on the report language: reload them
@@ -271,14 +292,15 @@ export function App() {
     void runAction(refreshMetadata);
   }, [refreshMetadata, runAction]);
 
-  // When the logical day rolls over only "today" and the current week/month move; the selected
+  // When the logical day rolls over only "today" and the current week/month/quarter move; the selected
   // day stays put, since the previous evening's log is often finished after midnight.
   useDateRollover(() => void runAction(refreshMetadata));
 
-  const periodViews: Record<PeriodMode, PeriodView> = { daily, weekly, monthly };
+  const periodViews: Record<PeriodMode, PeriodView> = { daily, weekly, monthly, quarterly };
   useLoadWhenShown(viewMode === "daily", daily, setRuleHint, runAction);
   useLoadWhenShown(viewMode === "weekly", weekly, setRuleHint, runAction);
   useLoadWhenShown(viewMode === "monthly", monthly, setRuleHint, runAction);
+  useLoadWhenShown(viewMode === "quarterly", quarterly, setRuleHint, runAction);
 
   useEffect(() => {
     if (viewMode === "projects" && project.selectedId !== null) {
@@ -311,12 +333,24 @@ export function App() {
     setViewMode("monthly");
     if (showReport) monthly.setPane("report");
   };
+  const openQuarter = (quarter: string, showReport = false) => {
+    quarterly.setSelected(quarter);
+    setViewMode("quarterly");
+    if (showReport) quarterly.setPane("report");
+  };
+  /** Open a period of any kind by its key: a date, week, month or quarter. */
+  const openPeriodKey = (key: string, showReport = true) => {
+    if (/^\d{4}-Q[1-4]$/.test(key)) openQuarter(key, showReport);
+    else if (/^\d{4}-W\d{2}$/.test(key)) openWeek(key, showReport);
+    else if (/^\d{4}-\d{2}$/.test(key)) openMonth(key, showReport);
+    else openDay(key, showReport);
+  };
   const openProject = (id: number, showReport = false) => {
     project.setSelectedId(id);
     setViewMode("projects");
     if (showReport) project.setPane("rollup");
   };
-  // From a day, week or month report: the project's roll-up at that same granularity.
+  // From a day, week, month or quarter report: the project's roll-up at that same granularity.
   const openProjectReport = (name: string, granularity: PeriodMode) => {
     const proj = projectsOverview?.projects.find((p) => p.name === name);
     if (!proj) return;
@@ -332,7 +366,7 @@ export function App() {
   };
 
   const generatePeriod = async (mode: PeriodMode, view: PeriodView, period: string, update = false) => {
-    jobs.startJob(period, mode === "monthly" ? "stage2" : "stage1");
+    jobs.startJob(period, isLayered(mode) ? "stage2" : "stage1");
     generationWarnings.clearWarnings(period);
     const common = { prompt: view.prompt || null, engine: selectedEngine || null, update };
     try {
@@ -494,7 +528,7 @@ export function App() {
         scopeKey={`${mode}:${period}`}
         projectNames={projectsOverview?.projects.map((p) => p.name)}
         onOpenProject={(name) => openProjectReport(name, mode)}
-        onOpenWeek={mode === "monthly" ? (w) => openWeek(w, true) : undefined}
+        onOpenPart={isLayered(mode) ? (key) => openPeriodKey(key) : undefined}
         workspaceSwitcher={switcher}
         reportState={view.reportState}
         prompts={wb.prompts}
@@ -524,7 +558,7 @@ export function App() {
         onSelectAnchor={(sliceId, turnIndex) => void drawer.open(sliceId, turnIndex)}
         onOpenSessions={() => view.setPane("sessions")}
         projects={projectsOverview?.projects.map((p) => ({ id: p.id, name: p.name, archived: p.archived })) ?? []}
-        onOpenPeriod={(key) => (key.includes("W") ? openWeek(key, true) : openDay(key, true))}
+        onOpenPeriod={(key) => openPeriodKey(key)}
         onError={setErrorMsg}
         onNotesChanged={refreshDays}
       />
@@ -588,12 +622,8 @@ export function App() {
               ...params,
             })
           }
-          onJumpToPeriod={(period) => {
-            if (rollup.granularity === "monthly") openMonth(period, true);
-            else if (rollup.granularity === "weekly") openWeek(period, true);
-            else openDay(period, true);
-          }}
-          onOpenPeriod={(key) => (key.includes("W") ? openWeek(key, true) : openDay(key, true))}
+          onJumpToPeriod={(period) => openPeriodKey(period)}
+          onOpenPeriod={(key) => openPeriodKey(key)}
           onSelectAnchor={(sliceId, turnIndex) => void drawer.open(sliceId, turnIndex)}
           menu={menu}
           onError={setErrorMsg}
@@ -640,6 +670,7 @@ export function App() {
   const openReport = (kind: string, periodKey: string) => {
     if (kind === "weekly") openWeek(periodKey, true);
     else if (kind === "monthly") openMonth(periodKey, true);
+    else if (kind === "quarterly") openQuarter(periodKey, true);
     else openDay(periodKey, true);
   };
 
@@ -669,6 +700,7 @@ export function App() {
           onJumpToDay={(date) => openDay(date)}
           onJumpToWeek={(week) => openWeek(week)}
           onJumpToMonth={(month) => openMonth(month)}
+          onJumpToQuarter={(quarter) => openQuarter(quarter)}
           onJumpToProject={(projectId) => openProject(projectId, true)}
           lantai={stats.lantai}
           lantaiLoading={stats.lantaiLoading}
@@ -707,7 +739,7 @@ export function App() {
         onSelectDate={(d) => openDay(d)}
         showIgnoredDays={showIgnoredDays}
         onToggleShowIgnoredDays={handleToggleShowIgnoredDays}
-        batches={{ daily: dayBatch, weekly: weekBatch, monthly: monthBatch }}
+        batches={{ daily: dayBatch, weekly: weekBatch, monthly: monthBatch, quarterly: quarterBatch }}
         weeks={weeks}
         currentWeek={currentWeek}
         selectedWeek={weekly.selected}
@@ -716,6 +748,10 @@ export function App() {
         currentMonth={currentMonth}
         selectedMonth={monthly.selected}
         onSelectMonth={(m) => openMonth(m)}
+        quarters={quarters}
+        currentQuarter={currentQuarter}
+        selectedQuarter={quarterly.selected}
+        onSelectQuarter={(q) => openQuarter(q)}
         projects={projectsOverview?.projects ?? []}
         selectedProjectId={project.selectedId}
         onSelectProject={(id) => openProject(id)}
@@ -774,6 +810,7 @@ export function App() {
           daily.workbench?.projects ??
           weekly.workbench?.projects ??
           monthly.workbench?.projects ??
+          quarterly.workbench?.projects ??
           project.workbench?.projects ??
           []
         }
@@ -781,7 +818,8 @@ export function App() {
         digesting={preDigest.digesting}
         currentModel={
           selectedEngine ||
-          (daily.workbench ?? weekly.workbench ?? monthly.workbench)?.defaultEngine ||
+          (daily.workbench ?? weekly.workbench ?? monthly.workbench ?? quarterly.workbench)
+            ?.defaultEngine ||
           null
         }
         onClose={drawer.close}

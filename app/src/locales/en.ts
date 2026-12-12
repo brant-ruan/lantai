@@ -5,9 +5,12 @@
 import type { PeriodMode, ReportProgress } from "../types";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-/** "day" / "week" / "month" for a granularity ("daily", "weekly", "monthly"). */
-const unitOf = (g: string) => (g === "monthly" ? "month" : g === "weekly" ? "week" : "day");
-/** "daily report" / "weekly report" / "monthly report" for a granularity. */
+/** "day" / "week" / "month" / "quarter" for a granularity ("daily", "weekly", …). */
+const unitOf = (g: string) =>
+  g === "quarterly" ? "quarter" : g === "monthly" ? "month" : g === "weekly" ? "week" : "day";
+/** The unit whose reports a monthly or quarterly report is written from. */
+const partOf = (g: string) => (g === "quarterly" ? "month" : "week");
+/** "daily report" / "weekly report" / "monthly report" / "quarterly report" for a granularity. */
 const reportOf = (g: string) => `${g} report`;
 
 export const en = {
@@ -40,6 +43,7 @@ export const en = {
     daily: "Daily",
     weekly: "Weekly",
     monthly: "Monthly",
+    quarterly: "Quarterly",
     projects: "Projects",
     statistics: "Statistics",
     search: "Search",
@@ -107,14 +111,19 @@ export const en = {
     unassigned: (n: number) => `${plural(n, "unassigned slice", "unassigned slices")}`,
     noWeeks: "No active weeks yet.",
     noMonths: "No active months yet.",
+    noQuarters: "No active quarters yet.",
     thisWeek: "This week",
     thisMonth: "This month",
+    thisQuarter: "This quarter",
     weekStatsTitle: (days: number, slices: number, minutes: number) =>
       `${plural(days, "active day", "active days")}, ${plural(slices, "slice", "slices")}, ${minutes} active minutes`,
     weekStats: (days: number, time: string) => `${days}d · ${time}`,
     monthStatsTitle: (reported: number, weeks: number, days: number, slices: number, minutes: number) =>
       `${reported}/${weeks} weekly reports, ${plural(days, "active day", "active days")}, ${plural(slices, "slice", "slices")}, ${minutes} active minutes`,
     monthStats: (reported: number, weeks: number, time: string) => `${reported}/${weeks}w · ${time}`,
+    quarterStatsTitle: (reported: number, months: number, days: number, slices: number, minutes: number) =>
+      `${reported}/${months} monthly reports, ${plural(days, "active day", "active days")}, ${plural(slices, "slice", "slices")}, ${minutes} active minutes`,
+    quarterStats: (reported: number, months: number, time: string) => `${reported}/${months}m · ${time}`,
   },
 
   calendar: {
@@ -125,9 +134,12 @@ export const en = {
       `${key}: ${plural(days, "active day", "active days")}, ${plural(slices, "slice", "slices")}, ${minutes} min${status ? `, report ${status}` : ""}`,
     monthSummary: (key: string, reported: number, weeks: number, slices: number, minutes: number) =>
       `${key}: ${reported}/${weeks} weekly reports, ${plural(slices, "slice", "slices")}, ${minutes} min`,
+    quarterSummary: (key: string, reported: number, months: number, slices: number, minutes: number) =>
+      `${key}: ${reported}/${months} monthly reports, ${plural(slices, "slice", "slices")}, ${minutes} min`,
     today: "Today",
     thisWeek: "This week",
     thisMonth: "This month",
+    thisQuarter: "This quarter",
     jumpToToday: "Jump to today",
     jumpTo: (label: string, period: string) => `Jump to ${label.toLowerCase()} (${period})`,
     previousMonth: "Previous month",
@@ -138,11 +150,22 @@ export const en = {
 
   dayList: {
     days: "Days",
-    options: { daily: "Daily list options", weekly: "Weekly list options", monthly: "Monthly list options" },
+    options: {
+      daily: "Daily list options",
+      weekly: "Weekly list options",
+      monthly: "Monthly list options",
+      quarterly: "Quarterly list options",
+    },
     weeks: "Weeks",
     months: "Months",
+    quarters: "Quarters",
     showIgnoredDays: "Show ignored days",
-    selectPeriods: { daily: "Select days…", weekly: "Select weeks…", monthly: "Select months…" },
+    selectPeriods: {
+      daily: "Select days…",
+      weekly: "Select weeks…",
+      monthly: "Select months…",
+      quarterly: "Select quarters…",
+    },
     exitMultiSelect: "Exit multi-select",
     quickSelect: "Quick select",
     thisWeek: "This week",
@@ -161,14 +184,20 @@ export const en = {
   },
 
   granularity: {
-    short: { daily: "Day", weekly: "Week", monthly: "Month" } as Record<string, string>,
-    tip: { daily: "By day", weekly: "By week", monthly: "By month" } as Record<string, string>,
+    short: { daily: "Day", weekly: "Week", monthly: "Month", quarterly: "Quarter" } as Record<string, string>,
+    tip: {
+      daily: "By day",
+      weekly: "By week",
+      monthly: "By month",
+      quarterly: "By quarter",
+    } as Record<string, string>,
   },
 
   views: {
     daily: "Daily",
     weekly: "Weekly",
     monthly: "Monthly",
+    quarterly: "Quarterly",
     projects: "Projects",
     stats: "Statistics",
     search: "Search",
@@ -427,12 +456,13 @@ export const en = {
     running: (done: number, total: number) => `Running ${done}/${total}`,
     cancelAll: "Cancel all",
     selected: (n: number, kind: PeriodMode) => {
-      const unit = { daily: "day", weekly: "week", monthly: "month" }[kind];
+      const unit = unitOf(kind);
       return `${plural(n, unit, `${unit}s`)} selected`;
     },
-    partialMonth: (month: string, weeks: string) => `${month} is missing weekly reports for ${weeks}`,
-    unavailableMonth: (month: string, weeks: string) =>
-      `${month} will be skipped. No usable weekly reports${weeks ? ` for ${weeks}` : ""}.`,
+    partialPeriod: (kind: string, period: string, parts: string) =>
+      `${period} is missing ${partOf(kind)}ly reports for ${parts}`,
+    unavailablePeriod: (kind: string, period: string, parts: string) =>
+      `${period} will be skipped. No usable ${partOf(kind)}ly reports${parts ? ` for ${parts}` : ""}.`,
     exit: "Exit multi-select",
     exitTitle: "Exit multi-select (Esc)",
     confirmRegenerate: (n: number) => `Regenerate ${plural(n, "report", "reports")}?`,
@@ -481,6 +511,7 @@ export const en = {
     daily: "Daily",
     weekly: "Weekly",
     monthly: "Monthly",
+    quarterly: "Quarterly",
   } as Record<string, string>,
 
   prompts: {
@@ -528,6 +559,7 @@ export const en = {
     lastDays: (n: number) => `Last ${n} days`,
     lastWeeks: (n: number) => `Last ${n} weeks`,
     lastMonths: (n: number) => `Last ${n} months`,
+    lastQuarters: (n: number) => `Last ${n} quarters`,
     allTime: "All time",
     oldestFirstTitle: "Oldest first. Click to show newest first.",
     newestFirstTitle: "Newest first. Click to show oldest first.",
@@ -735,10 +767,12 @@ export const en = {
     daily: "Daily reports",
     weekly: "Weekly reports",
     monthly: "Monthly reports",
+    quarterly: "Quarterly reports",
     split: (n: string) => `${n} split into parts`,
     incremental: (n: string) => `${n} incremental updates`,
     briefs: (n: string) => `${n} project briefs`,
     digestCache: "Digest cache",
+    quarters: "Quarters",
     months: "Months",
     weeks: "Weeks",
     days: "Days",
@@ -860,7 +894,7 @@ export const en = {
     deleteRules: (n: number) => `${plural(n, "assignment rule", "assignment rules")} will be deleted`,
     deleteNotes: (n: number) =>
       `${plural(n, "project note", "project notes")} will become notes of their day, led by the project name`,
-    deleteKept: "Daily, weekly and monthly reports keep their sections for this project.",
+    deleteKept: "Daily, weekly, monthly and quarterly reports keep their sections for this project.",
     archiveHint: "To put the project away and keep everything, archive it instead.",
     archiveInstead: "Archive instead",
     confirmDelete: "Delete project",
@@ -888,13 +922,14 @@ export const en = {
     changed: (n: number) => `${n} changed`,
     removed: (n: number) => `${n} removed`,
     retry: (n: number) => `${n} to digest again`,
-    estimateMonthly: (weeks: number, slices: number) =>
-      `${weeks} weekly ${weeks === 1 ? "report" : "reports"} \u00b7 ${slices} slices`,
+    estimateLayered: (kind: string, parts: number, slices: number) =>
+      `${parts} ${partOf(kind)}ly ${parts === 1 ? "report" : "reports"} \u00b7 ${slices} slices`,
     estimate: (slices: number, cached: number, pending: number, otherModel: number) =>
       `${slices} slices (${cached} cached, ${pending} pending${otherModel > 0 ? `, ${otherModel} of them digested by another model before` : ""})`,
     chars: (n: string) => ` \u00b7 ~${n} chars`,
-    unreportedWeeks: (month: string) => `Active weeks in ${month} without a weekly report yet:`,
-    openWeek: (w: string) => `Open weekly workbench for ${w}`,
+    unreportedParts: (kind: string, period: string) =>
+      `Active ${partOf(kind)}s in ${period} without a ${partOf(kind)}ly report yet:`,
+    openPart: (kind: string, key: string) => `Open the ${partOf(kind)} ${key}`,
     writingStage: "Writing report (stage 2)",
     digestingStage: "Digesting sessions (stage 1)",
     versionModel: (name: string) => `written by ${name}`,
@@ -925,24 +960,13 @@ export const en = {
     regenerateWhole: "Regenerate whole report",
     versionHistory: (n: number) => `Version history (${n})`,
     exportMarkdown: "Export Markdown\u2026",
-    exportTitle: (kind: string): string =>
-      kind === "monthly"
-        ? "Export monthly report"
-        : kind === "weekly"
-          ? "Export weekly report"
-          : "Export daily report",
-    noReport: (kind: string, period: string): string =>
-      `No ${kind === "monthly" ? "monthly" : kind === "weekly" ? "weekly" : "daily"} report for ${period} yet`,
-    weeklyFirst: "Generate the month's weekly reports first, then generate the monthly report.",
-    reviewThen: (kind: string): string =>
-      `Review the ${kind === "monthly" ? "month" : kind === "weekly" ? "week" : "day"}'s sessions, then generate.`,
+    exportTitle: (kind: string): string => `Export ${reportOf(kind)}`,
+    noReport: (kind: string, period: string): string => `No ${reportOf(kind)} for ${period} yet`,
+    partsFirst: (kind: string): string =>
+      `Generate the ${unitOf(kind)}'s ${partOf(kind)}ly reports first, then generate the ${reportOf(kind)}.`,
+    reviewThen: (kind: string): string => `Review the ${unitOf(kind)}'s sessions, then generate.`,
     generating: "Generating\u2026",
-    generateKind: (kind: string): string =>
-      kind === "monthly"
-        ? "Generate monthly report"
-        : kind === "weekly"
-          ? "Generate weekly report"
-          : "Generate daily report",
+    generateKind: (kind: string): string => `Generate ${reportOf(kind)}`,
     reviewSessions: "Review sessions",
     outOfDate: (summary: string, projects: string) =>
       `Out of date: ${summary} since this version \u00b7 affects ${projects}`,
@@ -1185,22 +1209,13 @@ export const en = {
 
   workspace: {
     viewLabel: (mode: string): string =>
-      mode === "monthly"
-        ? "Monthly workspace view"
-        : mode === "weekly"
-          ? "Weekly workspace view"
-          : "Daily workspace view",
+      `${mode.charAt(0).toUpperCase()}${mode.slice(1)} workspace view`,
     projectViewLabel: "Project workspace view",
     report: "Report",
     sessions: (n: number) => `Sessions (${n})`,
     rules: (n: number) => `Assignment rules (${n})\u2026`,
     selectProject: "Select a project from the sidebar.",
-    selectPeriod: (mode: string): string =>
-      mode === "monthly"
-        ? "Select a month from the sidebar."
-        : mode === "weekly"
-          ? "Select a week from the sidebar."
-          : "Select a day from the sidebar.",
+    selectPeriod: (mode: string): string => `Select a ${unitOf(mode)} from the sidebar.`,
     dismiss: "Dismiss",
   },
 

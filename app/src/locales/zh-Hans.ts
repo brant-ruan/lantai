@@ -3,8 +3,13 @@
 import type { PeriodMode, ReportProgress } from "../types";
 import type { Messages } from "./en";
 
-const zhUnit = (g: string) => (g === "monthly" ? "月份" : g === "weekly" ? "周" : "日期");
-const zhReport = (g: string) => (g === "monthly" ? "月报" : g === "weekly" ? "周报" : "日报");
+const zhUnit = (g: string) =>
+  g === "quarterly" ? "季度" : g === "monthly" ? "月份" : g === "weekly" ? "周" : "日期";
+const zhReport = (g: string) =>
+  g === "quarterly" ? "季报" : g === "monthly" ? "月报" : g === "weekly" ? "周报" : "日报";
+/** 月报、季报所读的下一级：周、月。 */
+const zhPart = (g: string) => (g === "quarterly" ? "月" : "周");
+const zhPartReport = (g: string) => (g === "quarterly" ? "月报" : "周报");
 
 export const zhHans = {
   meta: {
@@ -33,6 +38,7 @@ export const zhHans = {
     daily: "日报",
     weekly: "周报",
     monthly: "月报",
+    quarterly: "季报",
     projects: "项目",
     statistics: "统计",
     search: "搜索",
@@ -97,14 +103,19 @@ export const zhHans = {
     unassigned: (n: number) => `${n} 个未归属的切片`,
     noWeeks: "还没有活跃的周。",
     noMonths: "还没有活跃的月份。",
+    noQuarters: "还没有活跃的季度。",
     thisWeek: "本周",
     thisMonth: "本月",
+    thisQuarter: "本季",
     weekStatsTitle: (days: number, slices: number, minutes: number) =>
       `活跃 ${days} 天，${slices} 个切片，活跃 ${minutes} 分钟`,
     weekStats: (days: number, time: string) => `${days}天 · ${time}`,
     monthStatsTitle: (reported: number, weeks: number, days: number, slices: number, minutes: number) =>
       `周报 ${reported}/${weeks}，活跃 ${days} 天，${slices} 个切片，活跃 ${minutes} 分钟`,
     monthStats: (reported: number, weeks: number, time: string) => `${reported}/${weeks}周 · ${time}`,
+    quarterStatsTitle: (reported: number, months: number, days: number, slices: number, minutes: number) =>
+      `月报 ${reported}/${months}，活跃 ${days} 天，${slices} 个切片，活跃 ${minutes} 分钟`,
+    quarterStats: (reported: number, months: number, time: string) => `${reported}/${months}月 · ${time}`,
   },
 
   calendar: {
@@ -115,9 +126,12 @@ export const zhHans = {
       `${key}：活跃 ${days} 天，${slices} 个切片，${minutes} 分钟${status ? `，报告${status === "final" ? "已定稿" : "为草稿"}` : ""}`,
     monthSummary: (key: string, reported: number, weeks: number, slices: number, minutes: number) =>
       `${key}：周报 ${reported}/${weeks}，${slices} 个切片，${minutes} 分钟`,
+    quarterSummary: (key: string, reported: number, months: number, slices: number, minutes: number) =>
+      `${key}：月报 ${reported}/${months}，${slices} 个切片，${minutes} 分钟`,
     today: "今天",
     thisWeek: "本周",
     thisMonth: "本月",
+    thisQuarter: "本季",
     jumpToToday: "回到今天",
     jumpTo: (label: string, period: string) => `回到${label}（${period}）`,
     previousMonth: "上个月",
@@ -128,11 +142,12 @@ export const zhHans = {
 
   dayList: {
     days: "日期",
-    options: { daily: "日期列表选项", weekly: "周列表选项", monthly: "月列表选项" },
+    options: { daily: "日期列表选项", weekly: "周列表选项", monthly: "月列表选项", quarterly: "季度列表选项" },
     weeks: "周",
     months: "月",
+    quarters: "季度",
     showIgnoredDays: "显示已忽略的日期",
-    selectPeriods: { daily: "选择日期…", weekly: "选择周…", monthly: "选择月份…" },
+    selectPeriods: { daily: "选择日期…", weekly: "选择周…", monthly: "选择月份…", quarterly: "选择季度…" },
     exitMultiSelect: "退出多选",
     quickSelect: "快速选择",
     thisWeek: "本周",
@@ -150,14 +165,15 @@ export const zhHans = {
   },
 
   granularity: {
-    short: { daily: "日", weekly: "周", monthly: "月" } as Record<string, string>,
-    tip: { daily: "按日", weekly: "按周", monthly: "按月" } as Record<string, string>,
+    short: { daily: "日", weekly: "周", monthly: "月", quarterly: "季" } as Record<string, string>,
+    tip: { daily: "按日", weekly: "按周", monthly: "按月", quarterly: "按季" } as Record<string, string>,
   },
 
   views: {
     daily: "日报",
     weekly: "周报",
     monthly: "月报",
+    quarterly: "季报",
     projects: "项目",
     stats: "统计",
     search: "搜索",
@@ -406,10 +422,11 @@ export const zhHans = {
     running: (done: number, total: number) => `进行中 ${done}/${total}`,
     cancelAll: "全部取消",
     selected: (n: number, kind: PeriodMode) =>
-      `已选 ${n} ${{ daily: "天", weekly: "周", monthly: "个月" }[kind]}`,
-    partialMonth: (month: string, weeks: string) => `${month} 缺少周报（${weeks}）`,
-    unavailableMonth: (month: string, weeks: string) =>
-      `${month} 将跳过，缺少可用周报${weeks ? `（${weeks}）` : ""}。`,
+      `已选 ${n} ${{ daily: "天", weekly: "周", monthly: "个月", quarterly: "个季度" }[kind]}`,
+    partialPeriod: (kind: string, period: string, parts: string) =>
+      `${period} 缺少${zhPartReport(kind)}（${parts}）`,
+    unavailablePeriod: (kind: string, period: string, parts: string) =>
+      `${period} 将跳过，缺少可用${zhPartReport(kind)}${parts ? `（${parts}）` : ""}。`,
     exit: "退出多选",
     exitTitle: "退出多选（Esc）",
     confirmRegenerate: (n: number) => `重新生成 ${n} 份报告？`,
@@ -458,6 +475,7 @@ export const zhHans = {
     daily: "日报",
     weekly: "周报",
     monthly: "月报",
+    quarterly: "季报",
   } as Record<string, string>,
 
   prompts: {
@@ -505,6 +523,7 @@ export const zhHans = {
     lastDays: (n: number) => `最近 ${n} 天`,
     lastWeeks: (n: number) => `最近 ${n} 周`,
     lastMonths: (n: number) => `最近 ${n} 个月`,
+    lastQuarters: (n: number) => `最近 ${n} 个季度`,
     allTime: "全部时间",
     oldestFirstTitle: "最早的在前。点击改为最新的在前。",
     newestFirstTitle: "最新的在前。点击改为最早的在前。",
@@ -709,10 +728,12 @@ export const zhHans = {
     daily: "日报",
     weekly: "周报",
     monthly: "月报",
+    quarterly: "季报",
     split: (n: string) => `${n} 个分段摘要`,
     incremental: (n: string) => `${n} 次增量更新`,
     briefs: (n: string) => `${n} 份事项簇`,
     digestCache: "摘要缓存",
+    quarters: "季度",
     months: "月",
     weeks: "周",
     days: "日",
@@ -829,7 +850,7 @@ export const zhHans = {
     deleteReports: (n: number) => `${n} 份项目报告及其所有版本将被删除`,
     deleteRules: (n: number) => `${n} 条归属规则将被删除`,
     deleteNotes: (n: number) => `${n} 条项目手记将转为当天的随记，开头保留项目名`,
-    deleteKept: "日报、周报、月报中该项目的小节不受影响。",
+    deleteKept: "日报、周报、月报、季报中该项目的小节不受影响。",
     archiveHint: "如果只是想收起项目、保留全部内容，可以改为归档。",
     archiveInstead: "改为归档",
     confirmDelete: "删除项目",
@@ -857,12 +878,14 @@ export const zhHans = {
     changed: (n: number) => `${n} 个有变化`,
     removed: (n: number) => `${n} 个已移除`,
     retry: (n: number) => `${n} 个待重新摘要`,
-    estimateMonthly: (weeks: number, slices: number) => `${weeks} 份周报 · ${slices} 个切片`,
+    estimateLayered: (kind: string, parts: number, slices: number) =>
+      `${parts} 份${zhPartReport(kind)} · ${slices} 个切片`,
     estimate: (slices: number, cached: number, pending: number, otherModel: number) =>
       `${slices} 个切片（已缓存 ${cached}，待摘要 ${pending}${otherModel > 0 ? `，其中 ${otherModel} 个此前由其他模型摘要` : ""}）`,
     chars: (n: string) => ` · 约 ${n} 字符`,
-    unreportedWeeks: (month: string) => `${month} 中还没有周报的活跃周：`,
-    openWeek: (w: string) => `打开 ${w} 的周报工作台`,
+    unreportedParts: (kind: string, period: string) =>
+      `${period} 中还没有${zhPartReport(kind)}的活跃${zhPart(kind)}：`,
+    openPart: (kind: string, key: string) => `打开 ${key} 的${zhPartReport(kind)}`,
     writingStage: "正在撰写报告（第二阶段）",
     digestingStage: "正在摘要会话（第一阶段）",
     versionModel: (name: string) => `由 ${name} 生成`,
@@ -894,7 +917,8 @@ export const zhHans = {
     exportMarkdown: "导出 Markdown…",
     exportTitle: (kind: string) => `导出${zhReport(kind)}`,
     noReport: (kind: string, period: string) => `${period} 还没有${zhReport(kind)}`,
-    weeklyFirst: "请先生成本月的周报，再生成月报。",
+    partsFirst: (kind: string) =>
+      `请先生成本${kind === "quarterly" ? "季" : "月"}的${zhPartReport(kind)}，再生成${zhReport(kind)}。`,
     reviewThen: (kind: string) => `先查看${zhUnit(kind)}的会话，再生成。`,
     generating: "生成中…",
     generateKind: (kind: string) => `生成${zhReport(kind)}`,
@@ -1140,7 +1164,13 @@ export const zhHans = {
     rules: (n: number) => `归属规则（${n}）…`,
     selectProject: "从侧栏选择一个项目。",
     selectPeriod: (mode: string) =>
-      mode === "monthly" ? "从侧栏选择一个月。" : mode === "weekly" ? "从侧栏选择一周。" : "从侧栏选择一天。",
+      mode === "quarterly"
+        ? "从侧栏选择一个季度。"
+        : mode === "monthly"
+          ? "从侧栏选择一个月。"
+          : mode === "weekly"
+            ? "从侧栏选择一周。"
+            : "从侧栏选择一天。",
     dismiss: "关闭",
   },
 

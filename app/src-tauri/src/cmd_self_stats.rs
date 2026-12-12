@@ -104,9 +104,11 @@ pub struct LantaiStatsDto {
     pub days: Vec<PeriodCellDto>,
     pub weeks: Vec<PeriodCellDto>,
     pub months: Vec<PeriodCellDto>,
+    pub quarters: Vec<PeriodCellDto>,
     pub daily: KindTotalsDto,
     pub weekly: KindTotalsDto,
     pub monthly: KindTotalsDto,
+    pub quarterly: KindTotalsDto,
     pub digest_days: Vec<DayDigestDto>,
     pub digest: DigestTallyDto,
     pub agents: Vec<AgentDigestDto>,
@@ -128,9 +130,11 @@ fn to_dto(s: SelfStats, engine: String) -> LantaiStatsDto {
         days: cells(s.days),
         weeks: cells(s.weeks),
         months: cells(s.months),
+        quarters: cells(s.quarters),
         daily: s.daily.into(),
         weekly: s.weekly.into(),
         monthly: s.monthly.into(),
+        quarterly: s.quarterly.into(),
         digest_days: s
             .digest_days
             .into_iter()

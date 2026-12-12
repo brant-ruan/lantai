@@ -19,6 +19,7 @@ export function RangeSelect({
     if (!span) return t.allTime;
     if (span.unit === "w") return t.lastWeeks(span.count);
     if (span.unit === "m") return t.lastMonths(span.count);
+    if (span.unit === "q") return t.lastQuarters(span.count);
     return t.lastDays(span.count);
   };
   return (

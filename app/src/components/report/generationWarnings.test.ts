@@ -8,6 +8,7 @@ describe("summarizeWarnings", () => {
       summarizeWarnings([
         { kind: "noPreviousVersion" },
         { kind: "weeksWithoutReport", weeks: ["2026-W47"] },
+        { kind: "monthsWithoutReport", months: ["2026-11"] },
       ]),
     ).toBeNull();
   });

@@ -16,7 +16,8 @@ export interface WarningSummary {
 
 /**
  * The summary of the warnings worth showing above a report, or null when there is none.
- * An update that wrote the whole report and weeks left out of a month are not shown here:
+ * An update that wrote the whole report and weeks (months) left out of a month (quarter) are
+ * not shown here:
  * the first changes nothing for the reader, the second has its own banner.
  */
 export function summarizeWarnings(warnings: ReportWarning[]): WarningSummary | null {
@@ -45,6 +46,7 @@ export function summarizeWarnings(warnings: ReportWarning[]): WarningSummary | n
         break;
       case "noPreviousVersion":
       case "weeksWithoutReport":
+      case "monthsWithoutReport":
         break;
     }
   }

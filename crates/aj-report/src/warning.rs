@@ -25,6 +25,8 @@ pub enum Warning {
     NoPreviousVersion,
     /// Active weeks without a weekly report were left out of a monthly report.
     WeeksWithoutReport { weeks: Vec<String> },
+    /// Active months without a monthly report were left out of a quarterly report.
+    MonthsWithoutReport { months: Vec<String> },
 }
 
 impl fmt::Display for Warning {
@@ -60,6 +62,11 @@ impl fmt::Display for Warning {
                 f,
                 "active week(s) without a weekly report were not included: {}",
                 weeks.join(", ")
+            ),
+            Self::MonthsWithoutReport { months } => write!(
+                f,
+                "active month(s) without a monthly report were not included: {}",
+                months.join(", ")
             ),
         }
     }

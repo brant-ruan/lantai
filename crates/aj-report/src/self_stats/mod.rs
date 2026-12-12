@@ -1,4 +1,4 @@
-//! Lantai's own state for the dashboard: which days, weeks and months have reports and
+//! Lantai's own state for the dashboard: which days, weeks, months and quarters have reports and
 //! whether they are out of date, and how much of the slice digest cache can be reused.
 //!
 //! Collection reuses the daily material pipeline, so "reusable" and "stale" mean exactly what
@@ -15,8 +15,9 @@ use chrono::{NaiveDate, TimeZone};
 
 use crate::material::{self, MaterialContext};
 use crate::monthly;
-use crate::period::{Month, Week};
-use crate::prompt_library::{KIND_DAILY, KIND_MONTHLY, KIND_WEEKLY};
+use crate::period::{Month, Quarter, Week};
+use crate::prompt_library::{KIND_DAILY, KIND_MONTHLY, KIND_QUARTERLY, KIND_WEEKLY};
+use crate::quarterly;
 use crate::report_io;
 
 pub use tally::{
@@ -26,8 +27,8 @@ pub use tally::{
 
 /// Compute Lantai's own state for the days from `since` (or the first active day) to `until`.
 ///
-/// Weeks and months are those containing a day of the window; a month owns the weeks whose
-/// Thursday falls in it, as for monthly reports. Each day is collected once, and only while
+/// Weeks, months and quarters are those containing a day of the window; a month owns the weeks
+/// whose Thursday falls in it, as for monthly reports, and a quarter its three months. Each day is collected once, and only while
 /// its week is being looked at, so memory stays bounded by one week of material.
 pub fn load_self_stats<Tz: TimeZone>(
     store: &Store,
@@ -52,6 +53,7 @@ where
         .map(|d| Week::containing(*d))
         .collect();
     let months: BTreeSet<Month> = weeks.iter().map(Week::month).collect();
+    let quarters: BTreeSet<Quarter> = months.iter().map(Month::quarter).collect();
     let active_in = |dates: &mut dyn Iterator<Item = NaiveDate>| -> u64 {
         dates.filter_map(|d| active_by_day.get(&d)).sum()
     };
@@ -62,6 +64,7 @@ where
         by_key(store.report_summaries(KIND_DAILY, since_key.as_deref(), Some(&until_key))?);
     let weekly_rows = by_key(store.report_summaries(KIND_WEEKLY, None, None)?);
     let monthly_rows = by_key(store.report_summaries(KIND_MONTHLY, None, None)?);
+    let quarterly_rows = by_key(store.report_summaries(KIND_QUARTERLY, None, None)?);
 
     let mut days = Vec::new();
     let mut digest_days = Vec::new();
@@ -164,6 +167,23 @@ where
         month_cells.push(cell(key, span, row, active, staleness));
     }
 
+    let mut quarter_cells = Vec::with_capacity(quarters.len());
+    for &quarter in &quarters {
+        let key = quarter.key();
+        let row = quarterly_rows.get(&key);
+        let staleness = match row {
+            Some(r) if r.has_manifest => quarterly::staleness(store, quarter, None)?,
+            _ => None,
+        };
+        let dates = quarter.dates();
+        let span = match (dates.first(), dates.last()) {
+            (Some(a), Some(b)) => (*a, *b),
+            _ => (quarter.first_day(), quarter.last_day()),
+        };
+        let active = active_in(&mut dates.into_iter());
+        quarter_cells.push(cell(key, span, row, active, staleness));
+    }
+
     let from = since
         .or_else(|| active_by_day.keys().next().copied())
         .unwrap_or(until)
@@ -174,9 +194,11 @@ where
         daily: kind_totals(&days),
         weekly: kind_totals(&week_cells),
         monthly: kind_totals(&month_cells),
+        quarterly: kind_totals(&quarter_cells),
         days,
         weeks: week_cells,
         months: month_cells,
+        quarters: quarter_cells,
         digest_days,
         digest,
         agents: agent_rows(agents.into_iter().collect()),

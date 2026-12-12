@@ -11,7 +11,7 @@ use anyhow::{anyhow, Result};
 use crate::edits::{report_edits, ReportEdits};
 use crate::lang::Language;
 use crate::manifest::{section_writers, Manifest};
-use crate::prompt_library::{KIND_DAILY, KIND_MONTHLY, KIND_WEEKLY};
+use crate::prompt_library::{KIND_DAILY, KIND_MONTHLY, KIND_QUARTERLY, KIND_WEEKLY};
 use crate::report_io::{display_markdown, project_name, project_order, version_language};
 use crate::structure::{report_title, validate_user_edit};
 
@@ -40,7 +40,10 @@ pub struct ShownWriter {
 
 /// Whether reports of `kind` have a display form and edit marks.
 fn is_period_report(kind: &str) -> bool {
-    matches!(kind, KIND_DAILY | KIND_WEEKLY | KIND_MONTHLY)
+    matches!(
+        kind,
+        KIND_DAILY | KIND_WEEKLY | KIND_MONTHLY | KIND_QUARTERLY
+    )
 }
 
 /// Every version of a report, oldest first, as it is shown.

@@ -64,6 +64,25 @@ export interface MonthsResponse {
   months: MonthOverview[];
 }
 
+export interface QuarterOverview {
+  /** Quarter key, e.g. "2026-Q4". */
+  quarter: string;
+  /** Its three month keys, in order. */
+  months: string[];
+  activeMonths: number;
+  reportedMonths: number;
+  activeDays: number;
+  slices: number;
+  activeMinutes: number;
+  unassignedSlices: number;
+  reportStatus: "draft" | "final" | null;
+}
+
+export interface QuartersResponse {
+  currentQuarter: string;
+  quarters: QuarterOverview[];
+}
+
 /** Something a generation worked around without failing (`aj_report::Warning`). */
 export type ReportWarning =
   | { kind: "digestFailed"; sliceId: number; error: string }
@@ -71,7 +90,8 @@ export type ReportWarning =
   | { kind: "dayClusteringFailed"; project: string; error: string }
   | { kind: "structureRepaired"; errors: string[] }
   | { kind: "noPreviousVersion" }
-  | { kind: "weeksWithoutReport"; weeks: string[] };
+  | { kind: "weeksWithoutReport"; weeks: string[] }
+  | { kind: "monthsWithoutReport"; months: string[] };
 
 export interface PeriodResult {
   slicesUsed: number;
@@ -84,7 +104,7 @@ export interface PeriodResult {
 }
 
 /** Report kinds the report commands accept. */
-export type PeriodMode = "daily" | "weekly" | "monthly";
+export type PeriodMode = "daily" | "weekly" | "monthly" | "quarterly";
 export type ReportType = PeriodMode | "project";
 
 export interface SliceCard {
@@ -322,8 +342,9 @@ export interface DailyEstimate {
   estimatedChars: number;
   /** Set when the current version was generated from different material than there is now. */
   staleness: Staleness | null;
-  /** Active weeks in a month that lack a weekly report (monthly reports only). */
-  unreportedWeeks?: string[];
+  /** Active parts without a report: weeks of a month, months of a quarter (monthly and
+   * quarterly reports only). */
+  unreportedParts?: string[];
 }
 
 export interface Staleness {
@@ -546,7 +567,8 @@ export interface LocalTool {
   configuredAs: string | null;
 }
 
-export type ViewMode = "daily" | "weekly" | "monthly" | "projects" | "stats" | "search";
+export type ViewMode =
+  | "daily" | "weekly" | "monthly" | "quarterly" | "projects" | "stats" | "search";
 /** Payload of the backend's `menu-action` event (native menu bar clicks and shortcuts). */
 export type MenuAction =
   | { kind: "view"; mode: ViewMode }
@@ -557,6 +579,7 @@ export type ProjectRangeKey =
   | "7d" | "14d" | "30d"
   | "4w" | "8w" | "12w"
   | "3m" | "6m" | "12m"
+  | "4q" | "8q"
   | "all";
 export type StatsRangeKey = "7d" | "30d" | "90d" | "all";
 export type SettingsTab =
@@ -600,7 +623,8 @@ export type ReportBatchMode = "smart" | "stale" | "missing" | "regenerate";
 export interface BatchItem {
   periodKey: string;
   hasInputs: boolean;
-  missingWeeks: string[];
+  /** Active parts without a report: weeks of a month, months of a quarter. */
+  missingParts: string[];
   status: "none" | "draft" | "final";
   stale: boolean;
   action: "generate" | "update" | "skip";
@@ -818,12 +842,12 @@ export interface StatsReport {
   tokens: TokenStats;
 }
 
-/** Report state of one day, week or month in the Lantai section. */
+/** Report state of one day, week, month or quarter in the Lantai section. */
 export type LantaiCellStatus = "none" | "draft" | "final" | "ignored";
 
 export interface LantaiPeriodCell {
   key: string;
-  /** Days the period covers (a month spans its weeks). */
+  /** Days the period covers (a month spans its weeks, a quarter its months' weeks). */
   firstDay: string;
   lastDay: string;
   status: LantaiCellStatus;
@@ -856,9 +880,11 @@ export interface LantaiStats {
   days: LantaiPeriodCell[];
   weeks: LantaiPeriodCell[];
   months: LantaiPeriodCell[];
+  quarters: LantaiPeriodCell[];
   daily: LantaiKindTotals;
   weekly: LantaiKindTotals;
   monthly: LantaiKindTotals;
+  quarterly: LantaiKindTotals;
   digestDays: { date: string; tally: LantaiDigestTally }[];
   digest: LantaiDigestTally;
   agents: { agent: string; name: string; tally: LantaiDigestTally }[];
@@ -982,7 +1008,7 @@ export type HumanPosition = "top" | "bottom";
 
 export interface HumanNode {
   id: number;
-  /** `day` | `week` | `month`, or `project` for the notes of a project's own page. */
+  /** `day` | `week` | `month` | `quarter`, or `project` for the notes of a project's own page. */
   periodKind: string;
   periodKey: string;
   projectId: number | null;

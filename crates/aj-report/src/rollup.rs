@@ -1,5 +1,5 @@
 //! Project progress rollups: one project's sections taken from the period reports (daily,
-//! weekly or monthly) within a date range, the periods people wrote notes about the project
+//! weekly, monthly or quarterly) within a date range, the periods people wrote notes about the project
 //! in, and the active periods that have no report yet.
 
 use std::collections::hash_map::Entry;
@@ -10,8 +10,8 @@ use anyhow::{bail, Result};
 use chrono::NaiveDate;
 
 use crate::human;
-use crate::period::{Month, Week};
-use crate::prompt_library::{KIND_DAILY, KIND_MONTHLY, KIND_WEEKLY};
+use crate::period::{Month, Quarter, Week};
+use crate::prompt_library::{KIND_DAILY, KIND_MONTHLY, KIND_QUARTERLY, KIND_WEEKLY};
 use crate::structure::{build_project_rollup, extract_project_section};
 
 /// The period a rollup is summarised by.
@@ -20,6 +20,7 @@ pub enum Granularity {
     Daily,
     Weekly,
     Monthly,
+    Quarterly,
 }
 
 impl Granularity {
@@ -28,8 +29,11 @@ impl Granularity {
             "daily" => Ok(Self::Daily),
             "weekly" => Ok(Self::Weekly),
             "monthly" => Ok(Self::Monthly),
+            "quarterly" => Ok(Self::Quarterly),
             other => {
-                bail!("unknown rollup granularity {other:?}; expected daily, weekly, or monthly")
+                bail!(
+                    "unknown rollup granularity {other:?}; expected daily, weekly, monthly or quarterly"
+                )
             }
         }
     }
@@ -40,6 +44,28 @@ impl Granularity {
             Self::Daily => KIND_DAILY,
             Self::Weekly => KIND_WEEKLY,
             Self::Monthly => KIND_MONTHLY,
+            Self::Quarterly => KIND_QUARTERLY,
+        }
+    }
+
+    /// The canonical form of a period key (`2026-w47` → `2026-W47`); an error when it does
+    /// not name a period of this granularity.
+    pub fn normalize(self, key: &str) -> Result<String> {
+        Ok(match self {
+            Self::Daily => key.parse::<NaiveDate>()?.to_string(),
+            Self::Weekly => Week::parse(key)?.key(),
+            Self::Monthly => Month::parse(key)?.key(),
+            Self::Quarterly => Quarter::parse(key)?.key(),
+        })
+    }
+
+    /// The first day of a period, for ordering periods of different granularities.
+    pub fn start(self, key: &str) -> Option<NaiveDate> {
+        match self {
+            Self::Daily => key.parse().ok(),
+            Self::Weekly => Week::parse(key).ok().map(|w| w.monday()),
+            Self::Monthly => Month::parse(key).ok().map(|m| m.first_day()),
+            Self::Quarterly => Quarter::parse(key).ok().map(|q| q.first_day()),
         }
     }
 
@@ -49,6 +75,7 @@ impl Granularity {
             Self::Daily => date.to_string(),
             Self::Weekly => Week::containing(date).key(),
             Self::Monthly => Week::containing(date).month().key(),
+            Self::Quarterly => Quarter::containing(date).key(),
         }
     }
 
@@ -58,7 +85,8 @@ impl Granularity {
             .map(|d| self.period_of(d))
     }
 
-    /// A readable label: the date, `2026-W47 · 11-16 ~ 11-22`, or `2026-11 · W45 ~ W48`.
+    /// A readable label: the date, `2026-W47 · 11-16 ~ 11-22`, `2026-11 · W45 ~ W48` or
+    /// `2026-Q4 · 2026-10 ~ 2026-12`.
     pub fn label(self, key: &str) -> String {
         match self {
             Self::Daily => key.to_string(),
@@ -68,6 +96,10 @@ impl Granularity {
             },
             Self::Monthly => match Month::parse(key) {
                 Ok(m) => m.title().trim_start_matches("# ").to_string(),
+                Err(_) => key.to_string(),
+            },
+            Self::Quarterly => match Quarter::parse(key) {
+                Ok(q) => q.title().trim_start_matches("# ").to_string(),
                 Err(_) => key.to_string(),
             },
         }
@@ -205,6 +237,19 @@ mod tests {
     use aj_ir::{AgentId, IrEvent};
     use aj_store::NewReportVersion;
     use chrono::FixedOffset;
+
+    #[test]
+    fn quarterly_granularity_names_parses_and_places_periods() {
+        let q = Granularity::parse("quarterly").unwrap();
+        assert_eq!(q.report_kind(), KIND_QUARTERLY);
+        assert_eq!(q.normalize("2026q4").unwrap(), "2026-Q4");
+        assert!(q.normalize("2026-11").is_err());
+        assert_eq!(q.start("2026-Q4").unwrap().to_string(), "2026-10-01");
+        assert_eq!(q.label("2026-Q4"), "2026-Q4 \u{00b7} 2026-10 ~ 2026-12");
+        // A date belongs to the quarter of its report month (the month of its week).
+        assert_eq!(q.period_of("2026-09-28".parse().unwrap()), "2026-Q4");
+        assert_eq!(q.period_of("2026-09-27".parse().unwrap()), "2026-Q3");
+    }
 
     fn save(store: &mut Store, kind: &str, key: &str, markdown: &str) {
         store

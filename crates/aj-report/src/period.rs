@@ -1,4 +1,5 @@
-//! Report periods: ISO weeks, calendar months and their keys, dates and titles. Pure logic.
+//! Report periods: ISO weeks, calendar months, quarters and their keys, dates and titles. Pure
+//! logic.
 
 use anyhow::{bail, Context, Result};
 use chrono::{Datelike, Duration, IsoWeek, NaiveDate, Weekday};
@@ -146,6 +147,20 @@ impl Month {
         out
     }
 
+    /// The quarter this month belongs to.
+    pub fn quarter(&self) -> Quarter {
+        Quarter {
+            year: self.year,
+            quarter: (self.month - 1) / 3 + 1,
+        }
+    }
+
+    /// The dates of its weeks, Monday of the first week to Sunday of the last: the days a
+    /// monthly report covers.
+    pub fn dates(&self) -> Vec<NaiveDate> {
+        self.weeks().iter().flat_map(Week::dates).collect()
+    }
+
     /// The canonical report title: `# 2026-11 · W45 ~ W48`.
     pub fn title(&self) -> String {
         let weeks = self.weeks();
@@ -157,6 +172,71 @@ impl Month {
             first.monday().iso_week().week(),
             last.monday().iso_week().week(),
         )
+    }
+}
+
+/// A calendar quarter, keyed like `2026-Q4`: three months by their key. Its weeks are its
+/// months' weeks, so a week across a quarter boundary belongs where [`Week::month`] puts it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Quarter {
+    year: i32,
+    quarter: u32,
+}
+
+impl Quarter {
+    /// The quarter a date's report month falls in (the month of its week, as for monthly
+    /// reports).
+    pub fn containing(date: NaiveDate) -> Self {
+        Week::containing(date).month().quarter()
+    }
+
+    /// Parse `2026-Q4` (also `2026-q4` and `2026Q4`).
+    pub fn parse(key: &str) -> Result<Self> {
+        let k = key.trim().to_ascii_uppercase();
+        let err = || format!("a quarter looks like 2026-Q4, got {key}");
+        let (year, quarter) = k.split_once('Q').with_context(err)?;
+        let year = year.strip_suffix('-').unwrap_or(year);
+        if year.len() != 4 || !year.bytes().all(|b| b.is_ascii_digit()) || quarter.len() != 1 {
+            bail!(err());
+        }
+        let year: i32 = year.parse().with_context(err)?;
+        let quarter: u32 = quarter.parse().with_context(err)?;
+        if !(1..=4).contains(&quarter) {
+            bail!("{key} is not a quarter: quarters are Q1 to Q4");
+        }
+        Ok(Self { year, quarter })
+    }
+
+    pub fn key(&self) -> String {
+        format!("{:04}-Q{}", self.year, self.quarter)
+    }
+
+    /// Its three months, in order.
+    pub fn months(&self) -> [Month; 3] {
+        let first = (self.quarter - 1) * 3 + 1;
+        [0, 1, 2].map(|i| Month {
+            year: self.year,
+            month: first + i,
+        })
+    }
+
+    pub fn first_day(&self) -> NaiveDate {
+        self.months()[0].first_day()
+    }
+
+    pub fn last_day(&self) -> NaiveDate {
+        self.months()[2].last_day()
+    }
+
+    /// The dates of its months' weeks: the days a quarterly report covers.
+    pub fn dates(&self) -> Vec<NaiveDate> {
+        self.months().iter().flat_map(Month::dates).collect()
+    }
+
+    /// The canonical report title: `# 2026-Q4 · 2026-10 ~ 2026-12`.
+    pub fn title(&self) -> String {
+        let [first, _, last] = self.months();
+        format!("# {} \u{00b7} {} ~ {}", self.key(), first.key(), last.key())
     }
 }
 
@@ -220,5 +300,36 @@ mod tests {
         assert!(Month::parse("2026-00").is_err());
         assert!(Month::parse("2026-W47").is_err());
         assert!(Month::parse("2026-11-16").is_err());
+    }
+
+    #[test]
+    fn quarters_parse_hold_three_months_and_format_title() {
+        let q = Quarter::parse("2026-q4").unwrap();
+        assert_eq!(q.key(), "2026-Q4");
+        assert_eq!(Quarter::parse("2026Q1").unwrap().key(), "2026-Q1");
+        let months: Vec<String> = q.months().iter().map(Month::key).collect();
+        assert_eq!(months, ["2026-10", "2026-11", "2026-12"]);
+        assert_eq!(q.first_day().to_string(), "2026-10-01");
+        assert_eq!(q.last_day().to_string(), "2026-12-31");
+        assert_eq!(q.title(), "# 2026-Q4 \u{00b7} 2026-10 ~ 2026-12");
+        assert_eq!(Month::parse("2026-03").unwrap().quarter().key(), "2026-Q1");
+        assert_eq!(Month::parse("2026-04").unwrap().quarter().key(), "2026-Q2");
+
+        // Dates follow the months' weeks: 2026-Q4 starts with W40 (Mon 2026-09-28, Thursday
+        // 2026-10-01) and ends with W53 (Thursday 2026-12-31, Sunday 2027-01-03).
+        let dates = q.dates();
+        assert_eq!(dates.first().unwrap().to_string(), "2026-09-28");
+        assert_eq!(dates.last().unwrap().to_string(), "2027-01-03");
+        assert_eq!(Quarter::containing("2026-09-28".parse().unwrap()), q);
+        assert_eq!(Quarter::containing("2027-01-03".parse().unwrap()), q);
+        assert_eq!(
+            Quarter::containing("2027-01-04".parse().unwrap()).key(),
+            "2027-Q1"
+        );
+
+        assert!(Quarter::parse("2026-Q5").is_err());
+        assert!(Quarter::parse("2026-Q0").is_err());
+        assert!(Quarter::parse("2026-11").is_err());
+        assert!(Quarter::parse("26-Q1").is_err());
     }
 }

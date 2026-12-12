@@ -28,7 +28,10 @@ What Lantai does today, what comes next, and what was set aside. The design of w
 - **Human journal:** day notes, project notes, annotations on report points, project-page notes;
   marks where a person edited the model's text; source filter (both, agent only, human only);
   copy as Markdown.
-- **Around it:** project pages at daily, weekly or monthly granularity, a statistics dashboard
+- **Quarterly reports:** written from monthly reports as monthly ones are from weekly ones, with
+  their own view (the year heat map read by quarter rows), batches, project-page granularity and
+  `aj report quarterly`.
+- **Around it:** project pages at daily, weekly, monthly or quarterly granularity, a statistics dashboard
   (including token use), search over reports and session text, colour theme families with a
   light and a dark member each and an Auto mode that follows the system, backup and restore,
   database upgrades that ask first and back up before migrating, a universal macOS app with the
@@ -36,21 +39,10 @@ What Lantai does today, what comes next, and what was set aside. The design of w
 
 ## Next
 
-### Quarterly reports
+### Quarterly reports: README and website
 
-The next item. Designed in [SPEC.md](SPEC.md#weekly-monthly-and-quarterly-reports). The work:
-
-- **Library:** `Quarter` in `period.rs` (key, months, weeks, title), `aj-report/src/quarterly/`
-  reading monthly sections through `report_io.rs`, `quarterly_standard` in every report
-  language, `unreported_months` and its warning, batch planning one level above months.
-- **Around it:** `Granularity::Quarterly` for project roll-ups and search, the `quarter` period
-  kind for the human journal, export under `quarterly/`, quarterly cells in the "Lantai itself"
-  panel, `aj report quarterly`.
-- **App:** the Quarterly view (year heat map read by quarter rows, quarter list, Report and
-  Sessions tabs, batch bar), the quarter granularity on project pages, and the View menu
-  renumbered: Quarterly Cmd+4, Projects Cmd+5, Statistics Cmd+6 (the year in review takes
-  Cmd+7). The shortcut change goes in the changelog.
-- **Then:** README (both languages) and the website demo.
+The feature is in (see above). What remains: the README in both languages and the website demo
+gain the Quarterly view.
 
 ### Year in review
 

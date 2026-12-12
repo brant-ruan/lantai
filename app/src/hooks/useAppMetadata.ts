@@ -1,4 +1,4 @@
-// What every view shares: the day, week and month lists, prompts, projects and source health,
+// What every view shares: the day, week, month and quarter lists, prompts, projects and source health,
 // loaded together. A refresh also keeps each view's selection valid (picking a first one on
 // start, dropping a project that no longer exists).
 
@@ -12,6 +12,7 @@ import type {
   MonthOverview,
   ProjectsOverview,
   PromptItem,
+  QuarterOverview,
   WeekOverview,
 } from "../types";
 
@@ -20,6 +21,7 @@ export interface MetadataSelections {
   setSelectedDate: Dispatch<SetStateAction<string>>;
   setSelectedWeek: Dispatch<SetStateAction<string>>;
   setSelectedMonth: Dispatch<SetStateAction<string>>;
+  setSelectedQuarter: Dispatch<SetStateAction<string>>;
   setSelectedProjectId: Dispatch<SetStateAction<number | null>>;
 }
 
@@ -45,6 +47,8 @@ export function useAppMetadata(
   const [currentWeek, setCurrentWeek] = useState("");
   const [months, setMonths] = useState<MonthOverview[]>([]);
   const [currentMonth, setCurrentMonth] = useState("");
+  const [quarters, setQuarters] = useState<QuarterOverview[]>([]);
+  const [currentQuarter, setCurrentQuarter] = useState("");
   const [prompts, setPrompts] = useState<PromptItem[]>([]);
   const [projectsOverview, setProjectsOverview] = useState<ProjectsOverview | null>(null);
   const [health, setHealth] = useState<Diagnostics | null>(null);
@@ -54,10 +58,11 @@ export function useAppMetadata(
   const request = useRef(0);
   const refresh = useCallback(async () => {
     const current = ++request.current;
-    const [daysRes, weeksRes, monthsRes, p, po, h] = await Promise.all([
+    const [daysRes, weeksRes, monthsRes, quartersRes, p, po, h] = await Promise.all([
       api.listDays(showIgnoredDaysRef.current),
       api.listWeeks(),
       api.listMonths(),
+      api.listQuarters(),
       api.listPrompts(undefined, true),
       api.listProjectsAndRules(),
       api.diagnostics(),
@@ -70,6 +75,8 @@ export function useAppMetadata(
     setWeeks(weeksRes.weeks);
     setCurrentMonth(monthsRes.currentMonth);
     setMonths(monthsRes.months);
+    setCurrentQuarter(quartersRes.currentQuarter);
+    setQuarters(quartersRes.quarters);
     setPrompts(p);
     setProjectsOverview(po);
     setHealth(h);
@@ -83,6 +90,9 @@ export function useAppMetadata(
     select.setSelectedWeek((prev) => prev || (weeksRes.weeks[0]?.week ?? weeksRes.currentWeek));
     select.setSelectedMonth(
       (prev) => prev || (monthsRes.months[0]?.month ?? monthsRes.currentMonth),
+    );
+    select.setSelectedQuarter(
+      (prev) => prev || (quartersRes.quarters[0]?.quarter ?? quartersRes.currentQuarter),
     );
     select.setSelectedProjectId((prev) =>
       prev !== null && po.projects.some((proj) => proj.id === prev)
@@ -124,6 +134,10 @@ export function useAppMetadata(
     () => months.map((m) => ({ key: m.month, slices: m.slices, reportStatus: m.reportStatus })),
     [months],
   );
+  const quarterPeriods = useMemo(
+    () => quarters.map((q) => ({ key: q.quarter, slices: q.slices, reportStatus: q.reportStatus })),
+    [quarters],
+  );
 
   return {
     days,
@@ -134,6 +148,8 @@ export function useAppMetadata(
     currentWeek,
     months,
     currentMonth,
+    quarters,
+    currentQuarter,
     prompts,
     projectsOverview,
     health,
@@ -144,5 +160,6 @@ export function useAppMetadata(
     dayPeriods,
     weekPeriods,
     monthPeriods,
+    quarterPeriods,
   };
 }

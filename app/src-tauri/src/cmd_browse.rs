@@ -13,8 +13,9 @@ use aj_core::slice::local_date;
 use aj_report::lang::Language;
 use aj_report::material;
 use aj_report::monthly::month_overviews;
-use aj_report::period::{Month, Week};
-use aj_report::prompt_library::{self, KIND_DAILY, KIND_MONTHLY, KIND_WEEKLY};
+use aj_report::period::{Month, Quarter, Week};
+use aj_report::prompt_library::{self, KIND_DAILY, KIND_MONTHLY, KIND_QUARTERLY, KIND_WEEKLY};
+use aj_report::quarterly::quarter_overviews;
 use aj_report::weekly::week_overviews;
 use aj_report::StoredDigest;
 use aj_store::{IgnoreState, SessionRow, SliceRow, Store, TurnItem};
@@ -488,6 +489,52 @@ pub fn list_months(state: tauri::State<'_, AppState>) -> CmdResult<MonthsRespons
     })
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuarterOverviewDto {
+    pub quarter: String,
+    /// Its three months, in order.
+    pub months: Vec<String>,
+    pub active_months: usize,
+    pub reported_months: usize,
+    pub active_days: usize,
+    pub slices: u64,
+    pub active_minutes: i64,
+    pub unassigned_slices: u64,
+    pub report_status: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuartersResponseDto {
+    pub current_quarter: String,
+    pub quarters: Vec<QuarterOverviewDto>,
+}
+
+/// Every quarter with activity, newest first.
+#[tauri::command(async)]
+pub fn list_quarters(state: tauri::State<'_, AppState>) -> CmdResult<QuartersResponseDto> {
+    let store = state.open_store()?;
+    let today = local_date(Utc::now(), &Local, state.core_config()?.day_boundary_hour);
+    Ok(QuartersResponseDto {
+        current_quarter: Quarter::containing(today).key(),
+        quarters: quarter_overviews(&store)?
+            .into_iter()
+            .map(|q| QuarterOverviewDto {
+                quarter: q.quarter.key(),
+                months: q.quarter.months().iter().map(Month::key).collect(),
+                active_months: q.active_months,
+                reported_months: q.reported_months,
+                active_days: q.active_days,
+                slices: q.slices,
+                active_minutes: q.active_minutes,
+                unassigned_slices: q.unassigned_slices,
+                report_status: q.report_status.map(|s| s.to_string()),
+            })
+            .collect(),
+    })
+}
+
 fn map_slice_cards(
     store: &Store,
     slices: Vec<SliceRow>,
@@ -556,12 +603,26 @@ pub fn month_workbench(
     let store = state.open_store()?;
     let month = Month::parse(&month)?;
     let mut slices = Vec::new();
-    for week in month.weeks() {
-        for date in week.dates() {
-            slices.extend(store.slices_for_date(&date.to_string())?);
-        }
+    for date in month.dates() {
+        slices.extend(store.slices_for_date(&date.to_string())?);
     }
     build_workbench(&state, &store, month.key(), slices, KIND_MONTHLY)
+}
+
+/// The sessions of a quarter (`2026-Q4`, spanning its months' weeks), with the quarterly
+/// prompts.
+#[tauri::command(async)]
+pub fn quarter_workbench(
+    state: tauri::State<'_, AppState>,
+    quarter: String,
+) -> CmdResult<DayWorkbenchDto> {
+    let store = state.open_store()?;
+    let quarter = Quarter::parse(&quarter)?;
+    let mut slices = Vec::new();
+    for date in quarter.dates() {
+        slices.extend(store.slices_for_date(&date.to_string())?);
+    }
+    build_workbench(&state, &store, quarter.key(), slices, KIND_QUARTERLY)
 }
 
 fn build_workbench(

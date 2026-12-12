@@ -18,9 +18,10 @@ use crate::prompts;
 pub const KIND_DAILY: &str = "daily";
 pub const KIND_WEEKLY: &str = "weekly";
 pub const KIND_MONTHLY: &str = "monthly";
+pub const KIND_QUARTERLY: &str = "quarterly";
 
 /// Report kinds a prompt can be written for.
-pub const KINDS: [&str; 3] = ["daily", "weekly", "monthly"];
+pub const KINDS: [&str; 4] = [KIND_DAILY, KIND_WEEKLY, KIND_MONTHLY, KIND_QUARTERLY];
 
 /// Prompts shipped with the program, for every tuned language. Within a kind and
 /// language, the first one is the fallback default.
@@ -32,6 +33,7 @@ pub fn builtins() -> Vec<BuiltinPrompt<'static>> {
                 (KIND_DAILY, "standard", set.daily_standard),
                 (KIND_WEEKLY, "standard", set.weekly_standard),
                 (KIND_MONTHLY, "standard", set.monthly_standard),
+                (KIND_QUARTERLY, "standard", set.quarterly_standard),
             ]
             .map(|(kind, name, body)| BuiltinPrompt {
                 kind,

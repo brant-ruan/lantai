@@ -1,4 +1,4 @@
-//! Daily, weekly and monthly report commands: state and estimates, background generation,
+//! Daily, weekly, monthly and quarterly report commands: state and estimates, background generation,
 //! versions and status, project roll-ups and Markdown export.
 //!
 //! What is sent to the front end is in `report_dto`; running jobs (one per period, each
@@ -7,16 +7,18 @@
 use std::path::PathBuf;
 
 use aj_report::export::{default_export_path, export_markdown, AnchorExportMode, ExportTarget};
+use aj_report::layered::LayeredEstimate;
 use aj_report::material::MaterialContext;
-use aj_report::period::{Month, Week};
+use aj_report::period::{Month, Quarter, Week};
 use aj_report::progress::Progress;
-use aj_report::prompt_library::{KIND_DAILY, KIND_MONTHLY, KIND_WEEKLY};
+use aj_report::prompt_library::{KIND_DAILY, KIND_MONTHLY, KIND_QUARTERLY, KIND_WEEKLY};
 use aj_report::AppConfig;
 use aj_report::{
     daily::estimate_daily,
     generate_daily,
     material::pending_digests,
     monthly::{estimate_monthly, generate_monthly},
+    quarterly::{estimate_quarterly, generate_quarterly},
     rollup::{project_rollup, Granularity},
     stage1::digest_single_slice,
     versions,
@@ -119,7 +121,7 @@ pub fn get_weekly_report_state(
                 // Weekly material size depends on per-day condensing; not estimated.
                 estimated_chars: 0,
                 staleness: est.staleness.map(Into::into),
-                unreported_weeks: Vec::new(),
+                unreported_parts: Vec::new(),
             },
             &default_export_path(&state.export_dir, ExportTarget::Report(KIND_WEEKLY), &key),
         )
@@ -142,20 +144,50 @@ pub fn get_monthly_report_state(
             cfg,
             KIND_MONTHLY,
             &key,
-            ReportEstimateDto {
-                slices_used: est.slices_used,
-                slices_ignored: est.slices_ignored,
-                // A monthly report is written from weekly reports: weeks stand in for digests.
-                digests_cached: est.weeks_reported,
-                digests_pending: est.unreported_weeks.len(),
-                digests_other_model: 0,
-                estimated_chars: est.estimated_chars,
-                staleness: est.staleness.map(Into::into),
-                unreported_weeks: est.unreported_weeks,
-            },
+            layered_estimate(est),
             &default_export_path(&state.export_dir, ExportTarget::Report(KIND_MONTHLY), &key),
         )
     })
+}
+
+/// The quarterly report of a quarter (`2026-Q4`): monthly coverage, staleness and versions.
+#[tauri::command(async)]
+pub fn get_quarterly_report_state(
+    state: tauri::State<'_, AppState>,
+    quarter: String,
+    engine: Option<String>,
+) -> CmdResult<ReportStateDto> {
+    let quarter = Quarter::parse(&quarter)?;
+    with_estimate_context(&state, engine.as_deref(), |store, cfg, ctx| {
+        let est = estimate_quarterly(store, &Local, quarter, None, ctx)?;
+        let key = quarter.key();
+        report_state(
+            store,
+            cfg,
+            KIND_QUARTERLY,
+            &key,
+            layered_estimate(est),
+            &default_export_path(
+                &state.export_dir,
+                ExportTarget::Report(KIND_QUARTERLY),
+                &key,
+            ),
+        )
+    })
+}
+
+/// A report written from the level below: its parts' reports stand in for digests.
+fn layered_estimate(est: LayeredEstimate) -> ReportEstimateDto {
+    ReportEstimateDto {
+        slices_used: est.slices_used,
+        slices_ignored: est.slices_ignored,
+        digests_cached: est.parts_reported,
+        digests_pending: est.unreported_parts.len(),
+        digests_other_model: 0,
+        estimated_chars: est.estimated_chars,
+        staleness: est.staleness.map(Into::into),
+        unreported_parts: est.unreported_parts,
+    }
 }
 
 /// A project's progress taken from its sections in the daily or weekly reports.
@@ -254,7 +286,8 @@ struct GenerateRequest<P> {
     update: Option<bool>,
 }
 
-/// The signature `generate_daily`, `generate_weekly` and `generate_monthly` share.
+/// The signature `generate_daily`, `generate_weekly`, `generate_monthly` and
+/// `generate_quarterly` share.
 type GenerateFn<P, R> = fn(
     &mut Store,
     &dyn Engine,
@@ -360,7 +393,27 @@ pub async fn generate_monthly_report(
     run_generation(window, &state, month.key(), req, generate_monthly).await
 }
 
-/// Requests cancellation of the job for a period (a date, week or month key); a no-op when
+/// Generates the quarterly report of a quarter (`2026-Q4`); the job key is the quarter key.
+#[tauri::command]
+pub async fn generate_quarterly_report(
+    window: tauri::Window,
+    state: tauri::State<'_, AppState>,
+    quarter: String,
+    prompt: Option<String>,
+    engine: Option<String>,
+    update: Option<bool>,
+) -> CmdResult<PeriodResultDto> {
+    let quarter = Quarter::parse(&quarter)?;
+    let req = GenerateRequest {
+        period: quarter,
+        prompt,
+        engine,
+        update,
+    };
+    run_generation(window, &state, quarter.key(), req, generate_quarterly).await
+}
+
+/// Requests cancellation of the job for a period (a date, week, month or quarter key); a no-op when
 /// nothing is running.
 #[tauri::command(async)]
 pub fn cancel_report_generation(state: tauri::State<'_, AppState>, period: String) {

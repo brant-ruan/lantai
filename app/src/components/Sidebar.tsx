@@ -1,5 +1,5 @@
 // Left sidebar: view switcher, the calendar and period list of the current browse mode
-// (days, weeks, months or projects), and the footer actions. The pieces live in `sidebar/`;
+// (days, weeks, months, quarters or projects), and the footer actions. The pieces live in `sidebar/`;
 // this component owns the calendar cursor so lists and calendar stay in step.
 
 import { useEffect, useState } from "react";
@@ -11,21 +11,22 @@ import type {
   MonthOverview,
   PeriodMode,
   ProjectSummary,
+  QuarterOverview,
   ViewMode,
   WeekOverview,
 } from "../types";
 import { DayList } from "./sidebar/DayList";
-import { MonthList, WeekList } from "./sidebar/PeriodLists";
+import { MonthList, QuarterList, WeekList } from "./sidebar/PeriodLists";
 import { ProjectsSection } from "./sidebar/ProjectsSection";
 import { SidebarCalendar } from "./sidebar/SidebarCalendar";
 import { SidebarFooter } from "./sidebar/SidebarFooter";
 import { currentYearMonth, weekMonth } from "../dates";
-import { DayIcon, MonthIcon, ProjectsIcon, WeekIcon } from "./icons";
+import { DayIcon, MonthIcon, ProjectsIcon, QuarterIcon, WeekIcon } from "./icons";
 
 type BrowseViewMode = Exclude<ViewMode, "stats" | "search">;
 
-const TIME_MODES = ["daily", "weekly", "monthly"] as const;
-const TIME_ICONS = { daily: DayIcon, weekly: WeekIcon, monthly: MonthIcon };
+const TIME_MODES = ["daily", "weekly", "monthly", "quarterly"] as const;
+const TIME_ICONS = { daily: DayIcon, weekly: WeekIcon, monthly: MonthIcon, quarterly: QuarterIcon };
 
 function isBrowseMode(m: ViewMode): m is BrowseViewMode {
   return m !== "stats" && m !== "search";
@@ -51,6 +52,10 @@ interface SidebarProps {
   currentMonth: string;
   selectedMonth: string;
   onSelectMonth: (month: string) => void;
+  quarters: QuarterOverview[];
+  currentQuarter: string;
+  selectedQuarter: string;
+  onSelectQuarter: (quarter: string) => void;
   projects: ProjectSummary[];
   selectedProjectId: number | null;
   onSelectProject: (id: number) => void;
@@ -77,6 +82,8 @@ export function Sidebar(props: SidebarProps) {
     currentWeek,
     selectedMonth,
     currentMonth,
+    selectedQuarter,
+    currentQuarter,
   } = props;
   const tr = useT();
   const [month, setMonth] = useState(
@@ -99,6 +106,9 @@ export function Sidebar(props: SidebarProps) {
     if (browseMode === "monthly") {
       const ym = selectedMonth || currentMonth;
       if (/^\d{4}-\d{2}$/.test(ym)) setYear(ym.slice(0, 4));
+    } else if (browseMode === "quarterly") {
+      const q = selectedQuarter || currentQuarter;
+      if (/^\d{4}-Q[1-4]$/.test(q)) setYear(q.slice(0, 4));
     } else if (browseMode === "weekly") {
       const wm = weekMonth(selectedWeek || currentWeek);
       if (wm) setMonth(wm);
@@ -107,7 +117,17 @@ export function Sidebar(props: SidebarProps) {
     } else if (today) {
       setMonth(today.slice(0, 7));
     }
-  }, [browseMode, selectedDate, today, selectedWeek, currentWeek, selectedMonth, currentMonth]);
+  }, [
+    browseMode,
+    selectedDate,
+    today,
+    selectedWeek,
+    currentWeek,
+    selectedMonth,
+    currentMonth,
+    selectedQuarter,
+    currentQuarter,
+  ]);
 
   const activeMonth = /^\d{4}-\d{2}$/.test(month)
     ? month
@@ -118,7 +138,7 @@ export function Sidebar(props: SidebarProps) {
 
   return (
     <aside className="sidebar" style={{ width: `${props.width}px` }}>
-      {/* Time views (day, week, month), then the project view. */}
+      {/* Time views (day, week, month, quarter), then the project view. */}
       <div className="view-switch" role="tablist">
         <div className="pill-group">
           {TIME_MODES.map((mode) => {
@@ -176,6 +196,10 @@ export function Sidebar(props: SidebarProps) {
           currentMonth={currentMonth}
           selectedMonth={selectedMonth}
           onSelectMonth={props.onSelectMonth}
+          quarters={props.quarters}
+          currentQuarter={currentQuarter}
+          selectedQuarter={selectedQuarter}
+          onSelectQuarter={props.onSelectQuarter}
         />
       )}
 
@@ -220,6 +244,19 @@ export function Sidebar(props: SidebarProps) {
           }}
           batch={props.batches.monthly}
           escapeCloses={viewMode === "monthly"}
+        />
+      ) : browseMode === "quarterly" ? (
+        <QuarterList
+          quarters={props.quarters}
+          current={currentQuarter}
+          selected={selectedQuarter}
+          generating={props.generating}
+          onOpen={(q) => {
+            setYear(q.slice(0, 4));
+            props.onSelectQuarter(q);
+          }}
+          batch={props.batches.quarterly}
+          escapeCloses={viewMode === "quarterly"}
         />
       ) : (
         <ProjectsSection
