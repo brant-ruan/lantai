@@ -481,15 +481,20 @@ Markdown lists. Project sections are displayed in sidebar order without changing
   Rules, Models, Agents (folders, detection, compatibility, on/off), Language, System (day
   boundary, background pre-digest per agent, backup, updates, command line tool, local data and
   parse health), About.
-- **Themes:** ten colour themes in seven families, each family offering a light theme, a dark one
-  or both: GitHub, Solarized, Catppuccin (Latte, Mocha), One Dark Pro, Tokyo Night, Desert Camo
-  (Sand, Coyote) and Woodland Camo (Khaki, Night). A theme is a set of CSS variables; the
-  settings page lists one compact row per family with its light and dark choices side by side,
-  so adding a family costs half a row. The camouflage themes are muted, military-style palettes
-  with a few extras, all driven by the same variables so other themes are unaffected: a faint
-  digital camouflage texture behind the sidebar only (never behind reading text), squarer
+- **Themes:** twenty colour themes in ten families, each family a light and a dark theme:
+  GitHub, Lantai (Paper, Ink), One (One Light, One Dark Pro), Tokyo Night (Day, Night),
+  Catppuccin (Latte, Mocha), Solarized, Gruvbox, Rosé Pine (Dawn, Moon), Desert Camo (Sand,
+  Coyote) and Woodland Camo (Khaki, Night). A theme is a set of CSS variables. The settings page
+  has a mode switch (Light, Dark, Auto) above one tile per family; a tile shows miniatures of
+  both members, and choosing it picks the family in the current mode. Auto follows the system's
+  light or dark appearance and switches live. The camouflage themes are muted, military-style
+  palettes with a few extras, all driven by the same variables so other themes are unaffected: a
+  faint digital camouflage texture behind the sidebar only (never behind reading text), squarer
   corners, stencil-like monospaced section labels, and a bar marking the selected row. Signal
-  orange is kept for the selected date alone.
+  orange is kept for the selected date alone. Lantai is an original family after the Han archive
+  the app is named for: xuan paper and indigo ink by day, ink black and celadon by night, a
+  cinnabar seal on the selected row and date, a calendar shaded like ink washes, serif report
+  headings and section labels, and faint bamboo slips behind the sidebar.
 
 ### Running
 

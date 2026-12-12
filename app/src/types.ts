@@ -571,14 +571,24 @@ export type SettingsTab =
   | "about";
 export type ThemeId =
   | "github-light"
-  | "solarized-light"
-  | "catppuccin-latte"
-  | "desert-sand"
-  | "woodland-khaki"
+  | "github-dark"
+  | "lantai-paper"
+  | "lantai-ink"
+  | "one-light"
   | "one-dark"
+  | "tokyo-day"
   | "tokyo-night"
+  | "catppuccin-latte"
   | "catppuccin-mocha"
+  | "solarized-light"
+  | "solarized-dark"
+  | "gruvbox-light"
+  | "gruvbox-dark"
+  | "rose-pine-dawn"
+  | "rose-pine-moon"
+  | "desert-sand"
   | "desert-coyote"
+  | "woodland-khaki"
   | "woodland-night";
 export type DensityId = "compact" | "default" | "comfortable";
 

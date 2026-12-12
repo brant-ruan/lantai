@@ -1,34 +1,76 @@
-// Theme and density preferences: persisted per viewer and applied to the document root.
+// Theme and density preferences: persisted per viewer and applied to the document root. With
+// "follow system" on, the chosen theme's family switches between its light and dark member as the
+// system appearance changes.
 
 import { useEffect, useState } from "react";
-import { THEMES } from "../themes";
+import { appliedTheme, DEFAULT_THEME, THEMES } from "../themes";
 import type { DensityId, ThemeId } from "../types";
 import { readChoice, storeItem } from "../storage";
 
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+
 /** The theme this viewer chose (the default until they choose one). */
-export function storedTheme(): ThemeId {
+function storedTheme(): ThemeId {
   return readChoice(
     "aj-theme",
     THEMES.map((t) => t.id),
-    "github-light",
+    DEFAULT_THEME,
   );
+}
+
+function storedFollowSystem(): boolean {
+  return readChoice("aj-theme-follow-system", ["on", "off"], "off") === "on";
+}
+
+function systemIsDark(): boolean {
+  return window.matchMedia(DARK_QUERY).matches;
+}
+
+/** The theme to show now, from stored preferences (for screens shown before the app loads). */
+export function storedAppliedTheme(): ThemeId {
+  return appliedTheme(storedTheme(), storedFollowSystem(), systemIsDark());
 }
 
 export function useAppearance() {
   const [theme, setTheme] = useState<ThemeId>(storedTheme);
+  const [followSystem, setFollowSystem] = useState(storedFollowSystem);
+  const [systemDark, setSystemDark] = useState(systemIsDark);
   const [density, setDensity] = useState<DensityId>(() =>
     readChoice("aj-density", ["compact", "default", "comfortable"], "default"),
   );
+  const applied = appliedTheme(theme, followSystem, systemDark);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
+    const query = window.matchMedia(DARK_QUERY);
+    const update = () => setSystemDark(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = applied;
+  }, [applied]);
+
+  useEffect(() => {
     storeItem("aj-theme", theme);
   }, [theme]);
+
+  useEffect(() => {
+    storeItem("aj-theme-follow-system", followSystem ? "on" : "off");
+  }, [followSystem]);
 
   useEffect(() => {
     document.documentElement.dataset.density = density;
     storeItem("aj-density", density);
   }, [density]);
 
-  return { theme, setTheme, density, setDensity };
+  return {
+    theme,
+    setTheme,
+    followSystem,
+    setFollowSystem,
+    appliedTheme: applied,
+    density,
+    setDensity,
+  };
 }

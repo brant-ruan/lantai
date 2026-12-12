@@ -817,7 +817,10 @@ export function App() {
         tab={settingsTab}
         onChangeTab={setSettingsTab}
         theme={appearance.theme}
+        appliedTheme={appearance.appliedTheme}
+        followSystem={appearance.followSystem}
         onChangeTheme={appearance.setTheme}
+        onChangeFollowSystem={appearance.setFollowSystem}
         density={appearance.density}
         onChangeDensity={appearance.setDensity}
         layoutSizes={{ drawer: drawerSize.value }}
