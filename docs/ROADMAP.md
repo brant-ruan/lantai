@@ -38,20 +38,19 @@ What Lantai does today, what comes next, and what was set aside. The design of w
 
 ### Quarterly reports
 
-The next item. A report per quarter, between monthly reports and the year in review; to be
-designed in SPEC.md first. Starting points:
+The next item. Designed in [SPEC.md](SPEC.md#weekly-monthly-and-quarterly-reports). The work:
 
-- A quarter (`2026-Q4`) is three months by their key, so its weeks follow `Week::month` as
-  monthly reports do.
-- Material is the quarter's monthly sections per project, as monthly reports read weekly ones;
-  months with activity but no monthly report are listed and suggested first.
-- One request per project, written more generally than a monthly report (the quarter's main
-  results, a few points each), with the program's title and stats line; manifest, staleness and
-  Update as for monthly reports (`report_io.rs`).
-- Its own prompts in every report language, a sidebar view and batch like the other periods,
-  `aj report quarterly`, export under `quarterly/`.
-- `report_type = 'quarterly'` needs no schema change. The year in review keeps reading monthly
-  reports, not quarterly ones.
+- **Library:** `Quarter` in `period.rs` (key, months, weeks, title), `aj-report/src/quarterly/`
+  reading monthly sections through `report_io.rs`, `quarterly_standard` in every report
+  language, `unreported_months` and its warning, batch planning one level above months.
+- **Around it:** `Granularity::Quarterly` for project roll-ups and search, the `quarter` period
+  kind for the human journal, export under `quarterly/`, quarterly cells in the "Lantai itself"
+  panel, `aj report quarterly`.
+- **App:** the Quarterly view (year heat map read by quarter rows, quarter list, Report and
+  Sessions tabs, batch bar), the quarter granularity on project pages, and the View menu
+  renumbered: Quarterly Cmd+4, Projects Cmd+5, Statistics Cmd+6 (the year in review takes
+  Cmd+7). The shortcut change goes in the changelog.
+- **Then:** README (both languages) and the website demo.
 
 ### Year in review
 
@@ -74,12 +73,13 @@ versions, and the website demo.
 The rule: **notes on a period become material for the report one level up.** Annotations and day
 notes stay for people only.
 
-| Content | Daily report | Weekly report | Monthly report |
-| :--- | :--- | :--- | :--- |
-| Annotations | not sent | not sent | not sent |
-| A day's project notes | shown on the canvas only | sent, by project and day | through the weekly report |
-| A week's project notes | — | shown only | sent |
-| Day notes, project-page notes | not sent | not sent | not sent |
+| Content | Daily report | Weekly report | Monthly report | Quarterly report |
+| :--- | :--- | :--- | :--- | :--- |
+| Annotations | not sent | not sent | not sent | not sent |
+| A day's project notes | shown on the canvas only | sent, by project and day | through the weekly report | through the monthly report |
+| A week's project notes | — | shown only | sent | through the monthly report |
+| A month's project notes | — | — | shown only | sent |
+| Day notes, project-page notes | not sent | not sent | not sent | not sent |
 
 - Notes enter the material marked as human-written, with anchors `[#H12]`; the valid anchor set
   includes the notes sent, and the anchor opens the note.
