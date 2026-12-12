@@ -8,22 +8,29 @@ versions:
 1. **Tooling expects it:** Cargo crate versions, Tauri's `version` and, later, the updater plugin
    all compare SemVer.
 2. **Lantai has contracts:** the IR, the database, `config.toml` and the `aj` CLI are interfaces.
-   A version number should tell users whether an upgrade can break their data or scripts; a date
-   only says when it shipped.
+   From `1.0.0` on, the version number tells users whether an upgrade can break their data or
+   scripts; before it, the changelog does (see below). A date would only say when it shipped.
 3. **Releases follow features, not a calendar.** Dates are in the changelog and on Git tags.
 
 ## Rules before 1.0
 
-Nothing is promised stable before `1.0.0`:
+Nothing is promised stable before `1.0.0`, and `1.0.0` needs thorough preparation, so from
+`0.9` on the minor number moves slowly:
 
-| Bump | When |
-| :--- | :--- |
-| `0.MINOR.0` | new features, or any breaking change: a new `SCHEMA_VERSION`, a new IR version, a `config.toml` format change, a renamed or removed CLI argument |
-| `0.x.PATCH` | fixes only, no data format or interface changes |
+- **Patch by default.** A release normally bumps only the patch number (`0.9.0` → `0.9.1`),
+  whether it brings fixes, new features or breaking changes. Patch numbers go past 9 (`0.9.10`).
+- **Minor only when the owner chooses it,** for example to mark a milestone.
+- **The owner picks the number.** When the owner asks for a release, the agent proposes two or
+  three candidate versions, each with a short reason (what the release contains, whether it has
+  breaking changes), says which it recommends, and waits for the owner's choice before running
+  `scripts/release.sh`. The agent never picks the number alone.
 
-Breaking changes are listed under **Breaking** in the changelog with what users must do. They are
-decided case by case by the project owner, never by default (no "delete the database and
-rescan"); see the second principle in `AGENTS.md`.
+The version number therefore does not signal breaking changes before `1.0.0`; the changelog does.
+Breaking changes (a new `SCHEMA_VERSION`, a new IR version, a `config.toml` format change, a
+renamed or removed CLI argument) are listed under **Breaking** with what users must do, and the
+app's update check asks users to read the notes and back up first when a newer release has that
+section (`docs/SPEC.md`, "Distribution"). They are decided case by case by the project owner,
+never by default (no "delete the database and rescan"); see the second principle in `AGENTS.md`.
 
 `1.0.0` comes when the IR, database and configuration formats have migrations and a compatibility
 promise.
@@ -58,9 +65,9 @@ states the values at the time:
 
 ## Releasing
 
-First bring the docs in line with what ships: the version and the list in `docs/ROADMAP.md`,
-"Where it stands", and anything there still marked unreleased; commit that. Then, on a clean
-`main`:
+First agree on the version with the owner (see "Rules before 1.0"). Then bring the docs in line
+with what ships: the version and the list in `docs/ROADMAP.md`, "Where it stands", and anything
+there still marked unreleased; commit that. Then, on a clean `main`:
 
 ```bash
 scripts/release.sh 0.2.0

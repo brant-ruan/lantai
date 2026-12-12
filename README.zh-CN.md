@@ -371,7 +371,7 @@ beta 期间，请先看[更新日志](CHANGELOG.md)里该版本的 **Breaking** 
 
 ## 版本
 
-兰台遵循[语义化版本](https://semver.org/lang/zh-CN/)，发布的标签形如 `vX.Y.Z`。`1.0.0` 之前，次版本号的升级可能包含不兼容的变化，[更新日志](CHANGELOG.md)会把它们列在 **Breaking** 下。版本规则与发布步骤见 [docs/RELEASING.md](docs/RELEASING.md)。
+兰台遵循[语义化版本](https://semver.org/lang/zh-CN/)，发布的标签形如 `vX.Y.Z`。`1.0.0` 之前，任何一次发布（包括只升修订号的发布）都可能包含不兼容的变化，[更新日志](CHANGELOG.md)会把它们列在 **Breaking** 下。版本规则与发布步骤见 [docs/RELEASING.md](docs/RELEASING.md)。
 
 ## 初衷
 
