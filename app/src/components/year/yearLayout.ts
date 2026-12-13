@@ -78,9 +78,11 @@ export function sentenceHours(minutes: number): string {
  * The year's sexagenary name (2026 → 丙午), from the ten stems and twelve branches as strings
  * (they live in the locale files, the only source files that hold Chinese).
  */
-export function sexagenaryName(year: number, stems: string, branches: string): string {
+export function sexagenaryName(year: number, stems: string, branches: string): string | null {
   const s = Array.from(stems);
   const b = Array.from(branches);
+  // A language without the cycle (empty strings) stamps no seal.
+  if (s.length !== 10 || b.length !== 12) return null;
   const mod = (n: number, k: number) => ((n % k) + k) % k;
   return s[mod(year - 4, 10)] + b[mod(year - 4, 12)];
 }

@@ -23,7 +23,7 @@ import type { YearNarrativeState, YearStats, YearsResponse } from "../../types";
 import { ColophonCard } from "./YearColophon";
 import { CoverCard } from "./YearCover";
 import { DayCard } from "./YearDay";
-import { PlaceholderCard } from "./YearFrame";
+import { PlaceholderCard, type CardPlace } from "./YearFrame";
 import { MonthsCard } from "./YearMonths";
 import { AgentsCard, ProjectsCard, WeightCard } from "./YearNumbers";
 import {
@@ -61,6 +61,7 @@ export function YearView(props: YearViewProps) {
   const ty = t.year;
   const scrollRef = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState<Set<number>>(() => new Set());
+  const [current, setCurrent] = useState(0);
   const [pending, setPending] = useState<Pending>(null);
   const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
 
@@ -75,17 +76,19 @@ export function YearView(props: YearViewProps) {
   const running = props.job !== null && props.job.year === props.year;
 
   // The cards, in order (docs/SPEC.md, "The page"). Key projects get a card each.
-  const cards: Array<(place: { index: number; total: number; seen: boolean }) => ReactNode> = [];
+  const cards: Array<{ label: string; render: (place: CardPlace) => ReactNode }> = [];
+  const add = (label: string, render: (place: CardPlace) => ReactNode) =>
+    cards.push({ label, render });
   if (data && data.activeDays > 0) {
     const keyProjects = story?.projects.filter((p) => p.key) ?? [];
     // Narrative items cite projects by ID; their names come from the year's numbers.
     const projectNames = new Map(data.projects.map((pr) => [pr.projectId, pr.name]));
     const others = story?.projects.filter((p) => !p.key) ?? [];
-    cards.push((p) => (
+    add(ty.title, (p) => (
       <CoverCard y={data} headline={story?.headline || null} onOpenDay={props.onOpenDay} {...p} />
     ));
-    cards.push((p) => <WeightCard y={data} {...p} />);
-    cards.push((p) =>
+    add(ty.weight, (p) => <WeightCard y={data} {...p} />);
+    add(ty.achievements, (p) =>
       story && story.achievements.length > 0 ? (
         <FrontPageCard
           items={story.achievements}
@@ -97,7 +100,7 @@ export function YearView(props: YearViewProps) {
         <PlaceholderCard {...p} tone="light" label={ty.achievements} hint={ty.achievementsHint} />
       ),
     );
-    cards.push((p) => (
+    add(story && story.chapters.length > 0 ? ty.chapters : ty.months, (p) => (
       <MonthsCard
         y={data}
         unreported={props.narrative?.unreportedMonths ?? []}
@@ -107,29 +110,29 @@ export function YearView(props: YearViewProps) {
         {...p}
       />
     ));
-    cards.push((p) => <DayCard y={data} onOpenDay={props.onOpenDay} {...p} />);
-    cards.push((p) => <AgentsCard y={data} {...p} />);
+    add(ty.day, (p) => <DayCard y={data} onOpenDay={props.onOpenDay} {...p} />);
+    add(ty.agents, (p) => <AgentsCard y={data} {...p} />);
     if (keyProjects.length > 0) {
       for (const block of keyProjects) {
         const numbers = data.projects.find((pr) => pr.name === block.name);
-        cards.push((p) => (
+        add(block.name, (p) => (
           <PortraitCard block={block} numbers={numbers} onOpen={props.onOpenAnchor} {...p} />
         ));
       }
     } else {
-      cards.push((p) => <ProjectsCard y={data} {...p} />);
+      add(ty.projectsTitle, (p) => <ProjectsCard y={data} {...p} />);
     }
     if (others.length > 0) {
-      cards.push((p) => (
+      add(ty.otherProjects, (p) => (
         <OtherProjectsCard blocks={others} numbers={data.projects} onOpen={props.onOpenAnchor} {...p} />
       ));
     }
     if (!story) {
-      cards.push((p) => (
+      add(ty.foundations, (p) => (
         <PlaceholderCard {...p} tone="light" label={ty.foundations} hint={ty.foundationsHint} />
       ));
     } else if (story.foundations.length > 0) {
-      cards.push((p) => (
+      add(ty.foundations, (p) => (
         <ArchiveCard
           foundations={story.foundations}
           projectNames={projectNames}
@@ -141,7 +144,7 @@ export function YearView(props: YearViewProps) {
     const written = story && props.narrative
       ? { monthsRead: props.narrative.monthsRead, engine: props.narrative.engine }
       : null;
-    cards.push((p) => (
+    add(ty.closing, (p) => (
       <ColophonCard
         y={data}
         narrative={story}
@@ -186,13 +189,27 @@ export function YearView(props: YearViewProps) {
   const markCurrent = useCallback(() => {
     const el = scrollRef.current;
     if (!el || el.clientHeight === 0) return;
-    const current = Math.round(el.scrollTop / el.clientHeight);
-    setSeen((prev) => (prev.has(current) ? prev : new Set([...prev, current])));
+    const at = Math.round(el.scrollTop / el.clientHeight);
+    setCurrent(at);
+    setSeen((prev) => (prev.has(at) ? prev : new Set([...prev, at])));
+  }, []);
+  // A dot jumps to its card: smoothly to a neighbour, at once further away (a long smooth
+  // scroll replays every card on the way and can stall in WebKit, as for toStart).
+  const goTo = useCallback((index: number) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const near = Math.abs(index - Math.round(el.scrollTop / el.clientHeight)) <= 1;
+    el.scrollTo({
+      top: index * el.clientHeight,
+      behavior: near && !prefersReducedMotion() ? "smooth" : "auto",
+    });
+    el.focus({ preventScroll: true });
   }, []);
   useEffect(() => {
     const root = scrollRef.current;
     if (!root || shownYear === null) return;
     root.scrollTop = 0;
+    setCurrent(0);
     setSeen(new Set([0]));
     // The arrow keys act on the focused card scroller (see onCardKeyDown).
     root.focus({ preventScroll: true });
@@ -365,19 +382,37 @@ export function YearView(props: YearViewProps) {
           )}
         </div>
       )}
-      <div
-        className="year-scroll"
-        ref={scrollRef}
-        tabIndex={-1}
-        onScroll={markCurrent}
-        onKeyDown={onCardKeyDown}
-        onMouseDown={() => scrollRef.current?.focus({ preventScroll: true })}
-      >
-        {total > 0
-          ? cards.map((render, index) => (
-              <Fragment key={index}>{render({ index, total, seen: seen.has(index) })}</Fragment>
-            ))
-          : !props.loading && <div className="empty-state">{ty.empty}</div>}
+      <div className="year-stage">
+        <div
+          className="year-scroll"
+          ref={scrollRef}
+          tabIndex={-1}
+          onScroll={markCurrent}
+          onKeyDown={onCardKeyDown}
+          onMouseDown={() => scrollRef.current?.focus({ preventScroll: true })}
+        >
+          {total > 0
+            ? cards.map(({ render }, index) => (
+                <Fragment key={index}>{render({ index, seen: seen.has(index) })}</Fragment>
+              ))
+            : !props.loading && <div className="empty-state">{ty.empty}</div>}
+        </div>
+        {total > 1 && (
+          <nav className="year-dots" aria-label={ty.cardsNav}>
+            {cards.map(({ label }, index) => (
+              <button
+                key={index}
+                type="button"
+                className={`year-dot ${index === current ? "is-current" : ""}`}
+                aria-label={label}
+                aria-current={index === current ? "step" : undefined}
+                onClick={() => goTo(index)}
+              >
+                <span className="year-dot-label">{label}</span>
+              </button>
+            ))}
+          </nav>
+        )}
       </div>
     </section>
   );

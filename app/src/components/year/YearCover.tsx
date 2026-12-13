@@ -5,8 +5,8 @@
 import { useMemo } from "react";
 import { formatMonthDay, monthName, useLanguage } from "../../i18n";
 import { formatDuration } from "../stats/statsFormat";
-import { YearCard, type CardProps } from "./YearFrame";
-import { heatColumns, monthStarts, sexagenaryName } from "./yearLayout";
+import { YearCard, YearSeal, type CardProps } from "./YearFrame";
+import { heatColumns, monthStarts } from "./yearLayout";
 
 export function CoverCard({
   y,
@@ -29,10 +29,7 @@ export function CoverCard({
           <div className="year-cover-title">{ty.coverTitle}</div>
         </div>
         <div className="year-cover-side">
-          {/* Shown by the Lantai themes only (styles/year.css). */}
-          <div className="year-seal" aria-hidden>
-            {sexagenaryName(y.year, ty.stems, ty.branches)}
-          </div>
+          <YearSeal year={y.year} />
           {headline && <p className="year-cover-headline">{headline}</p>}
           <div className="year-cover-coverage">
             {y.dataSince && <span>{ty.dataSince(formatMonthDay(lang, y.dataSince))}</span>}

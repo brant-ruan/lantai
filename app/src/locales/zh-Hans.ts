@@ -814,10 +814,10 @@ export const zhHans = {
   year: {
     title: "年度回顾",
     close: "关闭年度回顾",
+    cardsNav: "卡片",
     yearLabel: "年份",
     loading: "正在加载…",
     empty: "还没有记录到任何活动。先扫描以载入会话。",
-    folio: (i, n) => `${i} / ${n}`,
     coverTitle: "年度回顾",
     dataSince: (date) => `数据始于 ${date}`,
     asOf: (date) => `截至 ${date}`,

@@ -1,21 +1,20 @@
 // The frame every year-in-review card shares: a solid tone, a running head (the card's number,
-// its label and a fine rule), the content at one fixed top, and a folio. Also the pieces several
-// cards use: a numeral that counts up, a sentence with its numbers set apart, the narrative
-// placeholder and the button back to the cover.
+// its label and a fine rule) and the content at one fixed top. Also the pieces several
+// cards use: a numeral that counts up, a sentence with its numbers set apart, the seal with the
+// year's name, the narrative placeholder and the button back to the cover.
 
 import type { ReactNode } from "react";
 import { useCountUp } from "../../hooks/useCountUp";
 import { useLanguage } from "../../i18n";
 import type { YearStats } from "../../types";
 import { formatInt } from "../stats/statsFormat";
-import { templateParts } from "./yearLayout";
+import { sexagenaryName, templateParts } from "./yearLayout";
 
 export type CardTone = "deep" | "light" | "lightest";
 
 /** Where a card sits in the page; passed to every card. */
 export interface CardPlace {
   index: number;
-  total: number;
   seen: boolean;
 }
 
@@ -32,7 +31,6 @@ export function YearCard(props: CardPlace & {
   className?: string;
   children: ReactNode;
 }) {
-  const { t } = useLanguage();
   return (
     <section
       className={`year-card year-card--${props.tone} ${props.seen ? "is-seen" : ""} ${props.className ?? ""}`}
@@ -43,7 +41,6 @@ export function YearCard(props: CardPlace & {
         <span className="year-head-rule" aria-hidden />
       </header>
       <div className={`year-card-inner ${props.wide ? "is-wide" : ""}`}>{props.children}</div>
-      <div className="year-folio">{t.year.folio(props.index + 1, props.total)}</div>
     </section>
   );
 }
@@ -90,5 +87,18 @@ export function BackToStart({ onClick }: { onClick: () => void }) {
     <button type="button" className="btn btn-ghost btn-xs year-back-to-start" onClick={onClick}>
       ↑ {ty.backToStart}
     </button>
+  );
+}
+
+/** The cinnabar seal with the year's sexagenary name, in every theme; nothing in a language
+ *  whose locale has no stems and branches. */
+export function YearSeal({ year }: { year: number }) {
+  const ty = useLanguage().t.year;
+  const name = sexagenaryName(year, ty.stems, ty.branches);
+  if (!name) return null;
+  return (
+    <div className="year-seal" aria-hidden>
+      {name}
+    </div>
   );
 }

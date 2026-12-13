@@ -1212,11 +1212,24 @@ entries. A phase is judged from what the months' sections say, not from time spe
 **The essence** of a key project is one sentence on what the project became over the year, from
 where it started to where it ended, drawn from its step-1 summary.
 
-**The motto** is one sentence (at most 40 Chinese characters or 25 English words) that draws on
-the year's overall shape (laying foundations, seeing a hard problem through, building from
-nothing), may use an image, names no specific item and no number, and looks ahead without
-setting tasks. No clichés of the "onwards and upwards" kind, no empty praise, no quotations
-attributed to anyone (they are easily misattributed).
+**The motto** is the year's epigraph, written as verse rather than as a slogan, in the report's
+language. It draws on the year's overall shape (laying foundations, seeing a hard problem
+through, building from nothing) and carries it in one concrete image (the seasons, weather,
+water and stone, growing things, craft, building) that fits what the material shows, rather
+than in abstract words.
+
+- **Chinese:** set like a couplet or a line of classical verse: two clauses of equal length,
+  five or seven characters each at best, parallel in structure and meaning (noun against noun,
+  verb against verb), the first ending on an oblique tone and the second on a level one where
+  possible; common characters, readable at a glance, no piled-up allusions. The page sets each
+  clause as one column.
+- **English:** in the spirit of English poetry: one or two lines with a clear cadence (a
+  loosely iambic line reads well), plain concrete words, at most 25 words, two lines joined by
+  a comma or semicolon on one line.
+
+In both it names no project, tool, technical term or number and looks ahead without setting
+tasks. It is the model's own line: no known line of poetry, no quotation attributed to anyone
+(easily misattributed), no clichés of the "onwards and upwards" kind and no empty praise.
 
 **Checks** by the program (`yearly/checks.rs`): levels come from the fixed set and stay within
 their limits (at most four key projects, five milestones each; extra key projects become other
@@ -1307,8 +1320,8 @@ finish (one per project reviewed, one for writing the year) with the count besid
 chapter) opens the monthly report it cites, scrolled to the project's section.
 
 **Cards**, in this order, one per screen with scroll snapping. The page is set like a volume:
-each card has a running head (its number, its label, a fine rule) and a folio, and the cards
-read as its chapters.
+each card has a running head (its number, its label, a fine rule), and the cards read as its
+chapters.
 
 1. **Cover:** the year in very large numerals, the headline (narrative) beside it, "data
    since", "as of" and the active days, and the whole year's heat map across the foot of the
@@ -1353,8 +1366,8 @@ read as its chapters.
     motto's last character (narrative), and over the paragraph an orchid in a few ink strokes
     (the orchid of the Chinese name; leaves in the card's text colour, flowers lighter, their
     hearts in the accent), a drawing rather than a texture, so the page is not left bare; without a narrative, the year's numbers in one
-    sentence. Lantai themes set the seal at the motto's foot, as on calligraphy; other themes
-    an accent mark over the paragraph. At the foot, under a fine rule, a colophon line as a
+    sentence. A Chinese page sets the seal at the motto's foot, as on calligraphy (over the
+    paragraph without a motto); an English one an accent mark over the paragraph. At the foot, under a fine rule, a colophon line as a
     book's last page has: the year, how many monthly reports the review was written from, by
     which model, and at its end two quiet actions, "Another motto" and "Back to the start"
     (which returns to the cover).
@@ -1368,7 +1381,7 @@ title, and items that cross projects (achievements, chapters, foundations) list 
 they cite.
 
 **Layout:** a wide editorial grid, asymmetric where a card has one strong element (the year,
-the hours, the lead, a project's name). Running heads, labels and folios stay at fixed places
+the hours, the lead, a project's name). Running heads and labels stay at fixed places
 from card to card, however long each card is.
 
 **Look:** substantial through type, scale and space: the theme's `--heading-font`; display
@@ -1381,14 +1394,20 @@ from the theme's own variables with `color-mix()` (`--text`, `--bg`, `--surface`
 Projects keep their series colours wherever they appear (months, spines); the chapters are
 shades of one hue from the text to the accent, so they never read as projects. Heat maps and
 the day's ring use shades of the card's text colour, the busiest day ringed in the theme's
-calendar highlight (`--cal-select`). Lantai themes add a cinnabar seal with the year's
-sexagenary name. Motion is slow and steady (600–900 ms, eased, nothing bounces or flashes),
+calendar highlight (`--cal-select`). A Chinese page adds a cinnabar seal with the year's
+sexagenary name, in every theme; the locale decides (an empty cycle stamps none). Motion is slow and steady (600–900 ms, eased, nothing bounces or flashes),
 numbers count up once, and with reduced motion everything is still.
 
 **Keys:** scrolling moves between cards; View → Next Card / Previous Card (Cmd+] / Cmd+[),
 enabled only while the page is open, keep the rule that shortcuts live on the menu. The arrow
 keys also step one card on the focused card area (Up and Left back, Down and Right on): plain
 arrows cannot be menu accelerators.
+
+**Dots:** a column of small dots at the page's right edge, one per card, on a small solid
+capsule so it reads on deep and light cards alike. The current card's dot is longer and in the
+accent; hovering a dot shows its card's name (a key project's own name), and clicking jumps to
+that card (smoothly to a neighbour, at once further away). Cards carry no folio: the running
+head already numbers them.
 
 **Copy as Markdown** gives the display form of the narrative (title, stats line, sections),
 anchors turned into month references that name their project (`[#M2026-04.P3]` becomes
