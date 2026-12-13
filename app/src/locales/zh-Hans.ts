@@ -909,7 +909,7 @@ export const zhHans = {
     closingSentence: (c) =>
       `${c.year} 年，${c.days} 天里工作了 ${c.hours} 小时，涉及 ${c.projects} 个项目、${c.sessions} 个会话。`,
     backToStart: "回到开头",
-    archiveCount: () => "项留给明年",
+    archiveCount: () => "项基础沉淀入册",
     colophonFrom: (months) => `据 ${months} 份月报写成`,
     notice: (year) => `${year} 年的年度回顾已经可以查看了。`,
     noticeOpen: "打开",

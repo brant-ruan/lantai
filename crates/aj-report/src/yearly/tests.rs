@@ -268,10 +268,14 @@ fn another_motto_changes_only_the_motto() {
             .replace("Level floors first.", "A second floor on a level first.")
     );
     let prompt = engine.prompts.lock().unwrap().last().unwrap().clone();
-    assert!(prompt.contains("\"Level floors first.\""));
+    assert!(prompt.contains("- Level floors first.\n"));
     assert!(!prompt.contains("[#M2026"), "anchors are not sent");
     // The manifest is inherited, so the review is still current.
     assert!(staleness(&store, Year::new(2026)).unwrap().is_none());
+    // Asking again lists every earlier motto, oldest first and each once, not only the last.
+    another_motto(&mut store, &engine, Year::new(2026), None, &mut |_| {}).unwrap();
+    let prompt = engine.prompts.lock().unwrap().last().unwrap().clone();
+    assert!(prompt.contains("- Level floors first.\n- A second floor on a level first.\n\n"));
 }
 
 #[test]
