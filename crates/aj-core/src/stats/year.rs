@@ -11,8 +11,8 @@ use chrono::{DateTime, Datelike, Duration, NaiveDate, TimeZone, Utc};
 
 use super::tokens::{compute_token_stats, TokenStats};
 use super::{
-    build_agents, build_tools, canonical_files, pct, sum_daily_union_minutes, AgentAcc, AgentStat,
-    IntervalsByDay, ToolCategoryStat,
+    build_agents, build_tools, canonical_files, compute_hourly_rhythm, pct,
+    sum_daily_union_minutes, AgentAcc, AgentStat, IntervalsByDay, ToolCategoryStat,
 };
 
 /// How many projects get their own colour in the months chart; the rest are "other".
@@ -41,6 +41,14 @@ pub struct YearStats {
     pub days: Vec<(NaiveDate, i64)>,
     pub longest_run: Option<YearRun>,
     pub busiest_day: Option<(NaiveDate, i64)>,
+    /// Active minutes in each local hour of the day, 0 to 23.
+    pub hours: Vec<i64>,
+    /// The hour with the most active time.
+    pub peak_hour: Option<u8>,
+    /// Share of active time between 22:00 and 06:00.
+    pub late_night_pct: f64,
+    /// Active minutes per weekday, Monday first.
+    pub weekdays: Vec<i64>,
     /// The projects the months chart names, largest first (at most four).
     pub top_projects: Vec<(i64, String)>,
     /// January to December.
@@ -89,6 +97,8 @@ pub struct YearProject {
     pub last_date: NaiveDate,
     /// The months (1 to 12) with activity.
     pub months: Vec<u32>,
+    /// Active minutes in each month, January to December.
+    pub month_minutes: Vec<i64>,
 }
 
 /// Years with at least one included slice, oldest first, from the store's active dates.
@@ -140,6 +150,7 @@ pub fn load_year_stats<Tz: TimeZone>(
     Ok(compute_year_stats(
         year,
         today,
+        tz,
         &slices,
         &tools,
         &tokens,
@@ -158,10 +169,12 @@ struct ProjectAcc {
     sessions: BTreeSet<i64>,
 }
 
-/// Compute the year's numbers from rows already limited to the year.
-pub fn compute_year_stats(
+/// Compute the year's numbers from rows already limited to the year; `tz` places active time
+/// in the hours of the local day.
+pub fn compute_year_stats<Tz: TimeZone>(
     year: i32,
     today: NaiveDate,
+    tz: &Tz,
     slices: &[StatsSliceRow],
     tools: &[ProjectToolAggregateRow],
     token_rows: &[TokenAggregateRow],
@@ -225,6 +238,12 @@ pub fn compute_year_stats(
         .iter()
         .copied()
         .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0)));
+    let all_intervals: Vec<_> = all_by_day.values().flatten().copied().collect();
+    let (hourly, peak_hour, late_night_pct) = compute_hourly_rhythm(&all_intervals, tz);
+    let mut weekdays = vec![0i64; 7];
+    for (d, m) in &days {
+        weekdays[d.weekday().num_days_from_monday() as usize] += m;
+    }
 
     let mut lines: HashMap<i64, (u64, u64)> = HashMap::new();
     for row in tools {
@@ -241,7 +260,7 @@ pub fn compute_year_stats(
     let all_tools: Vec<_> = tools.iter().map(|r| r.tools.clone()).collect();
     let (total_tool_calls, lines_added, lines_removed, tool_cats) = build_tools(&all_tools);
 
-    let projects = build_projects(project_accs, &lines);
+    let projects = build_projects(year, project_accs, &lines);
     let top_projects: Vec<(i64, String)> = projects
         .iter()
         .take(TOP_PROJECTS)
@@ -277,6 +296,10 @@ pub fn compute_year_stats(
         projects_created,
         longest_run: longest_run(&days),
         busiest_day,
+        hours: hourly.iter().map(|b| b.active_minutes).collect(),
+        peak_hour,
+        late_night_pct,
+        weekdays,
         days,
         top_projects,
         months,
@@ -290,6 +313,7 @@ pub fn compute_year_stats(
 }
 
 fn build_projects(
+    year: i32,
     accs: HashMap<i64, ProjectAcc>,
     lines: &HashMap<i64, (u64, u64)>,
 ) -> Vec<YearProject> {
@@ -300,8 +324,12 @@ fn build_projects(
             let last_date = *acc.by_day.keys().next_back()?;
             let months: BTreeSet<u32> = acc.by_day.keys().map(|d| d.month()).collect();
             let (lines_added, lines_removed) = lines.get(&project_id).copied().unwrap_or_default();
+            let month_minutes = (1..=12)
+                .map(|month| minutes_in_month(&acc.by_day, year, month))
+                .collect();
             Some(YearProject {
                 project_id,
+                month_minutes,
                 active_minutes: sum_daily_union_minutes(&acc.by_day),
                 share_pct: 0.0,
                 active_days: acc.by_day.len() as u64,
@@ -355,20 +383,23 @@ fn projects_by_day(
     out
 }
 
+/// Union minutes of the days of `by_day` in one month of `year`.
+fn minutes_in_month(by_day: &IntervalsByDay, year: i32, month: u32) -> i64 {
+    let part: IntervalsByDay = by_day
+        .iter()
+        .filter(|(d, _)| d.year() == year && d.month() == month)
+        .map(|(d, iv)| (*d, iv.clone()))
+        .collect();
+    sum_daily_union_minutes(&part)
+}
+
 fn build_months(
     year: i32,
     all_by_day: &IntervalsByDay,
     top_by_day: &HashMap<i64, IntervalsByDay>,
     top_projects: &[(i64, String)],
 ) -> Vec<YearMonth> {
-    let in_month = |by_day: &IntervalsByDay, month: u32| -> i64 {
-        let part: IntervalsByDay = by_day
-            .iter()
-            .filter(|(d, _)| d.year() == year && d.month() == month)
-            .map(|(d, iv)| (*d, iv.clone()))
-            .collect();
-        sum_daily_union_minutes(&part)
-    };
+    let in_month = |by_day: &IntervalsByDay, month: u32| minutes_in_month(by_day, year, month);
     (1..=12)
         .map(|month| {
             let active_minutes = in_month(all_by_day, month);
@@ -523,7 +554,7 @@ mod tests {
             edits(Some(2), 10, 1),
             edits(None, 3, 0),
         ];
-        let y = compute_year_stats(2026, d("2026-12-12"), &slices, &tools, &[], 2);
+        let y = compute_year_stats(2026, d("2026-12-12"), &Utc, &slices, &tools, &[], 2);
 
         assert_eq!(y.data_since, Some(d("2026-03-01")));
         assert_eq!(y.as_of, Some(d("2026-12-12")));
@@ -564,6 +595,18 @@ mod tests {
         assert_eq!(march.other_minutes, 0);
         assert_eq!(y.months[6].top_minutes, [120, 0]);
         assert_eq!(y.months.len(), 12);
+
+        // Every interval falls in the 09:00 and 10:00 hours (UTC here).
+        assert_eq!(y.hours.len(), 24);
+        assert_eq!(y.hours[9], 60 + 20 + 10 + 60);
+        assert_eq!(y.hours[10], 60);
+        assert_eq!(y.peak_hour, Some(9));
+        assert_eq!(y.late_night_pct, 0.0);
+        // 03-01 is a Sunday, 03-02 a Monday, 03-03 a Tuesday, 07-10 a Friday.
+        assert_eq!(y.weekdays, [20, 10, 0, 0, 120, 0, 60]);
+        assert_eq!(beta.month_minutes[2], 30);
+        assert_eq!(beta.month_minutes[6], 120);
+        assert_eq!(beta.month_minutes.iter().sum::<i64>(), 150);
     }
 
     #[test]
@@ -594,7 +637,7 @@ mod tests {
                 },
             },
         ];
-        let y = compute_year_stats(2025, d("2026-01-05"), &[], &[], &tokens, 0);
+        let y = compute_year_stats(2025, d("2026-01-05"), &Utc, &[], &[], &tokens, 0);
         assert_eq!(y.as_of, None);
         assert_eq!(y.data_since, None);
         assert_eq!(y.models_used, 1);

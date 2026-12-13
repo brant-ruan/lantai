@@ -1265,6 +1265,8 @@ export interface YearProject {
   firstDate: string;
   lastDate: string;
   months: number[];
+  /** Active minutes in each month, January first. */
+  monthMinutes: number[];
 }
 
 /** The year in numbers (`aj_core::stats::YearStats`). */
@@ -1285,6 +1287,13 @@ export interface YearStats {
   days: YearDay[];
   longestRun: { days: number; start: string; end: string } | null;
   busiestDay: YearDay | null;
+  /** Active minutes in each local hour, 0 to 23. */
+  hours: number[];
+  peakHour: number | null;
+  /** Share of active time between 22:00 and 06:00. */
+  lateNightPct: number;
+  /** Active minutes per weekday, Monday first. */
+  weekdays: number[];
   topProjects: { projectId: number; name: string }[];
   months: YearMonth[];
   projects: YearProject[];

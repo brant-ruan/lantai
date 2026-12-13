@@ -1131,7 +1131,15 @@ one card listing every project's numbers in place of the project cards.
   date and the months it was active in (these also feed the narrative as signals);
 - agents by share of active time, the five tool categories by share of calls, tokens in total
   with the cache hit rate and the number of models used (tokens only, no cost estimates, as on
-  the statistics page).
+  the statistics page);
+- active minutes per local hour of the day (the interval union split at hour boundaries, as the
+  statistics page's 24-hour rhythm), the peak hour and the late-night share (22:00 to 06:00),
+  and active minutes per weekday;
+- per project, its active minutes in each month (the portrait's bars).
+
+What the page says about these numbers in words is computed by the page from them and never by a
+model: the year's hours as eight-hour working days, the average per active day, and the
+working window (the nine consecutive hours of the day holding the most time) with its share.
 
 ### The narrative
 
@@ -1143,7 +1151,7 @@ no anchor. Months with activity but no monthly report are listed as
 as monthly reports do for weeks. A month counts only if the monthly view lists it, that is if it
 has an active week of its own (`month_overviews`; a week belongs to the month of its Thursday):
 a month whose only work falls in the next month's first week has nothing a report could be
-written from, so it is neither listed nor given a chronicle line.
+written from, so it is neither listed nor given a chapter.
 
 **Weighing.** The narrative must not summarize everything evenly. Two levels are judged, from
 the signals and from what the material says:
@@ -1172,11 +1180,11 @@ effort, a stated first), never an invented one.
    month range and anchors, a one-line summary, and candidates for "foundations" (things built
    this year that the next can rely on: a system, a settled design, a tool, a way of working).
 2. **One request for the year** (the user's yearly prompt plus `yearly_rules`): from every
-   project's step-1 result and the year's numbers, the final project levels and order, the year's
-   achievements (milestones and memorable items across projects, five to eight, in date order),
-   a chronicle with one line per month on what was achieved that month, the key projects'
-   milestones, one line per other project, the foundations, a closing paragraph and the year's
-   motto. It is returned as JSON too, so the program checks it before anything is written and
+   project's step-1 result and the year's numbers, the final project levels and order, the
+   year's **headline**, the year's achievements (milestones and memorable items across projects,
+   five to eight, in date order, one of them marked as the **lead**), the year's **chapters**,
+   each key project's **essence** and milestones, one line per other project, the foundations,
+   a closing paragraph and the year's motto. It is returned as JSON too, so the program checks it before anything is written and
    writes the Markdown itself (`yearly/narrative.rs`).
 
 A reply that cannot be read as JSON is asked for once more with the reason; a project whose
@@ -1188,6 +1196,22 @@ never as "started" or "in progress"; nothing about what is unfinished, and no pl
 "Describe, don't judge progress" still holds everywhere except the closing paragraph and the
 motto, which may say what the year amounted to, built only on what the material shows.
 
+**The headline** is one plain sentence (at most 30 Chinese characters or 20 English words) that
+says what the year was, factually: it may name a project and a result, it uses no image and no
+number, and it is not the motto (which is figurative and names nothing).
+
+**The lead** is the one achievement that weighed most in the year (a change of state that the
+most work led up to), shown first and largest; the others keep date order.
+
+**Chapters** divide the year into two to four consecutive phases, each a span of months with a
+short name (two to four Chinese characters or one to three English words, naming what the phase
+did: "Tearing down", "Laying the frame"), one or two sentences on what it achieved, and anchors.
+They replace the chronicle's line per month: a year reads as a few movements, not twelve
+entries. A phase is judged from what the months' sections say, not from time spent.
+
+**The essence** of a key project is one sentence on what the project became over the year, from
+where it started to where it ended, drawn from its step-1 summary.
+
 **The motto** is one sentence (at most 40 Chinese characters or 25 English words) that draws on
 the year's overall shape (laying foundations, seeing a hard problem through, building from
 nothing), may use an image, names no specific item and no number, and looks ahead without
@@ -1197,15 +1221,16 @@ attributed to anyone (they are easily misattributed).
 **Checks** by the program (`yearly/checks.rs`): levels come from the fixed set and stay within
 their limits (at most four key projects, five milestones each; extra key projects become other
 projects, a key project without milestones becomes another project with its line); unknown
-projects and repeated ones are dropped; anchors are valid; every month of the chronicle that has
-no monthly report gets the program's own line ("no monthly report yet") instead of the model's,
-and a month with a report but no line from the model is left out; the title and stats lines are
+projects and repeated ones are dropped; anchors are valid; at most one achievement is the lead
+(none marked: the first milestone, else the first item); chapters are kept only if their months
+are months of the year, in order and not overlapping (at most four; one that breaks the order
+is dropped), and a chapter's anchors must fall within its months; the title and stats lines are
 the program's. The time after an item (`(Apr)`, `(Jan–Feb)`) is written by the program from the
 item's valid anchors, so an item without one has no time.
 
 **Anchors** point to a project's section in a monthly report: `[#M2026-04.P3]` (month, project
 ID), so renaming a project does not break them. The valid set for a project section is that
-project's months with a section; for the cross-project parts (achievements, chronicle,
+project's months with a section; for the cross-project parts (achievements, chapters,
 foundations) it is the union. They open the monthly report at the project. `anchors.rs` handles
 them beside slice anchors.
 
@@ -1220,12 +1245,16 @@ them beside slice anchors.
   ```text
   # 2026 · Year in review                (program)
   > 941 h · 231 days · 4 projects         (program)
+  From a pile of settlement scripts to a core anyone can use.      (headline)
   ## Achievements
   - [milestone] Multi-currency settlement switched over; old scripts retired (Apr) [#M2026-04.P3]
-  ## Chronicle
-  - Jan: …
+  - [milestone] …                         (the lead first, then date order)
+  ## Chapters
+  - **Tearing down** (Feb–Apr): … [#M2026-03.P3]
   ## <key project>
-  - Milestone (Jan–Feb): … [#M2026-01.P3]
+  > 312 h · 131 days · Feb–Dec           (program)
+  What the project became this year.     (essence)
+  - [milestone] … (Jan–Feb) [#M2026-01.P3]
   ## <other project>
   - One line (Mar) [#M2026-03.P5]
   ## Foundations
@@ -1235,12 +1264,15 @@ them beside slice anchors.
   > Motto.
   ```
 
-  Fixed sections are told from project sections by their place: achievements and chronicle
-  first, foundations and closing last; all four are written even when empty. A key project's
-  section starts with the program's stats line (time, active days and its span of months, from
-  `YearStats`); another project's has no stats line and a single item. Item level marks are the
-  localized `[milestone]` / `[memorable]` from `locale.toml`, parsed by the program
-  (`yearly::read`); yearly reports never pass through `structure::strip_marks`.
+  Fixed sections are told from project sections by their place: achievements and chapters
+  first, foundations and closing last; all four are written even when empty. The headline is the
+  plain line under the stats line. A chapter's span is written with the locale's month names
+  and read back through them. A key project's section starts with the program's stats line
+  (time, active days and its span of months, from `YearStats`) and its essence, and its
+  milestones carry level marks as achievements do; another project's has no stats line and a
+  single item. Item level marks are the localized `[milestone]` / `[memorable]` from
+  `locale.toml`, parsed by the program (`yearly::read`); yearly reports never pass through
+  `structure::strip_marks`.
 - **Manifest:** per project, the hashes of the monthly sections read, the level given, the engine
   and the step-1 result (the material step 2 read); for the year, the prompt and language.
 - **Staleness:** a monthly section added or changed, a project gone, or the prompt changed (the
@@ -1272,45 +1304,72 @@ reports; Copy as Markdown; Generate, or Update with Regenerate under its menu. S
 first shows the number of requests and the active months without a monthly report, with Start
 and Cancel; while it runs, the header shows its current step, a ring that fills as steps
 finish (one per project reviewed, one for writing the year) with the count beside it, and Stop. Each item's time (and each
-chronicle month) opens the monthly report it cites, scrolled to the project's section.
+chapter) opens the monthly report it cites, scrolled to the project's section.
 
-**Cards**, in this order, one per screen with scroll snapping:
+**Cards**, in this order, one per screen with scroll snapping. The page is set like a volume:
+each card has a running head (its number, its label, a fine rule) and a folio, and the cards
+read as its chapters.
 
-1. Cover: the year, "data since", "as of".
-2. Overview: active time, active days, sessions, turns, changed files, lines added and removed.
-3. Achievements (narrative), each with the projects it cites under it (read from its month
-   anchors, so the text itself names no project).
-4. The year's rhythm: heat map, longest run, busiest day (opens that day), busiest month, months
-   stacked by project.
-5. Agents and models: agents, ways of working (tool categories), tokens, cache hit rate.
-6. Chronicle (narrative), each month's line with the projects it cites under it, as for
-   achievements.
-7. One card per key project (narrative), with its time, active days and months.
-8. Other projects (narrative).
-9. Foundations (narrative), each with the projects it cites under it.
-10. Closing: paragraph and motto with "Another one" (narrative); without a narrative, the year's
-    numbers in one sentence. A "Back to the start" button returns to the cover.
+1. **Cover:** the year in very large numerals, the headline (narrative) beside it, "data
+   since", "as of" and the active days, and the whole year's heat map across the foot of the
+   card as its picture (the busiest day ringed, and opening that day; days before the data
+   starts are empty outlines).
+2. **Weight:** the year's active hours as one very large figure, then said in words: as
+   eight-hour working days spread over the active days, the average per active day and the
+   longest run, the sessions, turns and changed files; lines written and deleted as a balance
+   bar with the net.
+3. **Front page** (narrative): the lead achievement as a headline with its month and project,
+   the others below in columns, each with its mark, month and the projects it cites.
+4. **Chapters:** the months stacked by project (top four and other) under a band of the year's
+   chapters (narrative), each chapter a solid block over its months with its number, span and
+   name, and its sentences below it with the projects they cite. Months before the data starts
+   are an outline; an active month without a monthly report is marked under its bar, and each
+   month's hours are written on top of it. Without a narrative the months stand alone, led by
+   the busiest month and how many months had activity.
+5. **The day:** a 24-hour ring of active time (shades of the card's text colour, the peak hour
+   in its centre), the working window and its share, the late-night share, active time per
+   weekday, and the busiest day.
+6. **Agents and models:** agents, ways of working (tool categories), tokens, cache hit rate.
+7. **One portrait per key project** (narrative): the project's name very large, its essence,
+   its time, active days, span and share of the year; its own minutes per month as bars across
+   the year with its milestones pinned under their months; its first memorable item set large
+   beside the name (in the card's text, never in quotation marks: it is the review's sentence,
+   not the user's words).
+8. **Other projects** (narrative).
+9. **Into the archive** (narrative): the foundations as books on a shelf, each a solid spine in
+   a project colour with its name (set vertically in Chinese, horizontally in English) and the
+   project's name, the descriptions below the shelf in the same order, and how many there are.
+10. **Colophon:** the closing paragraph and, beside it, the motto set large (vertically in
+    Chinese), with "Another one" (narrative); without a narrative, the year's numbers in one
+    sentence. Lantai themes add the seal; other themes an accent mark. The year, how many
+    monthly reports the review was written from, and "Back to the start", which returns to the
+    cover.
+
+Without the narrative, cards 3, 7, 8 and 9 are placeholders that offer to generate it, the
+cover has no headline, and one card listing every project's numbers stands in place of the
+portraits.
 
 Every narrative item says which project it belongs to: a project's own card names it in its
-title, and items that cross projects (achievements, chronicle lines, foundations) list the
-projects they cite.
+title, and items that cross projects (achievements, chapters, foundations) list the projects
+they cite.
 
-**Layout:** cards with a section label start at one fixed height, so labels and titles stay in
-place from card to card however long each card is; the cover and the closing are centred.
+**Layout:** a wide editorial grid, asymmetric where a card has one strong element (the year,
+the hours, the lead, a project's name). Running heads, labels and folios stay at fixed places
+from card to card, however long each card is.
 
-**Look:** substantial through type and space: the theme's `--heading-font`, large numerals, fine
-rules, a folio on each card ("3 / 10"); running text is justified, display lines (the motto,
-the closing sentence) balanced. Every card is a solid colour; the cards move from dark to
-light: the number cards (1–5) are deep, the narrative from the chronicle on is light, the closing
-is the lightest with an accent mark. The colours are mixed from the theme's own variables with
-`color-mix()` (`--text`, `--bg`, `--surface`, `--accent`, `--series-*`), so every theme works
-without new tokens and no texture or gradient is added. The heat map uses shades of the card's
-text colour, the busiest day ringed in the theme's calendar highlight (`--cal-select`, which
-stands out on deep cards where the accent does not); days before the data starts are empty
-outlines.
-Lantai themes add a cinnabar seal with the year's sexagenary name on the cover. Motion is slow and
-steady (600–900 ms, eased, nothing bounces or flashes), numbers count up once, and with reduced
-motion everything is still.
+**Look:** substantial through type, scale and space: the theme's `--heading-font`; display
+numerals and names far larger than the text around them; fine rules and a few heavy ones
+(the front page's rule under the lead, the shelf); running text justified, display lines (the
+headline, the motto, the closing sentence) balanced. Every card is a solid colour; the number
+cards are deep and the narrative cards light, the closing the lightest. The colours are mixed
+from the theme's own variables with `color-mix()` (`--text`, `--bg`, `--surface`, `--accent`,
+`--series-*`), so every theme works without new tokens and no texture or gradient is added.
+Projects keep their series colours wherever they appear (months, spines); the chapters are
+shades of one hue from the text to the accent, so they never read as projects. Heat maps and
+the day's ring use shades of the card's text colour, the busiest day ringed in the theme's
+calendar highlight (`--cal-select`). Lantai themes add a cinnabar seal with the year's
+sexagenary name. Motion is slow and steady (600–900 ms, eased, nothing bounces or flashes),
+numbers count up once, and with reduced motion everything is still.
 
 **Keys:** scrolling moves between cards; View → Next Card / Previous Card (Cmd+] / Cmd+[),
 enabled only while the page is open, keep the rule that shortcuts live on the menu. The arrow

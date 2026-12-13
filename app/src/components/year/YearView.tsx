@@ -20,14 +20,11 @@ import { prefersReducedMotion } from "../../hooks/useCountUp";
 import type { YearJob } from "../../hooks/useYearView";
 import { formatMonthDay, useLanguage } from "../../i18n";
 import type { YearNarrativeState, YearStats, YearsResponse } from "../../types";
-import {
-  AgentsCard,
-  ClosingCard,
-  CoverCard,
-  OverviewCard,
-  PlaceholderCard,
-  ProjectsCard,
-} from "./YearCards";
+import { CoverCard } from "./YearCover";
+import { DayCard } from "./YearDay";
+import { PlaceholderCard } from "./YearFrame";
+import { MonthsCard } from "./YearMonths";
+import { AgentsCard, ClosingCard, ProjectsCard, WeightCard } from "./YearNumbers";
 import {
   AchievementsCard,
   ChronicleCard,
@@ -37,7 +34,6 @@ import {
   OtherProjectsCard,
   type OpenAnchor,
 } from "./YearNarrative";
-import { RhythmCard } from "./YearRhythm";
 import { cardKeyStep } from "./yearLayout";
 
 interface YearViewProps {
@@ -86,8 +82,8 @@ export function YearView(props: YearViewProps) {
     // Narrative items cite projects by ID; their names come from the year's numbers.
     const projectNames = new Map(data.projects.map((pr) => [pr.projectId, pr.name]));
     const others = story?.projects.filter((p) => !p.key) ?? [];
-    cards.push((p) => <CoverCard y={data} {...p} />);
-    cards.push((p) => <OverviewCard y={data} {...p} />);
+    cards.push((p) => <CoverCard y={data} headline={null} onOpenDay={props.onOpenDay} {...p} />);
+    cards.push((p) => <WeightCard y={data} {...p} />);
     cards.push((p) =>
       story && story.achievements.length > 0 ? (
         <AchievementsCard
@@ -100,7 +96,10 @@ export function YearView(props: YearViewProps) {
         <PlaceholderCard {...p} tone="deep" label={ty.achievements} hint={ty.achievementsHint} />
       ),
     );
-    cards.push((p) => <RhythmCard y={data} {...p} onOpenDay={props.onOpenDay} />);
+    cards.push((p) => (
+      <MonthsCard y={data} unreported={props.narrative?.unreportedMonths ?? []} {...p} />
+    ));
+    cards.push((p) => <DayCard y={data} onOpenDay={props.onOpenDay} {...p} />);
     cards.push((p) => <AgentsCard y={data} {...p} />);
     cards.push((p) =>
       story && story.chronicle.length > 0 ? (

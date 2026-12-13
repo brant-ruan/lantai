@@ -1,6 +1,8 @@
 // Pure layout for the year in review: the heat map grid, the busiest month, the cover seal's
-// sexagenary name, whether the December/January notice shows, the closing's numbers, the
-// projects a narrative item cites, and which arrow keys step between cards.
+// sexagenary name, whether the December/January notice shows, the closing's numbers, what the
+// weight and day cards say about the numbers, the day ring's shape, sentence templates with
+// emphasised numbers, the projects a narrative item cites, and which arrow keys step between
+// cards.
 
 import { activityLevel, mondayOf, shiftDate } from "../../dates";
 import type { MonthAnchor, YearDay, YearMonth, YearStats } from "../../types";
@@ -65,6 +67,12 @@ export function busiestMonth(months: YearMonth[]): YearMonth | null {
   return best;
 }
 
+/** Minutes as hours for a sentence: whole hours from ten up, one decimal below. */
+export function sentenceHours(minutes: number): string {
+  const h = minutes / 60;
+  return h >= 10 ? String(Math.round(h)) : (Math.round(h * 10) / 10).toFixed(1);
+}
+
 /**
  * The year's sexagenary name (2026 → 丙午), from the ten stems and twelve branches as strings
  * (they live in the locale files, the only source files that hold Chinese).
@@ -111,6 +119,77 @@ export function closingNumbers(y: YearStats): ClosingNumbers {
 /** Active minutes as whole hours for the big numerals; under an hour, minutes. */
 export function bigDuration(minutes: number): { value: number; unit: "h" | "m" } {
   return minutes < 60 ? { value: minutes, unit: "m" } : { value: Math.round(minutes / 60), unit: "h" };
+}
+
+/** What the weight card says about the year's time: eight-hour working days and the average
+ *  hours per active day (one decimal). */
+export function weightFigures(y: Pick<YearStats, "activeMinutes" | "activeDays">): {
+  workdays: number;
+  perDay: number;
+} {
+  return {
+    workdays: Math.round(y.activeMinutes / 480),
+    perDay: y.activeDays > 0 ? Math.round((y.activeMinutes / 60 / y.activeDays) * 10) / 10 : 0,
+  };
+}
+
+/** The `span` consecutive hours of the day (wrapping past midnight) holding the most time:
+ *  its first hour, the hour it ends at, and its share in percent (whole). Ties go to the
+ *  earliest start. Null when there is no time at all. */
+export function workingWindow(
+  hours: number[],
+  span = 9,
+): { start: number; end: number; pct: number } | null {
+  const total = hours.reduce((a, b) => a + b, 0);
+  if (total === 0 || hours.length !== 24) return null;
+  let best = { start: 0, sum: -1 };
+  for (let start = 0; start < 24; start++) {
+    let sum = 0;
+    for (let i = 0; i < span; i++) sum += hours[(start + i) % 24];
+    if (sum > best.sum) best = { start, sum };
+  }
+  return { start: best.start, end: (best.start + span) % 24, pct: Math.round((best.sum / total) * 100) };
+}
+
+/** A sentence template split into text and placeholders: `"{0} days over {1}"` becomes
+ *  `[0, " days over ", 1]`, so a card can set the numbers apart from the words. */
+export function templateParts(template: string): Array<string | number> {
+  const out: Array<string | number> = [];
+  const re = /\{(\d+)\}/g;
+  let last = 0;
+  for (let m = re.exec(template); m; m = re.exec(template)) {
+    if (m.index > last) out.push(template.slice(last, m.index));
+    out.push(Number(m[1]));
+    last = m.index + m[0].length;
+  }
+  if (last < template.length) out.push(template.slice(last));
+  return out;
+}
+
+export interface RingWedge {
+  hour: number;
+  /** SVG path in a 200 × 200 box centred on 0, 0. */
+  d: string;
+  /** 0 to 1: the hour's time against the busiest hour's. */
+  weight: number;
+}
+
+/** The day ring: one wedge per hour, midnight at the top, clockwise, each reaching out from
+ *  the inner radius by its share of the busiest hour. */
+export function ringWedges(hours: number[], inner = 62, depth = 34): RingWedge[] {
+  const max = Math.max(1, ...hours);
+  const gap = 0.012;
+  const at = (r: number, a: number) => `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
+  return hours.map((m, hour) => {
+    const weight = m / max;
+    const a0 = (hour / 24) * 2 * Math.PI - Math.PI / 2 + gap;
+    const a1 = ((hour + 1) / 24) * 2 * Math.PI - Math.PI / 2 - gap;
+    const outer = inner + 2 + depth * weight;
+    const d =
+      `M${at(inner, a0)} L${at(outer, a0)} A${outer} ${outer} 0 0 1 ${at(outer, a1)} ` +
+      `L${at(inner, a1)} A${inner} ${inner} 0 0 0 ${at(inner, a0)}Z`;
+    return { hour, d, weight };
+  });
 }
 
 /** The names of the projects an item cites, each once, in the order it cites them. Projects
