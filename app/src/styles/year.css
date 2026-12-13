@@ -153,11 +153,11 @@
   color: var(--c-fg);
   overflow: hidden;
 }
-/* The number cards lighten a little, card by card. */
-.year-card--deep[data-card="1"] { --c-bg: color-mix(in srgb, var(--yr-deep) 96%, var(--yr-light)); }
-.year-card--deep[data-card="2"] { --c-bg: color-mix(in srgb, var(--yr-deep) 94%, var(--yr-light)); }
-.year-card--deep[data-card="4"] { --c-bg: color-mix(in srgb, var(--yr-deep) 92%, var(--yr-light)); }
-.year-card--deep[data-card="5"] { --c-bg: color-mix(in srgb, var(--yr-deep) 90%, var(--yr-light)); }
+/* The deep cards lighten a little, card by card after the cover. Keyed to the card, not its
+   position, so adding a card moves no shade. */
+.year-card--deep.year-weight { --c-bg: color-mix(in srgb, var(--yr-deep) 96%, var(--yr-light)); }
+.year-card--deep.year-day { --c-bg: color-mix(in srgb, var(--yr-deep) 93%, var(--yr-light)); }
+.year-card--deep.year-agents { --c-bg: color-mix(in srgb, var(--yr-deep) 90%, var(--yr-light)); }
 .year-card--light {
   --c-bg: var(--yr-light);
   --c-fg: var(--text);

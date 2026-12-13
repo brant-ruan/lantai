@@ -60,6 +60,12 @@ export function useYearView() {
     }
   }, []);
 
+  /** A refresh nobody awaits (after a job): its failure shows on the page instead of being
+   *  lost. */
+  const refreshQuietly = useCallback(() => {
+    refresh().catch((e) => setError(errorText(e)));
+  }, [refresh]);
+
   // A job started elsewhere (or before a reload) still shows; its steps arrive as events.
   useEffect(() => {
     const unlisteners: Array<() => void> = [];
@@ -80,7 +86,7 @@ export function useYearView() {
       api.onReportJobFinished((key) => {
         if (!YEAR_KEY.test(key)) return;
         setJob(null);
-        void refresh();
+        refreshQuietly();
       }),
     );
     void api.runningReportJobs().then((keys) => {
@@ -91,7 +97,7 @@ export function useYearView() {
       disposed = true;
       unlisteners.forEach((fn) => fn());
     };
-  }, [progressText, refresh]);
+  }, [progressText, refreshQuietly]);
 
   const run = useCallback(
     async (target: number, work: () => Promise<unknown>) => {
@@ -104,10 +110,10 @@ export function useYearView() {
         if (!text.includes("cancelled")) setError(text);
       } finally {
         setJob(null);
-        void refresh();
+        refreshQuietly();
       }
     },
-    [refresh],
+    [refreshQuietly],
   );
 
   /** Generate the selected year's narrative; `update` reviews only changed projects again. */
