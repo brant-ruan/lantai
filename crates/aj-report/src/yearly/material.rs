@@ -218,17 +218,21 @@ pub(crate) fn year_prompt(
 }
 
 /// Another motto for a finished review. `rules` is the fixed yearly rules; `review` the
-/// current review without its motto and anchors.
+/// current review without its motto and anchors; `earlier` the year's earlier mottos, oldest
+/// first, so the new one can move away from all of them rather than only the last.
 pub(crate) fn motto_prompt(
     rules: &str,
     json_language: &str,
     review: &str,
-    previous: &str,
+    earlier: &[String],
 ) -> String {
+    let list: String = earlier
+        .iter()
+        .map(|m| format!("- {}\n", m.trim()))
+        .collect();
     format!(
-        "{INTERNAL_TASK_FINGERPRINT}\n{}\n\nThis request asks only for a new motto for the finished year in review below, following the rules for the motto above. It must differ clearly from the previous motto: \"{}\". Return only a JSON object: {{\"motto\": \"...\"}}\n{json_language}\n\nYear in review:\n\n{}\n",
+        "{INTERNAL_TASK_FINGERPRINT}\n{}\n\nThis request asks only for a new motto for the finished year in review below, following the rules for the motto above. The reader asked for another one, so it must be a real change, not a variation. Earlier mottos for this year, oldest first:\n{list}\nThe new motto must differ from every one of them: take another image (another of the image families in the motto rules), open with another word or character, use other key words, and in Chinese use another clause length than the latest one. Return only a JSON object: {{\"motto\": \"...\"}}\n{json_language}\n\nYear in review:\n\n{}\n",
         rules.trim(),
-        previous.trim(),
         review.trim()
     )
 }

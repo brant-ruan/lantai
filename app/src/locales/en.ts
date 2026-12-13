@@ -954,7 +954,7 @@ export const en = {
     closingSentence: (c: { year: number; hours: number; days: number; projects: number; sessions: number }) =>
       `In ${c.year}, ${plural(c.hours, "hour", "hours")} of work over ${plural(c.days, "day", "days")}, across ${plural(c.projects, "project", "projects")} and ${plural(c.sessions, "session", "sessions")}.`,
     backToStart: "Back to the start",
-    archiveCount: (n: number): string => (n === 1 ? "foundation carried into next year" : "foundations carried into next year"),
+    archiveCount: (n: number): string => (n === 1 ? "foundation laid this year" : "foundations laid this year"),
     colophonFrom: (months: number) => `Written from ${plural(months, "monthly report", "monthly reports")}`,
     notice: (year: number) => `Your ${year} in review is ready.`,
     noticeOpen: "Open",

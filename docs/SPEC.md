@@ -1219,8 +1219,8 @@ water and stone, growing things, craft, building) that fits what the material sh
 than in abstract words.
 
 - **Chinese:** set like a couplet or a line of classical verse: two clauses of equal length,
-  five or seven characters each at best, parallel in structure and meaning (noun against noun,
-  verb against verb), the first ending on an oblique tone and the second on a level one where
+  of any length that carries the image (four, five, six, seven characters or a longer couplet),
+  parallel in structure and meaning (noun against noun, verb against verb), the first ending on an oblique tone and the second on a level one where
   possible; common characters, readable at a glance, no piled-up allusions. The page sets each
   clause as one column.
 - **English:** in the spirit of English poetry: one or two lines with a clear cadence (a
@@ -1294,8 +1294,10 @@ them beside slice anchors.
   reports.
 - **Update** redoes step 1 for changed and new projects only, reuses the manifest's step-1
   results for the rest, and always redoes step 2 (one request). **Regenerate** redoes everything.
-  **Another motto** sends `yearly_rules` with the current version without its motto and anchors
-  and asks for a new one (one short request); the result is a new version that differs only in
+  **Another motto** sends `yearly_rules` with the current version without its motto and anchors,
+  and every earlier motto of the year's versions in that language (the last twelve), and asks for
+  one that differs from all of them in image, opening word and, in Chinese, length (one short
+  request), so that asking again gives a real change rather than a variation; the result is a new version that differs only in
   the motto, with the prompt name and manifest inherited.
 - The narrative is read as cards and is not edited. Versions are kept; restoring an older one has
   no interface yet. Status (draft / final) is not shown.

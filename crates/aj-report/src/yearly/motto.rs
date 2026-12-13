@@ -36,6 +36,35 @@ struct MottoAnswer {
     motto: String,
 }
 
+/// How many earlier mottos a request for another one lists.
+const EARLIER_MOTTOS: usize = 12;
+
+/// The year's earlier mottos in `language`, oldest first, each once, ending with the latest
+/// (the current one included), at most `EARLIER_MOTTOS`.
+fn earlier_mottos(
+    store: &Store,
+    key: &str,
+    language: &str,
+    t: &crate::lang::YearlyText,
+) -> Result<Vec<String>> {
+    let mut mottos: Vec<String> = Vec::new();
+    for v in store.report_versions(KIND_YEARLY, key, None)? {
+        if v.language != language {
+            continue;
+        }
+        let Some(n) = narrative::parse(&v.markdown, t) else {
+            continue;
+        };
+        if n.motto.is_empty() {
+            continue;
+        }
+        mottos.retain(|m| *m != n.motto);
+        mottos.push(n.motto);
+    }
+    let skip = mottos.len().saturating_sub(EARLIER_MOTTOS);
+    Ok(mottos.split_off(skip))
+}
+
 /// Ask for another motto for the current review of `year` and save it as a new version that
 /// differs only in the motto (the manifest is inherited).
 pub fn another_motto(
@@ -56,11 +85,12 @@ pub fn another_motto(
     };
     progress(&Progress::WritingMotto);
     let review = anchors::strip_months(&narrative::render(&narrative::without_motto(&current), t));
+    let earlier = earlier_mottos(store, &key, &version.language, t)?;
     let prompt = material::motto_prompt(
         lang.prompts().yearly_rules,
         &lang.json_instruction(),
         &review,
-        &current.motto,
+        &earlier,
     );
     let (answer, _) = ask_json(
         engine,
