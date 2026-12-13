@@ -579,6 +579,7 @@ export const zhHans = {
     viewTitle: "智能体消息的显示方式",
     views: { preview: "预览", raw: "原文" },
     user: "用户：",
+    followup: "用户 · 追加",
     noPrompt: "（没有提示；接着之前的上下文）",
     result: "结果：",
     details: (expanded: boolean, tools: number, earlier: number) =>
@@ -1293,6 +1294,8 @@ export const zhHans = {
   },
 
   scan: {
+    recovery: (checked: number, changed: number, added: number, missing: number, partial: number, failed: number) =>
+      `历史补采 · 检查 ${checked} 个文件 · 更新 ${changed} 个 · 补录 ${added} 条追加消息 · 缺失 ${missing} 个 · 部分完成 ${partial} 个 · 失败 ${failed} 个`,
     result: (files: number, turns: number, suggestions: number) =>
       `解析 ${files} 个文件 · 新增 ${turns} 轮 · ${suggestions} 条建议`,
   },

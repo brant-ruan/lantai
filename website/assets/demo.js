@@ -141,6 +141,10 @@
       var t = { idx: i, time: hhmm(s.start + Math.round(((i - 1) * s.minutes) / s.turns)) };
       if (i === s.k) {
         t.q = s.item.q;
+        if (s.agent === "claude" && proj) {
+          t.followup = { time: hhmm(s.start + Math.round(((i - 1) * s.minutes) / s.turns) + 1),
+            text: "Please summarize what changed when you finish." };
+        }
         t.a = s.item.p + ".";
         t.tools = proj ? ["Read " + proj.files[hash(s.title) % proj.files.length], "Edit " + proj.files[(hash(s.title) + 1) % proj.files.length] + " +" + (8 + (hash(s.title) % 60)) + " −" + (hash(s.title) % 14)] : [];
       } else if (i > s.k && i <= s.k + s.item.d.length) {
@@ -1295,8 +1299,17 @@
     });
     html += "</div></div>";
     turns.forEach(function (t) {
-      html += '<div class="dm-turn' + (t.idx === d.turn ? " highlighted" : "") + '" data-turn-card="' + t.idx + '"><div class="dm-turn-head"><span class="dm-turn-idx">T' + t.idx + '</span><span class="dm-muted">' + t.time + '</span></div><div class="dm-turn-q">' + esc(t.q) + '</div><div class="dm-turn-a' + (state.turnView === "raw" ? " dm-turn-raw" : "") + '">' + turnText(t.a) + "</div>";
-      if (t.tools.length) html += '<div class="dm-tools">' + t.tools.map(function (x) { var i = x.indexOf(" "); return '<div><span class="dm-badge">' + esc(x.slice(0, i)) + "</span> <code>" + esc(x.slice(i + 1)) + "</code></div>"; }).join("") + "</div>";
+      html += '<div class="dm-turn' + (t.idx === d.turn ? " highlighted" : "") + '" data-turn-card="' + t.idx + '"><div class="dm-turn-head"><span class="dm-turn-idx">T' + t.idx + '</span><span class="dm-muted">' + t.time + '</span></div><div class="dm-turn-q">' + esc(t.q) + "</div>";
+      var expanded = d.details && d.details[t.idx];
+      function toolLine(x) {
+        var i = x.indexOf(" ");
+        return '<div class="dm-tools"><div><span class="dm-badge">' + esc(x.slice(0, i)) + "</span> <code>" + esc(x.slice(i + 1)) + "</code></div></div>";
+      }
+      if (expanded && t.tools.length) html += toolLine(t.tools[0]);
+      if (t.followup) html += '<div class="dm-followup"><strong>User · Follow-up</strong> <span class="dm-muted">' + t.followup.time + "</span><br>" + esc(t.followup.text) + "</div>";
+      if (expanded) html += t.tools.slice(1).map(toolLine).join("");
+      html += '<div class="dm-turn-a' + (state.turnView === "raw" ? " dm-turn-raw" : "") + '">' + turnText(t.a) + "</div>";
+      if (t.tools.length) html += '<button type="button" class="dm-btn dm-btn-ghost dm-btn-sm" aria-expanded="' + !!expanded + '" data-act="turn-details" data-turn="' + t.idx + '">' + (expanded ? "Hide" : "Show") + " details (" + t.tools.length + (t.tools.length === 1 ? " tool" : " tools") + ")</button>";
       html += "</div>";
     });
     return html + "</div></aside>";
@@ -1561,6 +1574,11 @@
         scrollDrawerToTurn();
         return;
       case "close-drawer": state.drawer = null; break;
+      case "turn-details":
+        key = el.getAttribute("data-turn");
+        if (!state.drawer.details) state.drawer.details = {};
+        state.drawer.details[key] = !state.drawer.details[key];
+        break;
       case "turn-view": state.turnView = el.getAttribute("data-view"); break;
       case "status":
         kind = state.mode;

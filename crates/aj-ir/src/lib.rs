@@ -9,7 +9,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 /// IR version. Adding an optional field bumps the minor version; a breaking change bumps the major version.
-pub const IR_VERSION: &str = "0.3.0";
+pub const IR_VERSION: &str = "1.0.0";
 
 /// The agent that produced a session: an open identifier, not a closed list, so data from agents
 /// without an adapter can still be stored, counted and exported (docs/SPEC.md, "Agent
@@ -245,6 +245,12 @@ pub enum IrEvent {
         source_event_id: String,
         timestamp: DateTime<Utc>,
         user_prompt: String,
+    },
+    /// Human input delivered within the current turn, in source order.
+    UserMessage {
+        source_event_id: String,
+        timestamp: DateTime<Utc>,
+        text: String,
     },
     /// A piece of agent text output, belonging to the current turn.
     AgentMessage {

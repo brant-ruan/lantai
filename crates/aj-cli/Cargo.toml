@@ -22,3 +22,6 @@ serde_json.workspace = true
 [[bin]]
 name = "aj"
 path = "src/main.rs"
+
+[dev-dependencies]
+rusqlite.workspace = true

@@ -39,6 +39,12 @@ What Lantai does today, what comes next, and what was set aside. The design of w
 
 ## Next
 
+### Follow-ups in native turns
+
+Claude Code follow-ups are part of their original turn. Phase two will examine Codex and
+DeepSeek Harness grouping, including replies to questions. Decide how to preserve historical
+anchors before changing any existing turn boundaries. See [User messages within a turn](TURN-FOLLOWUPS.md).
+
 ### Year in review
 
 Designed in [SPEC.md](SPEC.md#year-in-review). In two phases:

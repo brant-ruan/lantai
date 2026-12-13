@@ -373,7 +373,7 @@ mod tests {
 
         let t = |s: &str| s.parse::<chrono::DateTime<Utc>>().unwrap();
         let tz = FixedOffset::east_opt(0).unwrap();
-        let mut store = Store::open_in_memory().unwrap();
+        let store = Store::open_in_memory().unwrap();
         let events = vec![
             IrEvent::SessionMeta {
                 cwd: Some("/work/app".into()),
@@ -416,7 +416,7 @@ mod tests {
             .ingest(&AgentId::CLAUDE, "s", &events)
             .unwrap()
             .session_id;
-        reslice_session(&mut store, sid, &Config::default(), &tz).unwrap();
+        reslice_session(&store, sid, &Config::default(), &tz).unwrap();
         store
     }
 

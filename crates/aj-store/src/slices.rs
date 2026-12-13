@@ -138,8 +138,12 @@ impl Store {
     /// A slice for the same day keeps its ID, ignore state and digest cache; days that no longer exist are deleted.
     /// A slice on a new day (e.g. after the day boundary changed) takes the ignore state and project
     /// override of the previous slice that shared the most turns with it.
-    pub fn replace_slices(&mut self, session_id: i64, slices: &[NewSlice]) -> Result<()> {
-        let tx = self.conn.transaction()?;
+    pub fn replace_slices(&self, session_id: i64, slices: &[NewSlice]) -> Result<()> {
+        self.atomic(|s| s.replace_slices_tx(session_id, slices))
+    }
+
+    fn replace_slices_tx(&self, session_id: i64, slices: &[NewSlice]) -> Result<()> {
+        let tx = &self.conn;
         // (local_date, start_turn, end_turn, ignore_state, project_id_override) before the change.
         let before: Vec<(String, i64, i64, IgnoreState, Option<i64>)> = {
             let mut stmt = tx.prepare(
@@ -213,7 +217,6 @@ impl Store {
                 tx.execute("DELETE FROM session_daily_slices WHERE id = ?1", [id])?;
             }
         }
-        tx.commit()?;
         Ok(())
     }
 
@@ -402,7 +405,7 @@ mod tests {
 
     #[test]
     fn slices_keep_digest_across_replace() {
-        let mut store = Store::open_in_memory().unwrap();
+        let store = Store::open_in_memory().unwrap();
         let sid = store
             .ingest(&AgentId::CLAUDE, "s1", &sample_events())
             .unwrap()
@@ -450,7 +453,7 @@ mod tests {
 
     #[test]
     fn digests_in_two_languages_are_kept_side_by_side() {
-        let mut store = Store::open_in_memory().unwrap();
+        let store = Store::open_in_memory().unwrap();
         let sid = store
             .ingest(&AgentId::CLAUDE, "s1", &sample_events())
             .unwrap()
@@ -498,7 +501,7 @@ mod tests {
 
     #[test]
     fn moved_slice_keeps_ignore_state_and_override() {
-        let mut store = Store::open_in_memory().unwrap();
+        let store = Store::open_in_memory().unwrap();
         let sid = store
             .ingest(&AgentId::CLAUDE, "s1", &sample_events())
             .unwrap()

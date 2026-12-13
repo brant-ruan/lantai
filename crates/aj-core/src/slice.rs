@@ -62,7 +62,7 @@ struct DayAcc {
 ///
 /// A whole turn belongs to the day it started on; turns are never split.
 pub fn reslice_session<Tz: TimeZone>(
-    store: &mut Store,
+    store: &Store,
     session_id: i64,
     cfg: &Config,
     tz: &Tz,
@@ -173,7 +173,7 @@ mod tests {
     #[test]
     fn session_spanning_two_days_gets_two_slices() {
         let tz = FixedOffset::east_opt(8 * 3600).unwrap();
-        let mut store = Store::open_in_memory().unwrap();
+        let store = Store::open_in_memory().unwrap();
         let turn = |id: &str, ts: &str| IrEvent::TurnStart {
             source_event_id: id.into(),
             timestamp: t(ts),
@@ -188,7 +188,7 @@ mod tests {
             .ingest(&AgentId::CLAUDE, "s", &events)
             .unwrap()
             .session_id;
-        reslice_session(&mut store, sid, &Config::default(), &tz).unwrap();
+        reslice_session(&store, sid, &Config::default(), &tz).unwrap();
         let slices = store.slices_for_session(sid).unwrap();
         assert_eq!(slices.len(), 2);
         assert_eq!(

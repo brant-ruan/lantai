@@ -302,7 +302,7 @@ mod tests {
 
     #[test]
     fn stats_queries_respect_dates_ignores_and_project_overrides() {
-        let mut store = Store::open_in_memory().unwrap();
+        let store = Store::open_in_memory().unwrap();
         let p_main = store.create_project("Main", None).unwrap();
         let p_side = store.create_project("Side", None).unwrap();
 
@@ -462,7 +462,7 @@ mod tests {
 
     #[test]
     fn token_usage_dedupes_and_groups_by_day_agent_model() {
-        let mut store = Store::open_in_memory().unwrap();
+        let store = Store::open_in_memory().unwrap();
         let usage = |input, output, cache_read| Usage {
             input_tokens: input,
             output_tokens: output,

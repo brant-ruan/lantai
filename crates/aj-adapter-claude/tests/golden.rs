@@ -31,7 +31,7 @@ fn basic_session_matches_golden() {
     // A line of bad JSON is counted without aborting; the trailing partial line is left for next time.
     assert_eq!(out.error_count, 1);
     assert!(out.new_offset < size);
-    // api-request is skipped without deserializing; attachment and system are known useless types.
+    // api-request is skipped without deserializing; unrelated attachments and system records are skipped.
     // Two records inherited from the parent session are skipped as well.
     assert_eq!(out.skipped_lines, 5);
 

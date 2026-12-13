@@ -49,6 +49,12 @@ pub(crate) fn cmd_scan(app: &mut App, since_days: Option<i64>) -> Result<()> {
             String::new()
         }
     );
+    if r.replayed + r.unavailable + r.partial + r.recovered > 0 {
+        println!(
+            "Follow-ups: replayed {}, changed {}, recovered {}, unavailable {}, partial {}",
+            r.replayed, r.changed, r.recovered, r.unavailable, r.partial
+        );
+    }
     for f in r.failures.iter().take(5) {
         eprintln!("  failed: {f}");
     }
@@ -190,6 +196,13 @@ pub(crate) fn cmd_show(app: &App, target: &str, full: bool) -> Result<()> {
             .rposition(|i| matches!(i, TurnItem::Message { .. }));
         for (i, item) in items.iter().enumerate() {
             match item {
+                TurnItem::UserMessage { timestamp, text } => {
+                    println!(
+                        "User (follow-up, {}): {}",
+                        timestamp.with_timezone(&Local).format("%H:%M"),
+                        clip(text, if full { usize::MAX } else { 600 })
+                    );
+                }
                 TurnItem::Message { text, .. } => {
                     if full || Some(i) == last_message {
                         println!("Agent: {}", clip(text, if full { usize::MAX } else { 800 }));

@@ -141,7 +141,7 @@ Weekly reports cluster each project's week into a few threads of work; monthly r
 <td valign="top">
 
 ### Search reports and sessions at once
-One box finds when and in which project you did something, and the exact command, error or sentence in the sessions. A turn a report cites links back to that report. Runs locally, no model involved.
+One box finds when and in which project you did something, and the exact command, error or sentence in the sessions. A turn a report cites links back to that report. Claude Code follow-ups are searchable in their original turn. Scan again after upgrading to recover them from available logs. Search runs locally without a model.
 
 </td>
 <td valign="top">

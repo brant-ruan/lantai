@@ -7,7 +7,7 @@ use chrono::{DateTime, Utc};
 use rusqlite::{params, OptionalExtension, Row};
 
 use crate::sql::{agent_at, opt_ts, parse_ts};
-use crate::{AssignmentSource, Store, SuggestionSource};
+use crate::{AssignmentSource, ItemType, Store, SuggestionSource};
 
 #[derive(Debug, Clone)]
 pub struct SessionRow {
@@ -52,6 +52,10 @@ pub struct TurnRow {
 
 #[derive(Debug, Clone)]
 pub enum TurnItem {
+    UserMessage {
+        timestamp: DateTime<Utc>,
+        text: String,
+    },
     Message {
         timestamp: DateTime<Utc>,
         text: String,
@@ -72,7 +76,9 @@ pub enum TurnItem {
 impl TurnItem {
     pub fn timestamp(&self) -> DateTime<Utc> {
         match self {
-            TurnItem::Message { timestamp, .. } | TurnItem::Tool { timestamp, .. } => *timestamp,
+            TurnItem::UserMessage { timestamp, .. }
+            | TurnItem::Message { timestamp, .. }
+            | TurnItem::Tool { timestamp, .. } => *timestamp,
         }
     }
 }
@@ -202,15 +208,17 @@ impl Store {
         )?;
         let rows = stmt
             .query_map([turn_id], |r| {
-                let item_type: String = r.get(0)?;
                 let timestamp = parse_ts(&r.get::<_, String>(1)?)?;
-                Ok(if item_type == "message" {
-                    TurnItem::Message {
+                Ok(match r.get::<_, ItemType>(0)? {
+                    ItemType::UserMessage => TurnItem::UserMessage {
+                        timestamp,
+                        text: r.get(2)?,
+                    },
+                    ItemType::Message => TurnItem::Message {
                         timestamp,
                         text: r.get::<_, Option<String>>(2)?.unwrap_or_default(),
-                    }
-                } else {
-                    TurnItem::Tool {
+                    },
+                    ItemType::Tool => TurnItem::Tool {
                         timestamp,
                         kind: ToolKind::parse(&r.get::<_, Option<String>>(3)?.unwrap_or_default()),
                         tool_name: r.get::<_, Option<String>>(4)?.unwrap_or_default(),
@@ -220,7 +228,7 @@ impl Store {
                         added: r.get(8)?,
                         removed: r.get(9)?,
                         output_summary: r.get(10)?,
-                    }
+                    },
                 })
             })?
             .collect::<rusqlite::Result<_>>()?;
@@ -236,7 +244,7 @@ mod tests {
 
     #[test]
     fn session_counts_are_grouped_by_agent() {
-        let mut store = Store::open_in_memory().unwrap();
+        let store = Store::open_in_memory().unwrap();
         let events = sample_events();
         store.ingest(&AgentId::CLAUDE, "s1", &events).unwrap();
         store.ingest(&AgentId::CLAUDE, "s2", &events).unwrap();
@@ -249,7 +257,7 @@ mod tests {
 
     #[test]
     fn unregistered_agents_are_stored_and_read_back() {
-        let mut store = Store::open_in_memory().unwrap();
+        let store = Store::open_in_memory().unwrap();
         let custom = AgentId::parse("x-mytool").unwrap();
         let id = store
             .ingest(&custom, "s1", &sample_events())

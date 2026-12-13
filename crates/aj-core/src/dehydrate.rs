@@ -81,21 +81,7 @@ where
         }
 
         let items = store.turn_items(turn.id)?;
-        let actions = summarize_actions(&items, cwd);
-        if !actions.is_empty() {
-            text.push_str("Actions:\n");
-            for a in actions {
-                let _ = writeln!(text, "- {a}");
-            }
-        }
-        // Keep only the last agent text of each turn: intermediate narration has no value for a journal.
-        let conclusion = items.iter().rev().find_map(|i| match i {
-            TurnItem::Message { text, .. } => Some(text.trim()),
-            _ => None,
-        });
-        if let Some(c) = conclusion.filter(|c| !c.is_empty()) {
-            let _ = writeln!(text, "Result: {}", truncate_middle(c, MAX_CONCLUSION_CHARS));
-        }
+        write_items(&mut text, &items, cwd, tz);
         turns.push(DehydratedTurn {
             index: turn.turn_index,
             text: redact(text.trim_end()),
@@ -103,6 +89,52 @@ where
     }
 
     Ok(Dehydrated { turns })
+}
+
+/// Keep the last reply in the segment where it occurred. A later request may still be pending.
+fn write_items<Tz: TimeZone>(text: &mut String, items: &[TurnItem], cwd: Option<&str>, tz: &Tz)
+where
+    Tz::Offset: std::fmt::Display,
+{
+    let conclusion = items
+        .iter()
+        .rposition(|i| matches!(i, TurnItem::Message { .. }));
+    let mut commands_left = MAX_COMMANDS_PER_TURN;
+    let mut start = 0;
+    for segment in items.split_inclusive(|i| matches!(i, TurnItem::UserMessage { .. })) {
+        let actions = summarize_actions(segment, cwd, &mut commands_left);
+        if !actions.is_empty() {
+            text.push_str("Actions:\n");
+            for action in actions {
+                let _ = writeln!(text, "- {action}");
+            }
+        }
+        let end = start + segment.len();
+        if let Some(index) = conclusion.filter(|i| (start..end).contains(i)) {
+            if let TurnItem::Message { text: reply, .. } = &items[index] {
+                if !reply.trim().is_empty() {
+                    let _ = writeln!(
+                        text,
+                        "Result: {}",
+                        truncate_middle(reply.trim(), MAX_CONCLUSION_CHARS)
+                    );
+                }
+            }
+        }
+        if let Some(TurnItem::UserMessage {
+            timestamp,
+            text: input,
+        }) = segment.last()
+        {
+            let time = timestamp.with_timezone(tz).format("%H:%M");
+            let _ = writeln!(
+                text,
+                "User (follow-up {time}): {}",
+                truncate_middle(input.trim(), MAX_PROMPT_CHARS)
+            );
+        }
+        start = end;
+    }
 }
 
 /// Accumulated changes to one file within a turn.
@@ -115,8 +147,12 @@ struct FileChange {
     removed: u32,
 }
 
-/// Compress the tool calls of one turn into a few summary lines.
-fn summarize_actions(items: &[TurnItem], cwd: Option<&str>) -> Vec<String> {
+/// Compress the tool calls between two user inputs.
+fn summarize_actions(
+    items: &[TurnItem],
+    cwd: Option<&str>,
+    commands_left: &mut usize,
+) -> Vec<String> {
     // File changes are aggregated by path, in order of first appearance.
     let mut edits: Vec<FileChange> = Vec::new();
     let mut commands: Vec<String> = Vec::new();
@@ -162,10 +198,11 @@ fn summarize_actions(items: &[TurnItem], cwd: Option<&str>) -> Vec<String> {
                 }
             }
             ToolKind::BashCmd => {
-                if commands.len() >= MAX_COMMANDS_PER_TURN {
+                if *commands_left == 0 {
                     extra_commands += 1;
                     continue;
                 }
+                *commands_left -= 1;
                 let cmd = one_line(target.as_deref().unwrap_or("?"), MAX_COMMAND_CHARS);
                 let mut line = format!("command `{cmd}`");
                 if let Some(desc) = summary.as_deref().filter(|s| !s.trim().is_empty()) {
@@ -289,9 +326,43 @@ mod tests {
     }
 
     #[test]
+    fn followups_preserve_order_and_share_one_command_budget() {
+        let mut items = vec![
+            TurnItem::Tool {
+                timestamp: t("2026-11-16T01:00:00Z"),
+                kind: ToolKind::BashCmd,
+                tool_name: "shell".into(),
+                target: Some("first".into()),
+                summary: None,
+                is_error: None,
+                added: None,
+                removed: None,
+                output_summary: None,
+            };
+            MAX_COMMANDS_PER_TURN
+        ];
+        let followup = |input: &str| TurnItem::UserMessage {
+            timestamp: t("2026-11-16T01:01:00Z"),
+            text: input.into(),
+        };
+        items.push(followup("second"));
+        items.push(items[0].clone());
+        items.push(TurnItem::Message {
+            timestamp: t("2026-11-16T01:02:00Z"),
+            text: "answered".into(),
+        });
+        items.push(followup("pending"));
+        let mut text = String::new();
+        write_items(&mut text, &items, None, &Utc);
+        assert_eq!(text.matches("first").count(), MAX_COMMANDS_PER_TURN);
+        assert!(text.find("second").unwrap() < text.find("more commands").unwrap());
+        assert!(text.find("answered").unwrap() < text.find("pending").unwrap());
+    }
+
+    #[test]
     fn dehydrates_turn_into_compact_redacted_text() {
         let tz = FixedOffset::east_opt(8 * 3600).unwrap();
-        let mut store = Store::open_in_memory().unwrap();
+        let store = Store::open_in_memory().unwrap();
         let events = vec![
             IrEvent::SessionMeta {
                 cwd: Some("/work/app".into()),
@@ -336,7 +407,7 @@ mod tests {
             .ingest(&AgentId::CLAUDE, "s", &events)
             .unwrap()
             .session_id;
-        reslice_session(&mut store, sid, &Config::default(), &tz).unwrap();
+        reslice_session(&store, sid, &Config::default(), &tz).unwrap();
         let session = store.session(sid).unwrap().unwrap();
         let slice = &store.slices_for_session(sid).unwrap()[0];
 

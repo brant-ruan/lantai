@@ -7,6 +7,12 @@ export interface ScanResult {
   filesFailed: number;
   newTurns: number;
   newItems: number;
+  recovered: number;
+  replayed: number;
+  changed: number;
+  unavailable: number;
+  partial: number;
+
   newRuleAssignments: number;
   newSuggestions: number;
   failures: string[];
@@ -234,13 +240,16 @@ export interface ToolDetail {
   outputSummary: string | null;
 }
 
+export type TurnEntry =
+  | { type: "user"; text: string; time: string }
+  | { type: "agent"; text: string }
+  | { type: "tool"; tool: ToolDetail };
+
 export interface TurnDetail {
   turnIndex: number;
   time: string;
   userPrompt: string;
-  conclusion: string | null;
-  messages: string[];
-  tools: ToolDetail[];
+  entries: TurnEntry[];
 }
 
 export interface SliceDetail {

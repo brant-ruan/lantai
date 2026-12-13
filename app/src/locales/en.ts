@@ -615,6 +615,7 @@ export const en = {
     viewTitle: "How agent messages show",
     views: { preview: "Preview", raw: "Raw" },
     user: "User:",
+    followup: "User · Follow-up",
     noPrompt: "(no prompt; continued from previous context)",
     result: "Result:",
     details: (expanded: boolean, tools: number, earlier: number) =>
@@ -1344,6 +1345,8 @@ export const en = {
   },
 
   scan: {
+    recovery: (checked: number, changed: number, added: number, missing: number, partial: number, failed: number) =>
+      `History · ${checked} checked · ${changed} changed · ${added} follow-ups recovered · ${missing} unavailable · ${partial} partial · ${failed} failed`,
     result: (files: number, turns: number, suggestions: number) =>
       `${files} parsed \u00b7 +${turns} turns \u00b7 ${suggestions} suggestions`,
   },

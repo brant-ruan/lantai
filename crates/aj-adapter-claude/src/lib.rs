@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use aj_adapter::text::{strip_tag_blocks, tag_content, truncate_middle, truncate_tail};
-use aj_adapter::{peek_type, read_complete_lines, ParseOutput, SourceAdapter, SourceFile};
+use aj_adapter::{peek_type, read_line_range, ParseOutput, SourceAdapter, SourceFile};
 use aj_ir::{AgentId, DiffStat, IrEvent, ToolKind, Usage};
 use anyhow::Result;
 use chrono::{DateTime, Utc};
@@ -64,16 +64,15 @@ impl SourceAdapter for ClaudeAdapter {
     }
 
     fn parse(&self, file: &SourceFile, from_offset: u64) -> Result<ParseOutput> {
-        let mut out = ParseOutput::default();
-        let mut meta = MetaTracker {
-            own_session_id: file.source_session_id.clone(),
-            ..Default::default()
-        };
-        let new_offset = read_complete_lines(&file.path, from_offset, |line| {
-            parse_line(line, &mut out, &mut meta);
-        })?;
-        out.new_offset = new_offset;
-        Ok(out)
+        parse_range(file, from_offset, u64::MAX)
+    }
+
+    fn followup_revision(&self) -> u32 {
+        1
+    }
+
+    fn parse_prefix(&self, file: &SourceFile, end: u64) -> Result<ParseOutput> {
+        parse_range(file, 0, end)
     }
 
     fn normalize_cwd(&self, cwd: &str) -> String {
@@ -83,6 +82,19 @@ impl SourceAdapter for ClaudeAdapter {
             None => cwd.to_string(),
         }
     }
+}
+
+fn parse_range(file: &SourceFile, from_offset: u64, end: u64) -> Result<ParseOutput> {
+    let mut out = ParseOutput::default();
+    let mut meta = MetaTracker {
+        own_session_id: file.source_session_id.clone(),
+        ..Default::default()
+    };
+    let new_offset = read_line_range(&file.path, from_offset, end, |line| {
+        parse_line(line, &mut out, &mut meta);
+    })?;
+    out.new_offset = new_offset;
+    Ok(out)
 }
 
 /// Sessions under one root: `<root>/<project>/<session id>.jsonl`.
@@ -148,6 +160,7 @@ struct Record {
     is_compact_summary: bool,
     origin: Option<Origin>,
     message: Option<Message>,
+    attachment: Option<Value>,
     custom_title: Option<String>,
     tool_use_result: Option<Value>,
 }
@@ -213,6 +226,7 @@ enum Block {
 #[derive(Default)]
 struct MetaTracker {
     own_session_id: String,
+    delivered: std::collections::HashSet<String>,
     parent_session_id: Option<String>,
     cwd: Option<String>,
     git_branch: Option<String>,
@@ -226,19 +240,11 @@ struct MetaTracker {
 // ---------------------------------------------------------------------------
 
 fn parse_line(line: &[u8], out: &mut ParseOutput, meta: &mut MetaTracker) {
-    // Lines starting with {"type":"..." are side records (API request bodies, file snapshots, ...) and make up most of the file size.
-    // Only custom-title is useful. Other known types are skipped without deserializing; unseen types are counted as unknown.
-    if let Some(ty) = peek_type(line) {
-        if ty != "custom-title" {
-            if KNOWN_SIDE_RECORDS.contains(&ty) {
-                out.skipped_lines += 1;
-            } else {
-                out.events.push(IrEvent::Unknown {
-                    raw_type: ty.to_string(),
-                });
-            }
-            return;
-        }
+    // Most bytes are API copies and snapshots. Skip only known side records here.
+    // For all other records the normal dispatch works regardless of field order.
+    if peek_type(line).is_some_and(|ty| KNOWN_SIDE_RECORDS.contains(&ty)) {
+        out.skipped_lines += 1;
+        return;
     }
 
     let rec: Record = match serde_json::from_slice(line) {
@@ -270,8 +276,13 @@ fn parse_line(line: &[u8], out: &mut ParseOutput, meta: &mut MetaTracker) {
             track_meta(&rec, out, meta);
             parse_assistant(rec, out, meta);
         }
-        // Known types we do not need.
-        Some("system" | "attachment" | "summary") => out.skipped_lines += 1,
+        Some("attachment") => {
+            if !rec.is_sidechain && !is_inherited(&rec, out, meta) {
+                followup(rec, out, meta);
+            }
+        }
+        Some("system" | "summary") => out.skipped_lines += 1,
+        Some(ty) if KNOWN_SIDE_RECORDS.contains(&ty) => out.skipped_lines += 1,
         Some(other) => out.events.push(IrEvent::Unknown {
             raw_type: other.to_string(),
         }),
@@ -327,6 +338,44 @@ fn track_meta(rec: &Record, out: &mut ParseOutput, meta: &mut MetaTracker) {
     });
 }
 
+fn followup(mut rec: Record, out: &mut ParseOutput, meta: &mut MetaTracker) {
+    let mut a = rec.attachment.take().unwrap_or_default();
+    if str_of(&a, "type") != Some("queued_command")
+        || str_of(&a, "commandMode") != Some("prompt")
+        || a.pointer("/origin/kind").and_then(Value::as_str) != Some("human")
+        || a.get("humanTurn").and_then(Value::as_bool) != Some(true)
+    {
+        out.skipped_lines += 1;
+        return;
+    }
+    let id = str_of(&a, "source_uuid")
+        .filter(|s| !s.is_empty())
+        .or(rec.uuid.as_deref())
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned);
+    let (Some(id), Some(timestamp), Ok(content)) = (
+        id,
+        rec.timestamp,
+        serde_json::from_value::<Content>(a["prompt"].take()),
+    ) else {
+        out.error_count += 1;
+        out.last_error = Some("invalid delivered prompt".into());
+        return;
+    };
+    if !meta.delivered.insert(id.clone()) {
+        out.skipped_lines += 1;
+        return;
+    }
+    emit_input(
+        format!("followup:{id}"),
+        timestamp,
+        content,
+        None,
+        Some(Input::Followup),
+        out,
+    );
+}
+
 fn parse_user(rec: Record, out: &mut ParseOutput) {
     let (Some(uuid), Some(timestamp)) = (rec.uuid, rec.timestamp) else {
         return;
@@ -335,6 +384,32 @@ fn parse_user(rec: Record, out: &mut ParseOutput) {
         return;
     };
 
+    let human = !rec.is_meta
+        && !rec.is_compact_summary
+        && rec.origin.and_then(|o| o.kind).is_none_or(|k| k == "human");
+    emit_input(
+        uuid,
+        timestamp,
+        content,
+        rec.tool_use_result.as_ref(),
+        human.then_some(Input::Opening),
+        out,
+    );
+}
+
+enum Input {
+    Opening,
+    Followup,
+}
+
+fn emit_input(
+    uuid: String,
+    timestamp: DateTime<Utc>,
+    content: Content,
+    result: Option<&Value>,
+    input: Option<Input>,
+    out: &mut ParseOutput,
+) {
     let mut text = String::new();
     let mut image_count = 0;
     let mut has_tool_result = false;
@@ -356,12 +431,15 @@ fn parse_user(rec: Record, out: &mut ParseOutput) {
                         is_error,
                         content,
                     } => {
+                        if matches!(input, Some(Input::Followup)) {
+                            return;
+                        }
                         has_tool_result = true;
                         out.events.push(tool_outcome(
                             tool_use_id,
                             is_error.unwrap_or(false),
                             content.as_ref(),
-                            rec.tool_use_result.as_ref(),
+                            result,
                         ));
                     }
                     _ => {}
@@ -370,36 +448,32 @@ fn parse_user(rec: Record, out: &mut ParseOutput) {
         }
     }
 
-    // Tool results, meta records and compaction summaries are not human input.
-    if has_tool_result || rec.is_meta || rec.is_compact_summary {
+    if has_tool_result || input.is_none() {
         return;
     }
-    // Newer versions label the origin explicitly; task notifications, messages from other sessions etc. do not start a turn.
-    if let Some(kind) = rec.origin.and_then(|o| o.kind) {
-        if kind != "human" {
-            return;
+    let mut prompt = clean_user_prompt(&text).unwrap_or_default();
+    if image_count > 0 {
+        if !prompt.is_empty() {
+            prompt.push('\n');
         }
+        prompt.push_str(&format!("[image x{image_count}]"));
     }
-
-    let Some(mut prompt) = clean_user_prompt(&text) else {
-        if image_count == 0 {
-            return;
-        }
-        // An input with only images still counts as human input.
-        out.events.push(IrEvent::TurnStart {
+    if prompt.is_empty() {
+        return;
+    }
+    let text = truncate_middle(&prompt, MAX_PROMPT_CHARS);
+    out.events.push(if matches!(input, Some(Input::Followup)) {
+        IrEvent::UserMessage {
             source_event_id: uuid,
             timestamp,
-            user_prompt: format!("[image x{image_count}]"),
-        });
-        return;
-    };
-    if image_count > 0 {
-        prompt.push_str(&format!("\n[image x{image_count}]"));
-    }
-    out.events.push(IrEvent::TurnStart {
-        source_event_id: uuid,
-        timestamp,
-        user_prompt: truncate_middle(&prompt, MAX_PROMPT_CHARS),
+            text,
+        }
+    } else {
+        IrEvent::TurnStart {
+            source_event_id: uuid,
+            timestamp,
+            user_prompt: text,
+        }
     });
 }
 
@@ -614,6 +688,43 @@ fn block_text(v: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_delivered_human_prompts_count() {
+        let mut out = ParseOutput::default();
+        let mut meta = MetaTracker::default();
+        let sample = serde_json::json!({
+            "type":"attachment", "uuid":"delivery", "timestamp":"2026-01-01T00:00:00Z",
+            "attachment":{"type":"queued_command","prompt":"hello","source_uuid":"u1",
+              "commandMode":"prompt", "origin":{"kind":"human"}, "humanTurn":true}
+        });
+        for (field, value) in [
+            ("/attachment/origin/kind", serde_json::json!("peer")),
+            ("/attachment/humanTurn", serde_json::json!(false)),
+            (
+                "/attachment/commandMode",
+                serde_json::json!("task-notification"),
+            ),
+            ("/type", serde_json::json!("queue-operation")),
+            ("/attachment/prompt", serde_json::json!(42)),
+        ] {
+            let mut other = sample.clone();
+            *other.pointer_mut(field).unwrap() = value;
+            parse_line(other.to_string().as_bytes(), &mut out, &mut meta);
+        }
+        assert_eq!(out.error_count, 1);
+        assert!(out.events.is_empty());
+        for id in ["u1", "u1", "u2"] {
+            let mut prompt = sample.clone();
+            prompt["attachment"]["source_uuid"] = serde_json::json!(id);
+            parse_line(prompt.to_string().as_bytes(), &mut out, &mut meta);
+        }
+        assert_eq!(out.events.len(), 2);
+        assert!(out
+            .events
+            .iter()
+            .all(|e| matches!(e, IrEvent::UserMessage { text, .. } if text=="hello")));
+    }
 
     #[test]
     fn strips_system_reminders_and_detects_synthetic() {

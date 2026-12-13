@@ -436,7 +436,7 @@ fn llm_suggestion_applies_to_unassigned_session_and_respects_existing_state() {
         )
         .unwrap()
         .session_id;
-    reslice_session(&mut store, s_free, &Config::default(), &tz).unwrap();
+    reslice_session(&store, s_free, &Config::default(), &tz).unwrap();
 
     let s_none = store
         .ingest(
@@ -447,7 +447,7 @@ fn llm_suggestion_applies_to_unassigned_session_and_respects_existing_state() {
         .unwrap()
         .session_id;
     store.assign_manual(s_none, None).unwrap();
-    reslice_session(&mut store, s_none, &Config::default(), &tz).unwrap();
+    reslice_session(&store, s_none, &Config::default(), &tz).unwrap();
 
     let s_ruled = store
         .ingest(
@@ -467,7 +467,7 @@ fn llm_suggestion_applies_to_unassigned_session_and_respects_existing_state() {
             )),
         )
         .unwrap();
-    reslice_session(&mut store, s_ruled, &Config::default(), &tz).unwrap();
+    reslice_session(&store, s_ruled, &Config::default(), &tz).unwrap();
 
     let engine = MockEngine::new(|prompt| {
         if prompt.contains("Session record:") {
@@ -1025,7 +1025,7 @@ fn live_slice_that_grew_is_digested_incrementally() {
             )],
         )
         .unwrap();
-    reslice_session(&mut store, long_id, &Config::default(), &tz).unwrap();
+    reslice_session(&store, long_id, &Config::default(), &tz).unwrap();
 
     let still_live = DailyOptions {
         now: t("2026-11-16T02:15:00Z"),
@@ -1143,7 +1143,7 @@ fn material_names_agents_and_links_slices_of_the_same_task() {
         let id = store.ingest(&agent, sid, &events).unwrap().session_id;
         store.set_session_git(id, Some("/repo"), None).unwrap();
         store.assign_manual(id, Some(pid)).unwrap();
-        reslice_session(&mut store, id, &Config::default(), &tz).unwrap();
+        reslice_session(&store, id, &Config::default(), &tz).unwrap();
     }
 
     let engine = mock();

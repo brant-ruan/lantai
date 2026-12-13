@@ -13,7 +13,7 @@ use std::fmt;
 use anyhow::{bail, Result};
 use rusqlite::Connection;
 
-pub const SCHEMA_VERSION: i64 = 14;
+pub const SCHEMA_VERSION: i64 = 15;
 
 /// Human journal entries: day notes, project notes and annotations on generated report points
 /// (see `aj_store::human`), as the full schema creates them.
@@ -103,7 +103,7 @@ CREATE TABLE turns (
     UNIQUE (session_id, turn_index)
 );
 
--- Items inside a turn, in order: agent text (message) or tool call (tool).
+-- Items inside a turn, in order: agent text (message), follow-up (user_message) or tool call (tool).
 CREATE TABLE turn_items (
     id              INTEGER PRIMARY KEY,
     session_id      INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
@@ -209,6 +209,7 @@ CREATE TABLE source_files (
     mtime             INTEGER NOT NULL,
     byte_offset       INTEGER NOT NULL,
     head_hash         TEXT NOT NULL,
+    followup_revision INTEGER NOT NULL DEFAULT 0,
     error_count       INTEGER NOT NULL DEFAULT 0,
     unknown_count     INTEGER NOT NULL DEFAULT 0,
     last_error        TEXT,
@@ -437,6 +438,10 @@ const MIGRATIONS: &[Migration] = &[
     Migration {
         from: 13,
         sql: MIGRATION_13_TO_14,
+    },
+    Migration {
+        from: 14,
+        sql: "ALTER TABLE source_files ADD COLUMN followup_revision INTEGER NOT NULL DEFAULT 0;",
     },
 ];
 

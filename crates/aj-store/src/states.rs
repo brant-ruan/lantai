@@ -75,6 +75,15 @@ macro_rules! stored_enum {
 }
 
 stored_enum! {
+    /// The payload of one row in turn_items.
+    ItemType, "turn item type" {
+        UserMessage => "user_message",
+        Message => "message",
+        Tool => "tool",
+    }
+}
+
+stored_enum! {
     /// Where a project note shows in its project's section: before or after the generated points.
     #[derive(Default)]
     HumanPosition, "note position" {
@@ -157,6 +166,7 @@ mod tests {
             HumanPosition::as_str,
             HumanPosition::parse,
         );
+        round_trip(ItemType::ALL, ItemType::as_str, ItemType::parse);
         round_trip(IgnoreState::ALL, IgnoreState::as_str, IgnoreState::parse);
         round_trip(
             AssignmentSource::ALL,

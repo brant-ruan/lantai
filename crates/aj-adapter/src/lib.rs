@@ -80,6 +80,15 @@ pub trait SourceAdapter {
     /// Parse from `from_offset` to the end of the file. Must be fault tolerant: a bad line is counted, never fatal.
     fn parse(&self, file: &SourceFile, from_offset: u64) -> Result<ParseOutput>;
 
+    /// Nonzero for sources that replay a previously scanned prefix to recover follow-ups.
+    fn followup_revision(&self) -> u32 {
+        0
+    }
+
+    fn parse_prefix(&self, _file: &SourceFile, _end: u64) -> Result<ParseOutput> {
+        anyhow::bail!("source does not support prefix replay")
+    }
+
     /// Normalize a working directory to the project directory it belongs to (e.g. map an agent-created worktree back to its main repository).
     fn normalize_cwd(&self, cwd: &str) -> String {
         cwd.to_string()
@@ -132,10 +141,11 @@ pub enum CompatReason {
 }
 
 /// Fingerprint of the first bytes of a file, used to detect that the file was rewritten.
-pub fn head_hash(path: &Path) -> Result<String> {
+/// Compare the original head even when a short file has since grown.
+pub fn prefix_hash(path: &Path, size: u64) -> Result<String> {
     let mut buf = [0u8; 512];
     let mut f = File::open(path).with_context(|| format!("failed to open {}", path.display()))?;
-    let n = f.read(&mut buf)?;
+    let n = f.read(&mut buf[..size.min(512) as usize])?;
     // FNV-1a: only needs to be stable and dependency-free, not collision resistant.
     let mut h: u64 = 0xcbf29ce484222325;
     for b in &buf[..n] {
@@ -152,11 +162,21 @@ pub fn head_hash(path: &Path) -> Result<String> {
 pub fn read_complete_lines(
     path: &Path,
     from_offset: u64,
+    on_line: impl FnMut(&[u8]),
+) -> Result<u64> {
+    read_line_range(path, from_offset, u64::MAX, on_line)
+}
+
+/// Read complete lines in a half-open byte range, stopping before any newly appended tail.
+pub fn read_line_range(
+    path: &Path,
+    from_offset: u64,
+    end: u64,
     mut on_line: impl FnMut(&[u8]),
 ) -> Result<u64> {
     let mut f = File::open(path).with_context(|| format!("failed to open {}", path.display()))?;
     f.seek(SeekFrom::Start(from_offset))?;
-    let mut reader = BufReader::with_capacity(1 << 20, f);
+    let mut reader = BufReader::with_capacity(1 << 20, f.take(end.saturating_sub(from_offset)));
     let mut offset = from_offset;
     let mut line = Vec::new();
     loop {

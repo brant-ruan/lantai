@@ -14,7 +14,20 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+IR 1.0.0 · Schema 15.
+
+### Breaking
+
+- Upgrade through the app or `aj migrate`. Lantai backs up the database first. Older builds
+  cannot open schema 15. Keep the backup for rollback, which excludes subsequent edits.
+- Update JSONL readers for IR 1.0.0 and its new `user_message` event before importing new
+  `aj export` output. Existing exports are unchanged.
+
 ### Added
+
+- Claude Code follow-ups appear inside their original turn in the drawer, copy, search,
+  `aj show` and report material. Scan with Claude enabled to recover them from available
+  history. Existing reports and edits stay intact. Update affected reports when ready.
 
 - **Year in review: the narrative.** The year in review can now be written by a model from the
   year's monthly reports: a headline on the cover, the year's achievements as a front page (the

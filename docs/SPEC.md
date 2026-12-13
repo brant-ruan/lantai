@@ -161,10 +161,11 @@ The event layer as a stream of JSON lines, used by `aj export` and meant for any
 produces or consumes IR outside Lantai.
 
 ```jsonl
-{"record":"session","ir_version":"0.3.0","agent":"claude","session_id":"5f0c…"}
+{"record":"session","ir_version":"1.0.0","agent":"claude","session_id":"5f0c…"}
 {"event":"session_meta","cwd":"/work/app","git_branch":"main","agent_version":"2.1.0","parent_session_id":null}
 {"event":"turn_start","source_event_id":"u1","timestamp":"2026-11-16T01:00:00Z","user_prompt":"…"}
-{"record":"session","ir_version":"0.3.0","agent":"codex","session_id":"019a…"}
+{"event":"user_message","source_event_id":"followup:u2","timestamp":"2026-11-16T01:00:05Z","text":"…"}
+{"record":"session","ir_version":"1.0.0","agent":"codex","session_id":"019a…"}
 {"event":"turn_start", …}
 ```
 
@@ -182,6 +183,7 @@ enum IrEvent {
     SessionMeta { cwd, git_branch, agent_version, parent_session_id }, // repeatable; non-empty fields win
     SessionTitle { title },                                             // explicit title from the source
     TurnStart { source_event_id, timestamp, user_prompt },              // human input opens a turn
+    UserMessage { source_event_id, timestamp, text },                 // additional human input within a turn
     AgentMessage { source_event_id, timestamp, text },
     TokenUsage { source_event_id, timestamp, model, usage },            // one model call, in the current turn
     ToolAction { source_event_id, timestamp, kind, tool_name, target, summary, diff_stat },
@@ -203,7 +205,12 @@ enum IrEvent {
 
 ### Turns
 
-A **turn** is everything from one human input up to the next: agent messages and tool calls.
+A **turn** covers one request and its execution. A delivered follow-up is a `UserMessage`
+within the current turn when the source identifies it as such. It preserves the original
+anchor and opening prompt. Source order governs display, UTC timestamps govern activity.
+The drawer shows follow-ups even when collapsed and interleaves all items when expanded.
+Copy, search, dehydration and digest hashes include these inputs. IR 1.0.0 introduces the
+new event tag, which earlier strict readers cannot deserialize.
 
 - Tool results, injected system text, metadata and sub-agent conversations never start a turn.
 - A sub-agent appears as one `Subagent` tool action in the parent turn, holding the task and the
@@ -219,13 +226,13 @@ SQLite, in the app data directory. Main tables (`crates/aj-store/src/schema.rs`,
 | :--- | :--- |
 | `sessions` | agent, `source_session_id` (unique per agent), parent, project and how it was assigned (`manual` / `rule` / `unassigned`), suggestion and its source and reason, detected folder, Git root, branch and normalized remote, title and a fallback title, tags, user note, ignore state, first and last activity, agent version |
 | `turns` | session, index, source ID, start and end, user prompt |
-| `turn_items` | ordered items in a turn (messages and tool calls in one table to keep order): type, text, tool kind and name, target, summary, error flag, lines added and removed, output summary |
+| `turn_items` | ordered items in a turn (messages and tool calls in one table to keep order): type (message, user_message or tool), text, tool kind and name, target, summary, error flag, lines added and removed, output summary |
 | `token_usage` | per model call: session, turn, source ID, time, model, four counts. Usage before any turn is not stored |
 | `session_daily_slices` | session × local date: turn range, active intervals, changed files, ignore state, per-day project override |
 | `slice_digests` | cached digest of a slice, one per language: input hash, engine, time written, covered turn and incremental update count |
 | `logical_projects` | name, description, color, archived flag, privacy mode (stored; not enforced yet), sort order |
 | `project_match_rules` | project, type (`path_prefix` / `git_remote` / `regex`), regex field (`title` / `first_prompt` / `cwd` / `any`), pattern, `auto_apply` |
-| `source_files` | scan cursors: agent, session ID, current path, size, mtime, byte offset, head hash (or revision), unknown type counts, last error |
+| `source_files` | scan cursors: agent, session ID, current path, size, mtime, byte offset, head hash (or revision), follow-up revision, unknown type counts, last error |
 | `reports` / `report_versions` | a report per type, period and (optional) project, with draft / final status and current version; each version stores origin (`generated` / `user_edit`), Markdown, prompt name and full text, engine, language, input hash, input manifest and creation time |
 | `prompts` | kind, language, name (unique per kind and language), body, built-in flag |
 | `prompt_defaults` | the default prompt of each kind and language |
@@ -247,6 +254,13 @@ Notes:
 
 ## Scanning and adapters
 
+Schema 15 adds a per-source follow-up revision, initially zero. On scan, an adapter with a
+newer revision replays previously consumed records even for unchanged files. Match opening
+IDs and merge missing inputs in source order, preserving existing IDs and assignments. Commit
+the session, slice refresh and cursor together. Missing files retain pending cursors. Partial
+coverage is recorded and retried on source changes. No model runs during replay.
+See [User messages within a turn](TURN-FOLLOWUPS.md) for recovery and scope.
+
 ### The adapter interface
 
 ```rust
@@ -254,6 +268,8 @@ trait SourceAdapter {
     fn agent(&self) -> AgentId;
     fn discover(&self) -> Result<Vec<SourceFile>>;                // one entry per session
     fn parse(&self, file: &SourceFile, from_offset: u64) -> Result<ParseOutput>;
+    fn followup_revision(&self) -> u32;                          // defaults to zero
+    fn parse_prefix(&self, file: &SourceFile, end: u64) -> Result<ParseOutput>;
     fn normalize_cwd(&self, cwd: &str) -> String;                 // e.g. agent worktree → repository
     fn probe(&self) -> Result<SourceProbe>;                       // which versions, readable or not
 }
@@ -424,7 +440,7 @@ The main scenario is curating a day's journal in the evening:
 1. **Overview:** the day's sessions, one row each: agent, title, start and end, active time,
    turns, changed files, assignment or suggestion. No content yet.
 2. **Details on demand:** a row opens a drawer with that day's slice: the digest, then each turn's
-   input and conclusion; tool calls and long outputs stay folded. The agent's messages show
+   opening input, follow-ups and conclusion. Expand for tool calls and earlier replies. The agent's messages show
    rendered (GitHub-flavoured Markdown) or as source, by a switch kept on this machine; rendered
    is the default. The user's prompt always shows as written, since it is often pasted logs or
    paths. Session text is untrusted, so rendering never runs raw HTML, links open in the
@@ -729,10 +745,12 @@ pool (`stage1.rs`); only the main thread touches the database.
 
 ### Stage 1: dehydration, redaction, digest
 
-**Dehydration** (deterministic) keeps the user input (up to 3,000 characters, cut in the middle),
-one-line tool summaries (such as
+**Dehydration** (deterministic) keeps the opening input and ordered follow-ups (each up to 3,000 characters, cut in the middle),
+one-line tool summaries grouped between user inputs (such as
 `Edited src/auth/token.ts (+45, -12)`, `Ran cargo test → exit 0`; at most 12 commands per turn, 160 characters each), the agent's
-conclusions (mostly the last text message of each turn, up to 1,500 characters), and the user note (highest priority). It drops file contents
+last text reply in each turn (up to 1,500 characters), and the user note (highest priority).
+A follow-up delivered after that reply stays after it, so an unanswered request cannot appear
+to have been answered. The command limit applies across the whole turn. Dehydration drops file contents
 returned by reads, long command output and images. `aj report daily --dry-run` prints the result.
 
 **Redaction** (`aj-core/src/redact.rs`) replaces common key formats, assignments to secret-looking

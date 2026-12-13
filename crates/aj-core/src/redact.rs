@@ -79,7 +79,7 @@ pub fn redact_event(event: &mut IrEvent) {
     }
     match event {
         IrEvent::TurnStart { user_prompt, .. } => apply(user_prompt),
-        IrEvent::AgentMessage { text, .. } => apply(text),
+        IrEvent::UserMessage { text, .. } | IrEvent::AgentMessage { text, .. } => apply(text),
         IrEvent::ToolAction {
             target, summary, ..
         } => {

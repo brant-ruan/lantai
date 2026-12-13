@@ -288,7 +288,7 @@ mod tests {
                 .unwrap()
                 .session_id;
             store.assign_manual(id, Some(app)).unwrap();
-            reslice_session(&mut store, id, &Config::default(), &tz).unwrap();
+            reslice_session(&store, id, &Config::default(), &tz).unwrap();
         }
         save(
             &mut store,
@@ -406,7 +406,7 @@ mod tests {
             .unwrap()
             .session_id;
         store.assign_manual(id, Some(app)).unwrap();
-        reslice_session(&mut store, id, &Config::default(), &tz).unwrap();
+        reslice_session(&store, id, &Config::default(), &tz).unwrap();
 
         save(
             &mut store,

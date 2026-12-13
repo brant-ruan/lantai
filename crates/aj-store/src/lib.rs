@@ -12,7 +12,9 @@ use rusqlite::Connection;
 
 mod backup;
 mod chunks;
+mod followups;
 mod human;
+pub use followups::Recovery;
 mod ingest;
 mod projects;
 mod prompts;
@@ -43,7 +45,8 @@ pub use sessions::{SessionRow, TurnItem, TurnRow};
 pub use slices::{CachedDigest, DayCounts, NewSlice, SliceDigestRow, SliceRow};
 pub use sources::{CursorRow, SourceHealth};
 pub use states::{
-    AssignmentSource, HumanPosition, IgnoreState, ReportOrigin, ReportStatus, SuggestionSource,
+    AssignmentSource, HumanPosition, IgnoreState, ItemType, ReportOrigin, ReportStatus,
+    SuggestionSource,
 };
 pub use stats::{ProjectToolAggregateRow, StatsSliceRow, TokenAggregateRow, ToolAggregateRow};
 
@@ -53,6 +56,21 @@ pub struct Store {
 }
 
 impl Store {
+    /// Commit a scan and its derived slices and cursor as one unit. Inner store
+    /// operations join the transaction so an error rolls the entire session back.
+    pub fn atomic<T>(&self, work: impl FnOnce(&Self) -> Result<T>) -> Result<T> {
+        if !self.conn.is_autocommit() {
+            return work(self);
+        }
+        let tx = rusqlite::Transaction::new_unchecked(
+            &self.conn,
+            rusqlite::TransactionBehavior::Immediate,
+        )?;
+        let result = work(self)?;
+        tx.commit()?;
+        Ok(result)
+    }
+
     /// Open the database at `path`, creating it (and its folder) when there is none. A database
     /// at another schema version is refused with a [`NotReady`] error; see [`Store::migrate`].
     pub fn open(path: &Path) -> Result<Self> {

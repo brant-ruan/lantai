@@ -399,13 +399,13 @@ body.marquee-dragging { user-select: none; -webkit-user-select: none; }
 }
 .turn-md a { color: var(--accent); }
 .turn-md-image { color: var(--muted); word-break: break-all; }
-.turn-details {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px dashed var(--border);
+.turn-followup {
+  margin: 6px 0;
+  padding-left: 8px;
+  border-left: 2px solid var(--accent);
+}
+.turn-card > .tool-line, .turn-card > .turn-submsg {
+  margin: 4px 0;
   font-size: 12px;
 }
 .tool-line {

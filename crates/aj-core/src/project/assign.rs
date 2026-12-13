@@ -137,7 +137,7 @@ mod tests {
     use aj_store::NewRule;
 
     fn setup() -> (Store, i64) {
-        let mut store = Store::open_in_memory().unwrap();
+        let store = Store::open_in_memory().unwrap();
         let events = vec![
             IrEvent::SessionMeta {
                 cwd: Some("/nonexistent/work/app/src".into()),

@@ -676,7 +676,7 @@ mod tests {
     }
 
     fn store_with_session() -> (Store, i64) {
-        let mut store = Store::open_in_memory().unwrap();
+        let store = Store::open_in_memory().unwrap();
         let events = vec![IrEvent::TurnStart {
             source_event_id: "u1".into(),
             timestamp: "2026-11-16T01:00:00Z".parse().unwrap(),
@@ -805,7 +805,7 @@ mod tests {
 
     #[test]
     fn suggestion_then_accept_becomes_manual() {
-        let (mut store, sid) = store_with_session();
+        let (store, sid) = store_with_session();
         let slice = |date: &str, start: &str| NewSlice {
             local_date: date.into(),
             start_turn_index: 0,

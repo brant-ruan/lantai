@@ -9,7 +9,7 @@ use anyhow::Result;
 use rusqlite::{named_params, params_from_iter};
 
 use crate::sql::{agent_at, SLICE_INCLUDED, SLICE_PROJECT};
-use crate::Store;
+use crate::{ItemType, Store};
 
 /// Which slices a search covers. Dates are inclusive local dates (`YYYY-MM-DD`).
 #[derive(Debug, Clone, Default)]
@@ -218,7 +218,7 @@ impl Store {
             .query_map(params_from_iter(ids), |r| {
                 Ok((
                     r.get::<_, i64>(0)?,
-                    r.get::<_, String>(1)?,
+                    r.get::<_, ItemType>(1)?,
                     r.get::<_, Option<String>>(2)?,
                     r.get::<_, Option<String>>(3)?,
                     r.get::<_, Option<String>>(4)?,
@@ -237,9 +237,16 @@ impl Store {
                 continue;
             };
             let texts = &mut rows[i].texts;
-            if item_type == "message" {
+            if item_type != ItemType::Tool {
                 if let Some(t) = text.filter(|t| !t.is_empty()) {
-                    texts.push((SearchField::Reply, t));
+                    texts.push((
+                        if item_type == ItemType::UserMessage {
+                            SearchField::Prompt
+                        } else {
+                            SearchField::Reply
+                        },
+                        t,
+                    ));
                 }
                 continue;
             }

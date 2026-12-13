@@ -1,0 +1,6 @@
+{"type":"user","uuid":"open","timestamp":"2026-05-01T10:00:00Z","message":{"content":"Begin"}}
+{"type":"assistant","uuid":"reply","timestamp":"2026-05-01T10:02:00Z","message":{"content":[{"type":"text","text":"Working"}]}}
+{"type":"attachment","timestamp":"2026-05-01T10:01:00Z","attachment":{"type":"queued_command","origin":{"kind":"human"},"humanTurn":true,"commandMode":"prompt","source_uuid":"extra","prompt":"Check punctuation. DB_PASSWORD=hunter2hunter2"}}
+{"type":"attachment","timestamp":"2026-05-01T10:01:00Z","attachment":{"type":"queued_command","origin":{"kind":"human"},"humanTurn":true,"commandMode":"prompt","source_uuid":"extra","prompt":"Check punctuation. DB_PASSWORD=hunter2hunter2"}}
+{"type":"assistant","uuid":"done","timestamp":"2026-05-01T10:03:00Z","message":{"content":[{"type":"text","text":"Finished"}]}}
+{"type":"user","uuid":"next","timestamp":"2026-05-01T10:04:00Z","message":{"content":"Next request"}}

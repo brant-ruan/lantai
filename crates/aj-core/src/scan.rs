@@ -1,8 +1,8 @@
 //! Incremental scan: discover source files, parse from the cursor, ingest, reslice, assign projects.
 
-use aj_adapter::{head_hash, ParseOutput, SourceAdapter, SourceFile};
+use aj_adapter::{ParseOutput, SourceAdapter, SourceFile};
 use aj_ir::{AgentId, IrEvent};
-use aj_store::{CursorRow, SessionRow, Store};
+use aj_store::{CursorRow, IngestStats, Recovery, SessionRow, Store};
 use anyhow::Result;
 use chrono::{TimeZone, Utc};
 
@@ -27,6 +27,11 @@ pub struct ScanReport {
     pub bytes_read: u64,
     pub new_turns: u64,
     pub new_items: u64,
+    pub recovered: u64,
+    pub replayed: u64,
+    pub changed: u64,
+    pub unavailable: u64,
+    pub partial: u64,
     pub parse_errors: u64,
     pub unknown_records: u64,
     pub failures: Vec<String>,
@@ -55,10 +60,28 @@ pub fn scan<Tz: TimeZone>(
                 continue;
             }
         };
+        let revision = i64::from(adapter.followup_revision());
+        if revision > 0 {
+            let available: std::collections::HashSet<_> =
+                files.iter().map(|f| &f.source_session_id).collect();
+            report.unavailable += store
+                .pending_followups(&adapter.agent(), revision)?
+                .iter()
+                .filter(|id| !available.contains(id))
+                .count() as u64;
+        }
         for file in files {
             report.files_seen += 1;
             // One failing file does not affect the others.
-            if let Err(e) = scan_file(store, *adapter, &file, cfg, tz, cutoff, &mut report) {
+            let mut attempt = || scan_file(store, *adapter, &file, cfg, tz, cutoff, &mut report);
+            let result = attempt().or_else(|e| {
+                if e.is::<CursorChanged>() {
+                    attempt()
+                } else {
+                    Err(e)
+                }
+            });
+            if let Err(e) = result {
                 report.files_failed += 1;
                 report
                     .failures
@@ -70,6 +93,17 @@ pub fn scan<Tz: TimeZone>(
     report.assignment = evaluate_all(store, &|session| normalized_cwd(adapters, session))?;
     Ok(report)
 }
+
+#[derive(Debug)]
+struct CursorChanged;
+
+impl std::fmt::Display for CursorChanged {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("source cursor changed during scan")
+    }
+}
+
+impl std::error::Error for CursorChanged {}
 
 #[allow(clippy::too_many_arguments)]
 fn scan_file<Tz: TimeZone>(
@@ -85,108 +119,182 @@ fn scan_file<Tz: TimeZone>(
     let path_str = file.path.to_string_lossy().into_owned();
     let cursor = store.cursor(&agent, &file.source_session_id)?;
 
-    let from_offset = match &cursor {
-        None => {
-            if cutoff.is_some_and(|c| file.mtime < c) {
-                report.files_too_old += 1;
-                return Ok(());
-            }
-            0
-        }
-        // Database-backed sources version each session themselves; a change means a full reparse.
-        Some(c) if file.revision.is_some() => {
-            if file.revision.as_deref() == Some(c.head_hash.as_str()) && c.current_path == path_str
-            {
-                report.files_unchanged += 1;
-                return Ok(());
-            }
-            0
-        }
-        Some(c) if c.size == file.size && c.mtime == file.mtime && c.current_path == path_str => {
-            report.files_unchanged += 1;
-            return Ok(());
-        }
-        Some(c) => {
-            // A smaller file or a changed head means it was rewritten: reparse from the start. Ingestion is idempotent, so nothing is duplicated.
-            if file.size < c.byte_offset || head_hash(&file.path)? != c.head_hash {
-                report.files_reset += 1;
-                0
-            } else {
-                c.byte_offset
-            }
-        }
+    let revision = i64::from(adapter.followup_revision());
+    let replay = cursor
+        .as_ref()
+        .is_some_and(|c| needs_replay(c, file, &path_str, revision));
+    let Some(from_offset) = scan_offset(file, &path_str, cursor.as_ref(), replay, cutoff, report)?
+    else {
+        return Ok(());
     };
-    let first_time = cursor.is_none();
-    // A full reparse replaces the counters; a resumed parse adds to them.
-    let reset = !first_time && from_offset == 0;
-
+    let reset = cursor.is_some() && from_offset == 0;
+    let history = if replay && from_offset > 0 {
+        Some(read_history(adapter, file, from_offset)?)
+    } else {
+        None
+    };
     let mut parsed = adapter.parse(file, from_offset)?;
-    // Recognizable secrets are masked before storage; text is redacted once more before it is sent to a model.
     parsed.events.iter_mut().for_each(redact_event);
+    let current = CursorRow {
+        current_path: path_str,
+        size: file.size,
+        mtime: file.mtime,
+        byte_offset: parsed.new_offset,
+        head_hash: match &file.revision {
+            Some(rev) => rev.clone(),
+            None => aj_adapter::prefix_hash(&file.path, file.size)?,
+        },
+        followup_revision: revision,
+    };
+    let errors = parsed.error_count + history.as_ref().map_or(0, |prefix| prefix.error_count);
+    let last_error = parsed
+        .last_error
+        .as_deref()
+        .or_else(|| history.as_ref()?.last_error.as_deref());
+    let (stats, recovery, partial) = store.atomic(|store| {
+        anyhow::ensure!(
+            store.cursor(&agent, &file.source_session_id)? == cursor,
+            CursorChanged
+        );
+        let (stats, recovery) = merge_events(
+            store,
+            &agent,
+            &file.source_session_id,
+            history.as_ref(),
+            &parsed,
+            reset && revision > 0,
+        )?;
+        if stats.new_turns > 0 || stats.new_items > 0 {
+            slice::reslice_session(store, stats.session_id, cfg, tz)?;
+        } else if let Some(session) = recovery.changed_session {
+            slice::reslice_session(store, session, cfg, tz)?;
+        }
+        let internal = parsed.events.iter().any(|event| {
+            matches!(event, IrEvent::TurnStart { user_prompt, .. }
+                if user_prompt.contains(INTERNAL_TASK_FINGERPRINT))
+        });
+        if internal {
+            store.set_session_ignored(stats.session_id, true)?;
+        }
+        let partial = recovery.partial || stats.orphans > 0 || (replay && errors > 0);
+        let mut current = current;
+        if partial {
+            current.followup_revision = -revision;
+        }
+        store.save_cursor(
+            &agent,
+            &file.source_session_id,
+            &current,
+            reset || history.is_some(),
+            errors,
+            stats.unknown,
+            last_error,
+        )?;
+        Ok((stats, recovery, partial))
+    })?;
+    report.files_reset +=
+        u64::from(reset && file.revision.is_none() && cursor.is_some_and(|c| c.byte_offset > 0));
     report.files_parsed += 1;
-    report.bytes_read += parsed.new_offset.saturating_sub(from_offset);
-    report.parse_errors += parsed.error_count;
-
-    // Nothing to ingest (a session the adapter excludes, or a file in which nothing reads as a
-    // record of this agent): remember the cursor, with the unknown records counted for the
-    // health view, without creating an empty session. Ingesting unknown records only counts them.
-    if parsed
-        .events
-        .iter()
-        .all(|e| matches!(e, IrEvent::Unknown { .. }))
-    {
-        let unknown = parsed.events.len() as u64;
-        report.unknown_records += unknown;
-        return save_cursor(store, &agent, file, path_str, &parsed, reset, unknown);
-    }
-
-    let stats = store.ingest(&agent, &file.source_session_id, &parsed.events)?;
+    report.bytes_read += parsed
+        .new_offset
+        .saturating_sub(if replay { 0 } else { from_offset });
+    report.parse_errors += errors;
     report.new_turns += stats.new_turns;
-    report.new_items += stats.new_items;
+    report.new_items += stats.new_items + recovery.inserted;
     report.unknown_records += stats.unknown;
-
-    if stats.new_turns > 0 || stats.new_items > 0 {
-        slice::reslice_session(store, stats.session_id, cfg, tz)?;
-    }
-
-    // Sessions started by this tool itself: normally never persisted, this is the fallback.
-    let is_internal = parsed.events.iter().any(|e| {
-        matches!(e, IrEvent::TurnStart { user_prompt, .. } if user_prompt.contains(INTERNAL_TASK_FINGERPRINT))
-    });
-    if is_internal {
-        store.set_session_ignored(stats.session_id, true)?;
-    }
-
-    save_cursor(store, &agent, file, path_str, &parsed, reset, stats.unknown)
+    report.recovered += recovery.inserted;
+    report.changed += u64::from(recovery.inserted > 0);
+    report.replayed += u64::from(replay || (reset && revision > 0));
+    report.partial += u64::from(partial);
+    Ok(())
 }
 
-fn save_cursor(
+/// Negative revisions indicate partial coverage. Retry once the source or adapter changes.
+fn needs_replay(c: &CursorRow, file: &SourceFile, path: &str, revision: i64) -> bool {
+    c.followup_revision < revision
+        && (c.followup_revision != -revision
+            || c.size != file.size
+            || c.mtime != file.mtime
+            || c.current_path != path)
+}
+
+/// Decide whether to open the source and which byte starts its unconsumed tail.
+fn scan_offset(
+    file: &SourceFile,
+    path: &str,
+    cursor: Option<&CursorRow>,
+    replay: bool,
+    cutoff: Option<i64>,
+    report: &mut ScanReport,
+) -> Result<Option<u64>> {
+    let Some(c) = cursor else {
+        if cutoff.is_some_and(|limit| file.mtime < limit) {
+            report.files_too_old += 1;
+            return Ok(None);
+        }
+        return Ok(Some(0));
+    };
+    let unchanged = match &file.revision {
+        Some(version) => *version == c.head_hash,
+        None => c.size == file.size && c.mtime == file.mtime,
+    };
+    if !replay && unchanged && c.current_path == path {
+        report.files_unchanged += 1;
+        return Ok(None);
+    }
+    if file.revision.is_some()
+        || file.size < c.byte_offset
+        || aj_adapter::prefix_hash(&file.path, c.size)? != c.head_hash
+    {
+        return Ok(Some(0));
+    }
+    Ok(Some(c.byte_offset))
+}
+
+fn read_history(adapter: &dyn SourceAdapter, file: &SourceFile, end: u64) -> Result<ParseOutput> {
+    let mut prefix = adapter.parse_prefix(file, end)?;
+    anyhow::ensure!(prefix.new_offset == end, "incomplete historical prefix");
+    prefix.events.iter_mut().for_each(redact_event);
+    Ok(prefix)
+}
+
+/// Reconcile the old prefix separately from normal tail ingestion. A rewritten
+/// file has no trustworthy split point, so reconcile after storing its ordinary items.
+fn merge_events(
     store: &Store,
     agent: &AgentId,
-    file: &SourceFile,
-    current_path: String,
+    source: &str,
+    history: Option<&ParseOutput>,
     parsed: &ParseOutput,
-    reset: bool,
-    unknown: u64,
-) -> Result<()> {
-    store.save_cursor(
-        agent,
-        &file.source_session_id,
-        &CursorRow {
-            current_path,
-            size: file.size,
-            mtime: file.mtime,
-            byte_offset: parsed.new_offset,
-            head_hash: match &file.revision {
-                Some(rev) => rev.clone(),
-                None => head_hash(&file.path)?,
-            },
-        },
-        reset,
-        parsed.error_count,
-        unknown,
-        parsed.last_error.as_deref(),
-    )
+    rewritten: bool,
+) -> Result<(IngestStats, Recovery)> {
+    let empty = parsed
+        .events
+        .iter()
+        .all(|e| matches!(e, IrEvent::Unknown { .. }));
+    if rewritten && !empty {
+        return store.ingest_rewritten(agent, source, &parsed.events);
+    }
+    let mut recovery = Recovery::default();
+    let mut prefix_unknown = 0;
+    if let Some(prefix) = history {
+        recovery = store.recover_followups(agent, source, &prefix.events)?;
+        prefix_unknown = prefix
+            .events
+            .iter()
+            .filter(|e| matches!(e, IrEvent::Unknown { .. }))
+            .count() as u64;
+    }
+    let mut stats = if empty {
+        IngestStats {
+            unknown: parsed.events.len() as u64,
+            ..Default::default()
+        }
+    } else {
+        store.ingest(agent, source, &parsed.events)?
+    };
+    stats.unknown += prefix_unknown;
+    Ok((stats, recovery))
 }
 
 /// Keep one file per session ID: the most recently modified, then the larger, then the first

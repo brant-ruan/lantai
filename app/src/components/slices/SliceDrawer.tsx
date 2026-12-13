@@ -1,6 +1,7 @@
 // The session drawer: a slice's turns, digest, assignment and note, opened from lists and anchors.
 
 import { useEffect, useRef, useState } from "react";
+import { turnMarkdown, turnSummary } from "./turnSummary";
 import { AgentBadge } from "../AgentBadge";
 import { CopyButton } from "../CopyButton";
 import type { ProjectOption, SliceDetail, TurnDetail } from "../../types";
@@ -35,16 +36,6 @@ interface SliceDrawerProps {
   onDigestSlice: (sliceId: number) => Promise<void>;
 }
 
-/** One turn as Markdown, as the card shows it: the user's prompt and the agent's final reply. */
-function turnMarkdown(
-  turn: TurnDetail,
-  labels: { user: string; result: string; noPrompt: string },
-): string {
-  const parts = [`**${labels.user}** ${turn.userPrompt || labels.noPrompt}`];
-  if (turn.conclusion) parts.push(`**${labels.result}**\n\n${turn.conclusion}`);
-  return parts.join("\n\n") + "\n";
-}
-
 function TurnItemCard({
   turn,
   highlighted,
@@ -59,7 +50,7 @@ function TurnItemCard({
 }) {
   const td = useT().drawer;
   const [expanded, setExpanded] = useState(false);
-  const extraMessages = Math.max(0, turn.messages.length - 1);
+  const { conclusion, tools, extraMessages } = turnSummary(turn.entries);
 
   return (
     <div
@@ -77,47 +68,59 @@ function TurnItemCard({
         <strong>{td.user}</strong>{" "}
         {turn.userPrompt || td.noPrompt}
       </div>
-      {turn.conclusion && (
-        <div className="turn-conclusion">
-          <strong>{td.result}</strong>
-          <TurnMarkdown text={turn.conclusion} view={view} />
-        </div>
-      )}
-      {(turn.tools.length > 0 || extraMessages > 0) && (
+      {turn.entries.map((item, idx) => {
+        if (item.type === "user") {
+          return (
+            <div key={idx} className="turn-prompt turn-followup">
+              <strong>{td.followup}</strong> <span className="muted-line">{item.time}</span>
+              {"\n"}{item.text}
+            </div>
+          );
+        }
+        if (item.type === "agent" && idx === conclusion) {
+          return (
+            <div key={idx} className="turn-conclusion">
+              <strong>{td.result}</strong>
+              <TurnMarkdown text={item.text} view={view} />
+            </div>
+          );
+        }
+        if (!expanded) return null;
+        if (item.type === "agent") {
+          return (
+            <div key={idx} className="turn-submsg">
+              <TurnMarkdown text={item.text} view={view} />
+            </div>
+          );
+        }
+        const { tool } = item;
+        return (
+          <div key={idx} className="tool-line">
+            <code>{tool.toolName}</code>
+            {tool.target && (
+              <span className="tool-target">{tool.target}</span>
+            )}
+            {(tool.added !== null || tool.removed !== null) && (
+              <span className="tool-diff">
+                (+{tool.added ?? 0} -{tool.removed ?? 0})
+              </span>
+            )}
+            {tool.isError && (
+              <span className="badge badge-err">{td.error}</span>
+            )}
+          </div>
+        );
+      })}
+      {(tools > 0 || extraMessages > 0) && (
         <div className="turn-extra">
           <button
             type="button"
             className="btn btn-ghost btn-xs"
+            aria-expanded={expanded}
             onClick={() => setExpanded((v) => !v)}
           >
-            {td.details(expanded, turn.tools.length, extraMessages)}
+            {td.details(expanded, tools, extraMessages)}
           </button>
-          {expanded && (
-            <div className="turn-details">
-              {extraMessages > 0 &&
-                turn.messages.slice(0, -1).map((m, idx) => (
-                  <div key={idx} className="turn-submsg">
-                    <TurnMarkdown text={m} view={view} />
-                  </div>
-                ))}
-              {turn.tools.map((tool, idx) => (
-                <div key={idx} className="tool-line">
-                  <code>{tool.toolName}</code>
-                  {tool.target && (
-                    <span className="tool-target">{tool.target}</span>
-                  )}
-                  {(tool.added !== null || tool.removed !== null) && (
-                    <span className="tool-diff">
-                      (+{tool.added ?? 0} -{tool.removed ?? 0})
-                    </span>
-                  )}
-                  {tool.isError && (
-                    <span className="badge badge-err">{td.error}</span>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
         </div>
       )}
     </div>

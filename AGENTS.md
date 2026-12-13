@@ -223,6 +223,10 @@ What the code does not make obvious. The design behind each is in the spec.
   never one that contains an agent's default folder (credentials sit next to sessions there) or
   touches Lantai's data directory; do not loosen it. Adding a folder goes through
   `aj_sources::vet_folder` first.
+- **Follow-ups:** a delivered `IrEvent::UserMessage` belongs to its current turn. Keep its
+  source order even if its timestamp is earlier than a preceding tool. Historical replay uses
+  `source_files.followup_revision` (negative for partial coverage), existing opening IDs and
+  `aj-store/src/followups.rs`. Never reset cursors to backfill, as ordinary ingestion appends.
 - **Day boundary:** changing `[slicing] day_boundary_hour` calls `aj_core::slice::reslice_all`;
   slices moving to another date inherit ignore state and project override. The front end's
   `hooks/useDateRollover.ts` refreshes "today" on the hour (the app lives in the Dock and would
@@ -332,7 +336,7 @@ What the code does not make obvious. The design behind each is in the spec.
   once in `aj-store/src/sql.rs` and mirror `SliceRow::is_ignored` and `effective_project`;
   change both together. `Store::project_summaries` counts over every slice; use
   `Store::projects` or `project_names` when only names are needed.
-- **Stored states** (slice ignore state, assignment and suggestion source, report status and
+- **Stored states** (turn item type, slice ignore state, assignment and suggestion source, report status and
   origin, note position) are enums made by `stored_enum!` in `aj-store/src/states.rs`; they
   read and write their text through `ToSql` / `FromSql`, and text a build does not know fails
   to read. A new value is therefore a user-facing schema change (older builds cannot read it):

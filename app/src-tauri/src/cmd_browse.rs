@@ -36,6 +36,12 @@ pub struct ScanResultDto {
     pub files_failed: u64,
     pub new_turns: u64,
     pub new_items: u64,
+    pub recovered: u64,
+    pub replayed: u64,
+    pub changed: u64,
+    pub unavailable: u64,
+    pub partial: u64,
+
     pub new_rule_assignments: u64,
     pub new_suggestions: u64,
     pub failures: Vec<String>,
@@ -164,13 +170,20 @@ pub struct ToolDetailDto {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+#[serde(tag = "type")]
+pub enum TurnEntryDto {
+    User { text: String, time: String },
+    Agent { text: String },
+    Tool { tool: ToolDetailDto },
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TurnDetailDto {
     pub turn_index: i64,
     pub time: String,
     pub user_prompt: String,
-    pub conclusion: Option<String>,
-    pub messages: Vec<String>,
-    pub tools: Vec<ToolDetailDto>,
+    pub entries: Vec<TurnEntryDto>,
 }
 
 #[derive(Serialize)]
@@ -314,6 +327,12 @@ pub async fn scan_sessions(
             files_failed: r.files_failed,
             new_turns: r.new_turns,
             new_items: r.new_items,
+            recovered: r.recovered,
+            replayed: r.replayed,
+            changed: r.changed,
+            unavailable: r.unavailable,
+            partial: r.partial,
+
             new_rule_assignments: r.assignment.new_assignments,
             new_suggestions: r.assignment.new_suggestions,
             failures: r.failures.into_iter().take(10).collect(),
@@ -762,13 +781,16 @@ pub fn slice_detail(state: tauri::State<'_, AppState>, slice_id: i64) -> CmdResu
     let mut turns = Vec::new();
     for turn in store.turns(session.id, slice.start_turn_index, slice.end_turn_index)? {
         let items = store.turn_items(turn.id)?;
-        let mut messages = Vec::new();
-        let mut tools = Vec::new();
+        let mut entries = Vec::new();
         for item in items {
             match item {
+                TurnItem::UserMessage { timestamp, text } => entries.push(TurnEntryDto::User {
+                    time: timestamp.with_timezone(&Local).format("%H:%M").to_string(),
+                    text,
+                }),
                 TurnItem::Message { text, .. } => {
                     if !text.trim().is_empty() {
-                        messages.push(text);
+                        entries.push(TurnEntryDto::Agent { text });
                     }
                 }
                 TurnItem::Tool {
@@ -781,19 +803,20 @@ pub fn slice_detail(state: tauri::State<'_, AppState>, slice_id: i64) -> CmdResu
                     removed,
                     output_summary,
                     ..
-                } => tools.push(ToolDetailDto {
-                    kind: kind.as_str().to_string(),
-                    tool_name,
-                    target,
-                    summary,
-                    is_error,
-                    added,
-                    removed,
-                    output_summary,
+                } => entries.push(TurnEntryDto::Tool {
+                    tool: ToolDetailDto {
+                        kind: kind.as_str().to_string(),
+                        tool_name,
+                        target,
+                        summary,
+                        is_error,
+                        added,
+                        removed,
+                        output_summary,
+                    },
                 }),
             }
         }
-        let conclusion = messages.last().cloned();
         turns.push(TurnDetailDto {
             turn_index: turn.turn_index,
             time: turn
@@ -802,9 +825,7 @@ pub fn slice_detail(state: tauri::State<'_, AppState>, slice_id: i64) -> CmdResu
                 .format("%m-%d %H:%M")
                 .to_string(),
             user_prompt: turn.user_prompt,
-            conclusion,
-            messages,
-            tools,
+            entries,
         });
     }
 

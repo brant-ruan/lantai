@@ -73,14 +73,19 @@ Common mappings used by all adapters:
 
 ## Claude Code
 
+Delivered `attachment` records with `attachment.type = queued_command`, `commandMode = prompt`,
+`origin.kind = human` and `humanTurn = true` emit `UserMessage`. Decode string and block
+prompts like ordinary input. Use the source UUID (attachment UUID fallback) for deduplication.
+Ignore queue operations and API copies. Revision 1 backfills existing sessions.
+
 Measured on Claude Code 2.1.x.
 
 | Item | Format |
 | :--- | :--- |
 | Sessions | `~/.claude/projects/<encoded-path>/<sessionId>.jsonl` |
 | Sub-agents | `<sessionId>/subagents/agent-*.jsonl` next to the session; not read yet |
-| Records used | `user`, `assistant`, some `system`, `custom-title` |
-| Records skipped | `api-request*`, `file-history-*`, `queue-operation`, `attachment`, `cost-state` and others; together they are more than half the lines and most of the bytes |
+| Records used | `user`, `assistant`, delivered human `attachment` prompts, `custom-title` |
+| Records skipped | `api-request*`, `file-history-*`, `queue-operation`, unrelated `attachment` records, `cost-state` and others; together they are more than half the lines and most of the bytes |
 | Session metadata | every message record has `uuid`, `timestamp` (UTC), `cwd`, `gitBranch`, `sessionId`, `version` |
 | Turn start | `type == "user"`, not `isMeta`, not `isSidechain`, content is not a `tool_result` |
 | Tools | `tool_use` blocks in `assistant` records, paired with later `tool_result` blocks by `tool_use_id` |

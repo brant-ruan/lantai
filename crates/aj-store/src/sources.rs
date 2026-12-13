@@ -7,13 +7,14 @@ use rusqlite::{params, OptionalExtension};
 
 use crate::Store;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CursorRow {
     pub current_path: String,
     pub size: u64,
     pub mtime: i64,
     pub byte_offset: u64,
     pub head_hash: String,
+    pub followup_revision: i64,
 }
 
 #[derive(Debug, Clone)]
@@ -31,7 +32,7 @@ impl Store {
         Ok(self
             .conn
             .query_row(
-                "SELECT current_path, size, mtime, byte_offset, head_hash FROM source_files
+                "SELECT current_path, size, mtime, byte_offset, head_hash, followup_revision FROM source_files
                  WHERE agent = ?1 AND source_session_id = ?2",
                 params![agent.as_str(), source_session_id],
                 |r| {
@@ -41,6 +42,7 @@ impl Store {
                         mtime: r.get(2)?,
                         byte_offset: r.get::<_, i64>(3)? as u64,
                         head_hash: r.get(4)?,
+                        followup_revision: r.get(5)?,
                     })
                 },
             )
@@ -62,14 +64,15 @@ impl Store {
         self.conn.execute(
             "INSERT INTO source_files
                (agent, source_session_id, current_path, size, mtime, byte_offset, head_hash,
-                error_count, unknown_count, last_error)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                error_count, unknown_count, last_error, followup_revision)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?12)
              ON CONFLICT(agent, source_session_id) DO UPDATE SET
                current_path = excluded.current_path,
                size = excluded.size,
                mtime = excluded.mtime,
                byte_offset = excluded.byte_offset,
                head_hash = excluded.head_hash,
+               followup_revision = excluded.followup_revision,
                error_count = CASE WHEN ?11 THEN 0 ELSE error_count END + excluded.error_count,
                unknown_count = CASE WHEN ?11 THEN 0 ELSE unknown_count END + excluded.unknown_count,
                last_error = COALESCE(excluded.last_error, CASE WHEN ?11 THEN NULL ELSE last_error END)",
@@ -85,9 +88,20 @@ impl Store {
                 new_unknown as i64,
                 last_error,
                 reset_counters,
+                cursor.followup_revision,
             ],
         )?;
         Ok(())
+    }
+
+    pub fn pending_followups(&self, agent: &AgentId, revision: i64) -> Result<Vec<String>> {
+        let mut q = self.conn.prepare(
+            "SELECT source_session_id FROM source_files WHERE agent=?1 AND followup_revision < ?2",
+        )?;
+        let ids = q
+            .query_map(params![agent.as_str(), revision], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(ids)
     }
 
     pub fn source_health(&self) -> Result<Vec<SourceHealth>> {

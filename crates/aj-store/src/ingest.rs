@@ -6,10 +6,10 @@
 use aj_ir::{AgentId, IrEvent};
 use anyhow::Result;
 use chrono::{DateTime, Utc};
-use rusqlite::{params, OptionalExtension, Transaction};
+use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::sql::ts;
-use crate::Store;
+use crate::{ItemType, Store};
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct IngestStats {
@@ -17,28 +17,41 @@ pub struct IngestStats {
     pub new_turns: u64,
     pub new_items: u64,
     pub unknown: u64,
+    pub orphans: u64,
 }
 
 impl Store {
     /// Merge a batch of events into a session, inside a single transaction.
     pub fn ingest(
-        &mut self,
+        &self,
         agent: &AgentId,
         source_session_id: &str,
         events: &[IrEvent],
     ) -> Result<IngestStats> {
-        let tx = self.conn.transaction()?;
-        let stats = ingest_tx(&tx, agent, source_session_id, events)?;
-        tx.commit()?;
-        Ok(stats)
+        self.atomic(|s| ingest_tx(&s.conn, agent, source_session_id, events, false))
+    }
+
+    /// Rebuild ordinary items first. Follow-ups are merged by source order in the same transaction.
+    pub fn ingest_rewritten(
+        &self,
+        agent: &AgentId,
+        source: &str,
+        events: &[IrEvent],
+    ) -> Result<(IngestStats, crate::Recovery)> {
+        self.atomic(|store| {
+            let stats = ingest_tx(&store.conn, agent, source, events, true)?;
+            let recovery = store.recover_followups(agent, source, events)?;
+            Ok((stats, recovery))
+        })
     }
 }
 
 fn ingest_tx(
-    tx: &Transaction,
+    tx: &Connection,
     agent: &AgentId,
     source_session_id: &str,
     events: &[IrEvent],
+    rewritten: bool,
 ) -> Result<IngestStats> {
     tx.execute(
         "INSERT OR IGNORE INTO sessions (agent, source_session_id) VALUES (?1, ?2)",
@@ -55,13 +68,16 @@ fn ingest_tx(
         ..Default::default()
     };
     // Current turn: the latest TurnStart in this batch; items at the start of a batch belong to the session's last existing turn.
-    let mut current_turn: Option<i64> = tx
-        .query_row(
+    let mut current_turn: Option<i64> = if rewritten {
+        None
+    } else {
+        tx.query_row(
             "SELECT id FROM turns WHERE session_id = ?1 ORDER BY turn_index DESC LIMIT 1",
             [session_id],
             |r| r.get(0),
         )
-        .optional()?;
+        .optional()?
+    };
 
     for event in events {
         match event {
@@ -109,27 +125,42 @@ fn ingest_tx(
                 )?;
                 current_turn = Some(turn_id);
             }
-            IrEvent::AgentMessage {
+            IrEvent::UserMessage { .. } if rewritten => continue,
+            IrEvent::UserMessage {
                 source_event_id,
                 timestamp,
                 text,
-                ..
+            }
+            | IrEvent::AgentMessage {
+                source_event_id,
+                timestamp,
+                text,
             } => {
+                let user = matches!(event, IrEvent::UserMessage { .. });
                 let turn_id = match current_turn {
                     Some(id) => id,
+                    None if user => {
+                        stats.orphans += 1;
+                        continue;
+                    }
                     None => implicit_turn(tx, session_id, source_event_id, *timestamp, &mut stats)?,
                 };
                 current_turn = Some(turn_id);
-                let inserted = tx.execute(
-                    "INSERT OR IGNORE INTO turn_items
-                       (session_id, turn_id, seq, source_event_id, timestamp, item_type, text)
-                     VALUES (?1, ?2, (SELECT COALESCE(MAX(seq), -1) + 1 FROM turn_items WHERE turn_id = ?2),
-                             ?3, ?4, 'message', ?5)",
-                    params![session_id, turn_id, source_event_id, ts(*timestamp), text],
-                )?;
-                if inserted > 0 {
+                let kind = if user {
+                    ItemType::UserMessage
+                } else {
+                    ItemType::Message
+                };
+                if insert_message(
+                    tx,
+                    session_id,
+                    turn_id,
+                    source_event_id,
+                    *timestamp,
+                    kind,
+                    text,
+                )? {
                     stats.new_items += 1;
-                    touch(tx, session_id, turn_id, *timestamp)?;
                 }
             }
             IrEvent::ToolAction {
@@ -227,8 +258,30 @@ fn ingest_tx(
     Ok(stats)
 }
 
+pub(super) fn insert_message(
+    tx: &Connection,
+    session_id: i64,
+    turn_id: i64,
+    id: &str,
+    timestamp: DateTime<Utc>,
+    kind: ItemType,
+    text: &str,
+) -> Result<bool> {
+    let inserted = tx.execute(
+        "INSERT OR IGNORE INTO turn_items
+         (session_id, turn_id, seq, source_event_id, timestamp, item_type, text)
+         VALUES (?1, ?2, (SELECT COALESCE(MAX(seq), -1) + 1 FROM turn_items WHERE turn_id = ?2),
+                 ?3, ?4, ?5, ?6)",
+        params![session_id, turn_id, id, ts(timestamp), kind, text],
+    )? > 0;
+    if inserted {
+        touch(tx, session_id, turn_id, timestamp)?;
+    }
+    Ok(inserted)
+}
+
 fn insert_turn(
-    tx: &Transaction,
+    tx: &Connection,
     session_id: i64,
     source_event_id: &str,
     timestamp: DateTime<Utc>,
@@ -266,7 +319,7 @@ fn insert_turn(
 
 /// Agent activity appeared before any human input (e.g. the session starts from a compaction summary): add a turn with an empty prompt.
 fn implicit_turn(
-    tx: &Transaction,
+    tx: &Connection,
     session_id: i64,
     source_event_id: &str,
     timestamp: DateTime<Utc>,
@@ -282,7 +335,7 @@ fn implicit_turn(
     )
 }
 
-fn touch(tx: &Transaction, session_id: i64, turn_id: i64, timestamp: DateTime<Utc>) -> Result<()> {
+fn touch(tx: &Connection, session_id: i64, turn_id: i64, timestamp: DateTime<Utc>) -> Result<()> {
     let t = ts(timestamp);
     tx.execute(
         "UPDATE turns SET ended_at = MAX(ended_at, ?2) WHERE id = ?1",
@@ -306,7 +359,7 @@ mod tests {
 
     #[test]
     fn ingest_is_idempotent() {
-        let mut store = Store::open_in_memory().unwrap();
+        let store = Store::open_in_memory().unwrap();
         let events = sample_events();
         let first = store.ingest(&AgentId::CLAUDE, "s1", &events).unwrap();
         assert_eq!((first.new_turns, first.new_items), (1, 2));
@@ -341,7 +394,7 @@ mod tests {
 
     #[test]
     fn items_in_later_batch_attach_to_last_turn() {
-        let mut store = Store::open_in_memory().unwrap();
+        let store = Store::open_in_memory().unwrap();
         let events = sample_events();
         store.ingest(&AgentId::CLAUDE, "s1", &events[..2]).unwrap();
         let stats = store.ingest(&AgentId::CLAUDE, "s1", &events[2..]).unwrap();
@@ -351,7 +404,7 @@ mod tests {
 
     #[test]
     fn activity_before_any_prompt_gets_implicit_turn() {
-        let mut store = Store::open_in_memory().unwrap();
+        let store = Store::open_in_memory().unwrap();
         let events = sample_events();
         let stats = store.ingest(&AgentId::CLAUDE, "s1", &events[4..]).unwrap();
         let turns = store.all_turns(stats.session_id).unwrap();
