@@ -114,7 +114,7 @@ impl Store {
                 .prepare("SELECT source_event_id FROM turn_items WHERE turn_id=?1 ORDER BY seq")?
                 .query_map([turn], |r| r.get(0))?
                 .collect::<rusqlite::Result<Vec<String>>>()?;
-            if !aligned(&existing, &items) {
+            if !aligned(&existing, &items) || self.owned_elsewhere(session, turn, &items)? {
                 result.partial = true;
                 continue;
             }
@@ -135,8 +135,6 @@ impl Store {
                     )? {
                         result.inserted += 1;
                         result.changed_session = Some(session);
-                    } else if !existing.iter().any(|e| e == id) {
-                        anyhow::bail!("conflicting follow-up identity");
                     }
                 }
             }
@@ -152,12 +150,69 @@ impl Store {
         }
         Ok(())
     }
+
+    /// Whether a follow-up of this turn is already stored under another turn of the session.
+    /// Such a conflict leaves the turn as it is and marks the source partial.
+    fn owned_elsewhere(&self, session: i64, turn: i64, items: &[(&str, &IrEvent)]) -> Result<bool> {
+        let mut owner = self
+            .conn
+            .prepare("SELECT turn_id FROM turn_items WHERE session_id=?1 AND source_event_id=?2")?;
+        for (id, event) in items {
+            if !matches!(event, IrEvent::UserMessage { .. }) {
+                continue;
+            }
+            let stored: Option<i64> = owner
+                .query_row(params![session, id], |r| r.get(0))
+                .optional()?;
+            if stored.is_some_and(|t| t != turn) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::test_events::{sample_events, t};
+
+    #[test]
+    fn a_follow_up_stored_under_another_turn_is_partial_not_an_error() {
+        let store = Store::open_in_memory().unwrap();
+        let agent = AgentId::CLAUDE;
+        let prompt = |id: &str| IrEvent::TurnStart {
+            source_event_id: id.into(),
+            timestamp: t("2026-11-16T01:00:00Z"),
+            user_prompt: id.into(),
+        };
+        let reply = |id: &str| IrEvent::AgentMessage {
+            source_event_id: id.into(),
+            timestamp: t("2026-11-16T01:00:10Z"),
+            text: id.into(),
+        };
+        let input = IrEvent::UserMessage {
+            source_event_id: "followup:f".into(),
+            timestamp: t("2026-11-16T01:00:20Z"),
+            text: "f".into(),
+        };
+        let stored = [
+            prompt("u1"),
+            reply("a1"),
+            prompt("u2"),
+            input.clone(),
+            reply("a2"),
+        ];
+        let session = store.ingest(&agent, "demo", &stored).unwrap().session_id;
+        // A replay that places the same follow-up in the first turn.
+        let replay = [prompt("u1"), reply("a1"), input, prompt("u2"), reply("a2")];
+        let result = store.recover_followups(&agent, "demo", &replay).unwrap();
+        assert!(result.partial);
+        assert_eq!(result.inserted, 0);
+        let turns = store.all_turns(session).unwrap();
+        assert_eq!(store.turn_items(turns[0].id).unwrap().len(), 1);
+        assert_eq!(store.turn_items(turns[1].id).unwrap().len(), 2);
+    }
 
     #[test]
     fn orphan_and_conflicting_order_never_append_to_the_last_turn() {
