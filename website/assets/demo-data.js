@@ -355,11 +355,6 @@ window.LANTAI_DEMO_DATA = {
         { name: "Status Page", hours: 38, m: [3, 3], t: "Put a public status page in front of the payments API" },
         { name: "Design Notes", hours: 24, m: [7, 8], t: "Gathered the year's design decisions into short, searchable notes" },
       ],
-      foundations: [
-        { p: "B", name: "One job queue", t: "Every action that moves money runs through it; a new flow plugs in without new locking." },
-        { p: "F", name: "Offline-first sync", t: "Any new screen in Field App works without a connection from the start." },
-        { p: "D", name: "Checked docs", t: "Docs changes ship with the code, and a broken link fails the build." },
-      ],
       closing: "This year, billing went from the thing that broke to the thing everything else rests on, and Field App went from a prototype to daily use. Most of the time went to those two; the rest built the docs and a 1.0 for tidy around them. What stands now is a queue, an offline app and docs that check themselves.",
       mottos: [
         "Stone set on stone through the long wet spring; by winter the wall stands, and the field beyond it opens.",

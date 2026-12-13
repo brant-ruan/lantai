@@ -3,7 +3,7 @@
 //!
 //! The layout is fixed: title and stats line (the program's) and the headline, then
 //! `## Achievements` (the lead first) and `## Chapters`, one `## <project>` per project
-//! mentioned, then `## Foundations` and `## Closing`. Fixed sections are told from project
+//! mentioned, then `## Closing`. Fixed sections are told from project
 //! sections by their place; a key project's section starts with the program's stats line and
 //! its essence, another project's has a single item.
 
@@ -51,13 +51,6 @@ pub struct ProjectBlock {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Foundation {
-    pub name: String,
-    pub text: String,
-    pub anchors: Vec<MonthAnchor>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Narrative {
     /// The title line without `# `.
     pub title: String,
@@ -70,7 +63,6 @@ pub struct Narrative {
     pub chapters: Vec<Chapter>,
     /// Key projects first, then the others, each in the order the model gave.
     pub projects: Vec<ProjectBlock>,
-    pub foundations: Vec<Foundation>,
     pub closing: String,
     pub motto: String,
 }
@@ -144,15 +136,6 @@ pub fn render(n: &Narrative, t: &YearlyText) -> String {
             out.push_str(&item_line(item, t));
             out.push('\n');
         }
-    }
-    out.push_str(&format!("\n## {}\n", t.foundations));
-    for f in &n.foundations {
-        out.push_str(&format!(
-            "- **{}**{sep}{}{}\n",
-            one_line(&f.name),
-            one_line(&f.text),
-            anchor_tail(&f.anchors)
-        ));
     }
     out.push_str(&format!("\n## {}\n", t.closing));
     if !n.closing.trim().is_empty() {
@@ -272,11 +255,10 @@ pub fn parse(markdown: &str, t: &YearlyText) -> Option<Narrative> {
         }
     }
     n.headline = headline.join(" ");
-    if sections.len() < 4 {
+    if sections.len() < 3 {
         return None;
     }
     let closing = sections.pop()?;
-    let foundations = sections.pop()?;
     let mut rest = sections.into_iter();
     let achievements = rest.next()?;
     let chapters = rest.next()?;
@@ -327,22 +309,6 @@ pub fn parse(markdown: &str, t: &YearlyText) -> Option<Narrative> {
                 .collect(),
         });
     }
-    n.foundations = bullets(&foundations.lines)
-        .into_iter()
-        .map(|l| {
-            let anchors = anchors::month_references(l);
-            let l = anchors::strip_months(l);
-            let (name, text) = match bold_label(&l) {
-                Some((name, tail)) => (name, after_separator(tail, sep).to_string()),
-                None => (String::new(), l.trim().to_string()),
-            };
-            Foundation {
-                name,
-                text,
-                anchors,
-            }
-        })
-        .collect();
     let mut paragraph = Vec::new();
     for line in &closing.lines {
         match line.trim().strip_prefix("> ") {
@@ -420,11 +386,6 @@ mod tests {
                     }],
                 },
             ],
-            foundations: vec![Foundation {
-                name: "Settlement core".into(),
-                text: "a new currency is configuration".into(),
-                anchors: vec![("2026-04".into(), 3)],
-            }],
             closing: "A year of laying ground.".into(),
             motto: "Build the floor before the rooms.".into(),
         }
@@ -446,9 +407,7 @@ mod tests {
         assert!(md.contains(
             "## Ledger\n> 412 h · 120 active days · Jan–Oct\nFrom scripts to a settlement core.\n- [memorable] Core rewritten (Jan–Feb)"
         ));
-        assert!(
-            md.contains("- **Settlement core**: a new currency is configuration [#M2026-04.P3]")
-        );
+        assert!(md.contains("- Moved to static pages (Mar) [#M2026-03.P5]\n\n## Closing\n"));
         assert!(md.ends_with("A year of laying ground.\n\n> Build the floor before the rooms.\n"));
         assert_eq!(parse(&md, EN.yearly()), Some(n));
     }

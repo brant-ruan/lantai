@@ -19,7 +19,6 @@
   ],
   "achievements": [{"level": "milestone | memorable", "lead": true, "text": "...", "anchors": ["M2026-04.P3"]}],
   "chapters": [{"name": "...", "from": "2026-01", "to": "2026-03", "text": "...", "anchors": ["M2026-02.P3"]}],
-  "foundations": [{"name": "...", "text": "...", "anchors": ["M2026-04.P3"]}],
   "closing": "一段话",
   "motto": "一句话"
 }

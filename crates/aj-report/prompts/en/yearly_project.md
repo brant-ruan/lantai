@@ -12,8 +12,6 @@ Judge its items, each one thing that happened this year:
 - Merge the same thread across months into one item and give every month it spans. Points earlier in a monthly section mattered more that month; a thread that recurs across months mattered more than one that appears once
 - At most 6 items, most important first; fewer is better than padding
 
-Foundations are things built this year that the next can rely on: a system, a settled design, a tool, a way of working. Name only what the material shows was finished; at most 3, often none.
-
 Write plainly: results as completed facts, at most about 20 words each, no exclamation marks, no judgment of progress, nothing about what is unfinished, no plans.
 
 Return only this JSON object, with no text before or after it:
@@ -23,9 +21,6 @@ Return only this JSON object, with no text before or after it:
   "summary": "one line: what the project's year came to",
   "items": [
     {"level": "milestone | memorable", "text": "the result, as completed", "months": ["2026-04"], "reason": "for a memorable item: what in the material makes it memorable"}
-  ],
-  "foundations": [
-    {"name": "short name", "text": "what it is and what it lets the next year do", "months": ["2026-04"]}
   ]
 }
 - "months" lists month keys (YYYY-MM) taken only from the headings of the material

@@ -92,7 +92,7 @@ The hero demo imitates the desktop app's layout with made-up data and can be cli
   (with its Preview / Raw switch for agent replies; Preview renders inline code only),
   reassigning and ignoring followed by Update, generation progress, draft / final, editing, the
   project page (by day, week, month or quarter), statistics, sidebar report batches in all four
-  period lists, and the year in review (its eleven cards, moved between by scrolling, the dots,
+  period lists, and the year in review (its ten cards, moved between by scrolling, the dots,
   and the arrow keys while the cards have focus; Another motto cycles the hand-written mottos;
   Esc closes it). Version history, export, settings, and the year's Update and Copy as Markdown
   do nothing.

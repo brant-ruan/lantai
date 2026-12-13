@@ -868,8 +868,6 @@ export const zhHans = {
     projectsNote: "生成年度叙述后，重点项目各有一张卡片。",
     achievements: "年度成就",
     achievementsHint: "这一年跨项目的里程碑与难忘时刻，按时间排列。",
-    foundations: "打下的基础",
-    foundationsHint: "今年建成、明年可以依靠的东西：系统、定下的设计、工具与工作方式。",
     notGenerated: "由模型根据这一年的月报写成；尚未生成。",
     status: {
       notGenerated: "未生成",
@@ -909,7 +907,6 @@ export const zhHans = {
     closingSentence: (c) =>
       `${c.year} 年，${c.days} 天里工作了 ${c.hours} 小时，涉及 ${c.projects} 个项目、${c.sessions} 个会话。`,
     backToStart: "回到开头",
-    archiveCount: () => "项基础沉淀入册",
     colophonFrom: (months) => `据 ${months} 份月报写成`,
     notice: (year) => `${year} 年的年度回顾已经可以查看了。`,
     noticeOpen: "打开",

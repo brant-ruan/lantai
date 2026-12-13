@@ -1,14 +1,13 @@
 // The year in review's narrative cards: the front page (the lead achievement as a headline,
-// the others in columns), one portrait per key project, the other projects as an index and the
-// foundations as books on a shelf. The chapters are drawn on the months card (`YearMonths.tsx`),
+// the others in columns), one portrait per key project and the other projects as an index. The chapters are drawn on the months card (`YearMonths.tsx`),
 // the closing and motto on the colophon (`YearColophon.tsx`).
 // Each item's time opens the monthly report it cites at its project.
 
 import { monthName, useLanguage } from "../../i18n";
-import type { MonthAnchor, YearFoundation, YearItem, YearProject, YearProjectBlock } from "../../types";
+import type { MonthAnchor, YearItem, YearProject, YearProjectBlock } from "../../types";
 import { formatPct } from "../stats/statsFormat";
 import { YearCard, type CardPlace } from "./YearFrame";
-import { citedProjects, portraitParts, projectColour, sentenceHours } from "./yearLayout";
+import { citedProjects, portraitParts, sentenceHours } from "./yearLayout";
 
 /** Opens the monthly report of an anchor at its project. */
 export type OpenAnchor = (anchor: MonthAnchor) => void;
@@ -187,61 +186,6 @@ export function OtherProjectsCard({
             </li>
           );
         })}
-      </ol>
-    </YearCard>
-  );
-}
-
-/** How tall each spine on the shelf stands, in percent of the shelf, in turn. */
-const SPINE_HEIGHTS = [100, 86, 94, 80, 91];
-
-/** The foundations as books on a shelf, their descriptions below in the same order. */
-export function ArchiveCard({
-  foundations,
-  projectNames,
-  top,
-  ...place
-}: CardPlace & {
-  foundations: YearFoundation[];
-  projectNames: Map<number, string>;
-  top: { projectId: number }[];
-}) {
-  const ty = useLanguage().t.year;
-  const colour = (f: YearFoundation) => projectColour(f.anchors[0]?.projectId, top);
-  return (
-    <YearCard {...place} tone="light" label={ty.foundations} wide className="year-archive">
-      <div className="year-shelf">
-        <div className="year-books">
-          {foundations.map((f, i) => {
-            const project = f.anchors[0] ? projectNames.get(f.anchors[0].projectId) : undefined;
-            return (
-              <div
-                key={i}
-                className="year-spine"
-                style={{ height: `${SPINE_HEIGHTS[i % SPINE_HEIGHTS.length]}%`, background: colour(f) }}
-              >
-                <b>{f.name}</b>
-                {project && <small>{project}</small>}
-              </div>
-            );
-          })}
-        </div>
-        <div className="year-archive-count">
-          <b>{foundations.length}</b>
-          <span>{ty.archiveCount(foundations.length)}</span>
-        </div>
-      </div>
-      <ol className="year-archive-notes" style={{ gridTemplateColumns: `repeat(${foundations.length}, 1fr)` }}>
-        {foundations.map((f, i) => (
-          <li key={i}>
-            <span className="year-archive-tag">
-              <i style={{ background: colour(f) }} aria-hidden />
-              {f.name}
-            </span>
-            <p>{f.text}</p>
-            <Cited anchors={f.anchors} names={projectNames} />
-          </li>
-        ))}
       </ol>
     </YearCard>
   );

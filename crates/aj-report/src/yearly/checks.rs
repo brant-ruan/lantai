@@ -2,7 +2,7 @@
 //! "Year in review", "Checks"). Pure logic.
 //!
 //! Step 1 returns one project's review: a suggested level, its milestone and memorable items
-//! by month, a summary and foundation candidates. Step 2 returns the year's draft. Neither is
+//! by month, and a summary. Step 2 returns the year's draft. Neither is
 //! trusted: levels come from a fixed set and stay within their limits, anchors are checked
 //! against the monthly sections that exist, one achievement is the lead, and chapters keep to
 //! the year's months, in order and without overlap.
@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use anyhow::Result;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use super::narrative::{one_line, Chapter, Foundation, Item, ItemLevel, Narrative, ProjectBlock};
+use super::narrative::{one_line, Chapter, Item, ItemLevel, Narrative, ProjectBlock};
 use crate::anchors::{parse_month_anchor, AnchorCheck, MonthAnchor};
 use crate::lang::YearlyText;
 use crate::model_json::parse_json_object;
@@ -28,8 +28,6 @@ pub const MAX_ACHIEVEMENT_MILESTONES: usize = 6;
 pub const MAX_MEMORABLE: usize = 3;
 /// Achievements at most.
 pub const MAX_ACHIEVEMENTS: usize = 8;
-/// Foundations at most.
-pub const MAX_FOUNDATIONS: usize = 5;
 /// Chapters at most.
 pub const MAX_CHAPTERS: usize = 4;
 /// Items a project's review keeps at most.
@@ -91,8 +89,6 @@ pub struct ProjectReview {
     pub summary: String,
     #[serde(default)]
     pub items: Vec<ReviewItem>,
-    #[serde(default)]
-    pub foundations: Vec<ReviewFoundation>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -105,16 +101,6 @@ pub struct ReviewItem {
     pub months: Vec<String>,
     #[serde(default)]
     pub reason: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ReviewFoundation {
-    #[serde(default)]
-    pub name: String,
-    #[serde(default)]
-    pub text: String,
-    #[serde(default)]
-    pub months: Vec<String>,
 }
 
 /// Parse a project's review and keep what step 2 may use: a level from the fixed set,
@@ -142,15 +128,6 @@ pub fn parse_review(output: &str, months: &BTreeSet<String>) -> Result<ProjectRe
         })
         .take(MAX_REVIEW_ITEMS)
         .collect();
-    r.foundations = r
-        .foundations
-        .into_iter()
-        .filter(|f| !f.name.trim().is_empty())
-        .map(|f| ReviewFoundation {
-            months: keep(&f.months),
-            ..f
-        })
-        .collect();
     Ok(r)
 }
 
@@ -167,8 +144,6 @@ pub struct YearDraft {
     pub achievements: Vec<DraftItem>,
     #[serde(default)]
     pub chapters: Vec<DraftChapter>,
-    #[serde(default)]
-    pub foundations: Vec<DraftFoundation>,
     #[serde(default)]
     pub closing: String,
     #[serde(default)]
@@ -211,16 +186,6 @@ pub struct DraftChapter {
     pub from: String,
     #[serde(default)]
     pub to: String,
-    #[serde(default)]
-    pub text: String,
-    #[serde(default)]
-    pub anchors: Vec<String>,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-pub struct DraftFoundation {
-    #[serde(default)]
-    pub name: String,
     #[serde(default)]
     pub text: String,
     #[serde(default)]
@@ -471,18 +436,6 @@ pub fn check_draft(
         last = Some(to);
     }
 
-    let foundations = draft
-        .foundations
-        .iter()
-        .filter(|f| !f.name.trim().is_empty() && !f.text.trim().is_empty())
-        .take(MAX_FOUNDATIONS)
-        .map(|f| Foundation {
-            name: f.name.trim().to_string(),
-            text: f.text.trim().to_string(),
-            anchors: checked(&f.anchors, &any_section, &mut check),
-        })
-        .collect();
-
     key.extend(other);
     let narrative = Narrative {
         title: facts.title.clone(),
@@ -491,7 +444,6 @@ pub fn check_draft(
         achievements,
         chapters,
         projects: key,
-        foundations,
         closing: draft.closing.trim().to_string(),
         motto: clean_sentence(&draft.motto),
     };
@@ -542,8 +494,7 @@ mod tests {
             r#"```json
             {"level": "Key", "reason": "r", "summary": "s",
              "items": [{"level": "milestone", "text": "a", "months": ["2026-4", "2026-09"]},
-                       {"level": "ordinary", "text": "b", "months": ["2026-01"]}],
-             "foundations": [{"name": "core", "text": "t", "months": ["2026-01"]}]}
+                       {"level": "ordinary", "text": "b", "months": ["2026-01"]}]}
             ```"#,
             &months,
         )
@@ -551,7 +502,6 @@ mod tests {
         assert_eq!(r.level, "key");
         assert_eq!(r.items.len(), 1);
         assert_eq!(r.items[0].months, vec!["2026-04".to_string()]);
-        assert_eq!(r.foundations[0].months, vec!["2026-01".to_string()]);
     }
 
     #[test]
@@ -573,7 +523,7 @@ mod tests {
                 {"level": "milestone", "text": "early", "anchors": ["M2026-01.P3"]},
                 {"level": "nonsense", "text": "plain"}
               ],
-              "foundations": [{"name": "core", "text": "kept", "anchors": ["M2026-05.P3"]}],
+              "chapters": [{"name": "Core", "from": "2026-01", "to": "2026-04", "text": "kept", "anchors": ["M2026-05.P3"]}],
               "closing": "Done.",
               "motto": "  “Keep the floor level.” "
             }"#,
@@ -611,7 +561,7 @@ mod tests {
         assert_eq!(n.achievements[1].level, Some(ItemLevel::Memorable));
 
         // An anchor to a month without a section is removed.
-        assert!(n.foundations[0].anchors.is_empty());
+        assert!(n.chapters[0].anchors.is_empty());
         assert_eq!(n.motto, "Keep the floor level.");
         assert_eq!(check.invalid, 2);
     }

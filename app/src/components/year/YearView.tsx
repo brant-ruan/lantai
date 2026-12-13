@@ -27,7 +27,6 @@ import { PlaceholderCard, type CardPlace } from "./YearFrame";
 import { MonthsCard } from "./YearMonths";
 import { AgentsCard, ProjectsCard, WeightCard } from "./YearNumbers";
 import {
-  ArchiveCard,
   FrontPageCard,
   OtherProjectsCard,
   PortraitCard,
@@ -125,20 +124,6 @@ export function YearView(props: YearViewProps) {
     if (others.length > 0) {
       add(ty.otherProjects, (p) => (
         <OtherProjectsCard blocks={others} numbers={data.projects} onOpen={props.onOpenAnchor} {...p} />
-      ));
-    }
-    if (!story) {
-      add(ty.foundations, (p) => (
-        <PlaceholderCard {...p} tone="light" label={ty.foundations} hint={ty.foundationsHint} />
-      ));
-    } else if (story.foundations.length > 0) {
-      add(ty.foundations, (p) => (
-        <ArchiveCard
-          foundations={story.foundations}
-          projectNames={projectNames}
-          top={data.topProjects}
-          {...p}
-        />
       ));
     }
     const written = story && props.narrative

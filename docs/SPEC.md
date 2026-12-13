@@ -1101,7 +1101,7 @@ It has two parts that ship and work separately:
 2. **The year's narrative**, written by a model from the year's monthly reports, generated on
    request and stored as a yearly report (`aj-report/src/yearly/`).
 
-Without the narrative the page still opens, with placeholders that offer to generate it, and
+Without the narrative the page still opens, with a placeholder that offers to generate it, and
 one card listing every project's numbers in place of the project cards.
 
 ### What counts
@@ -1177,13 +1177,12 @@ effort, a stated first), never an invented one.
 
 1. **One request per project** (projects in parallel, internal prompt `yearly_project`, JSON like
    digests): a suggested level with a one-line reason, the project's items with level, month or
-   month range and anchors, a one-line summary, and candidates for "foundations" (things built
-   this year that the next can rely on: a system, a settled design, a tool, a way of working).
+   month range and anchors, and a one-line summary.
 2. **One request for the year** (the user's yearly prompt plus `yearly_rules`): from every
    project's step-1 result and the year's numbers, the final project levels and order, the
    year's **headline**, the year's achievements (milestones and memorable items across projects,
    five to eight, in date order, one of them marked as the **lead**), the year's **chapters**,
-   each key project's **essence** and milestones, one line per other project, the foundations,
+   each key project's **essence** and milestones, one line per other project,
    a closing paragraph and the year's motto. It is returned as JSON too, so the program checks it before anything is written and
    writes the Markdown itself (`yearly/narrative.rs`).
 
@@ -1243,8 +1242,8 @@ item's valid anchors, so an item without one has no time.
 
 **Anchors** point to a project's section in a monthly report: `[#M2026-04.P3]` (month, project
 ID), so renaming a project does not break them. The valid set for a project section is that
-project's months with a section; for the cross-project parts (achievements, chapters,
-foundations) it is the union. They open the monthly report at the project. `anchors.rs` handles
+project's months with a section; for the cross-project parts (achievements and chapters) it is
+the union. They open the monthly report at the project. `anchors.rs` handles
 them beside slice anchors.
 
 ### Storage, versions and Update
@@ -1270,15 +1269,13 @@ them beside slice anchors.
   - [milestone] … (Jan–Feb) [#M2026-01.P3]
   ## <other project>
   - One line (Mar) [#M2026-03.P5]
-  ## Foundations
-  - **Unified settlement core**: a new currency is configuration, not code.
   ## Closing
   Paragraph.
   > Motto.
   ```
 
   Fixed sections are told from project sections by their place: achievements and chapters
-  first, foundations and closing last; all four are written even when empty. The headline is the
+  first, closing last; all three are written even when empty. The headline is the
   plain line under the stats line. A chapter's span is written with the locale's month names
   and read back through them. A key project's section starts with the program's stats line
   (time, active days and its span of months, from `YearStats`) and its essence, and its
@@ -1357,13 +1354,7 @@ chapters.
    not the user's words).
 8. **Other projects** (narrative): an index in two columns, each project with its name, a
    dotted leader to its hours and month, and its one line below.
-9. **Into the archive** (narrative): the foundations as books on a shelf, each a solid spine in
-   its project's colour (the months card's: the top four their series colour, the rest the
-   "other" colour) of varying height, with its name and the project's name set down the spine
-   (upright in Chinese, turned to read top to bottom in English, as books are), standing on a
-   heavy rule; how many there are, large, at the shelf's end; the descriptions below in the
-   same order, each with its spine's colour.
-10. **Colophon:** the closing paragraph and the motto set large (vertically in Chinese) as one
+9. **Colophon:** the closing paragraph and the motto set large (vertically in Chinese) as one
     group in the middle of the page, bottom-aligned so the paragraph's last line meets the
     motto's last character (narrative), and over the paragraph an orchid in a few ink strokes
     (the orchid of the Chinese name; leaves in the card's text colour, flowers lighter, their
@@ -1374,12 +1365,12 @@ chapters.
     which model, and at its end two quiet actions, "Another motto" and "Back to the start"
     (which returns to the cover).
 
-Without the narrative, cards 3, 7, 8 and 9 are placeholders that offer to generate it, the
-cover has no headline, and one card listing every project's numbers stands in place of the
-portraits.
+Without the narrative, card 3 is a placeholder that offers to generate it, the cover has no
+headline, card 8 is left out, and one card listing every project's numbers stands in place of
+the portraits.
 
 Every narrative item says which project it belongs to: a project's own card names it in its
-title, and items that cross projects (achievements, chapters, foundations) list the projects
+title, and items that cross projects (achievements and chapters) list the projects
 they cite.
 
 **Layout:** a wide editorial grid, asymmetric where a card has one strong element (the year,
@@ -1388,7 +1379,7 @@ from card to card, however long each card is.
 
 **Look:** substantial through type, scale and space: the theme's `--heading-font`; display
 numerals and names far larger than the text around them; fine rules and a few heavy ones
-(the front page's rule under the lead, the shelf); running text justified, display lines (the
+(the front page's rule under the lead); running text justified, display lines (the
 headline, the motto, the closing sentence) balanced. Every card is a solid colour; the number
 cards are deep and the narrative cards light, the closing the lightest. The colours are mixed
 from the theme's own variables with `color-mix()` (`--text`, `--bg`, `--surface`, `--accent`,
