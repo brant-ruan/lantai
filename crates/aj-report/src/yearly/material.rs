@@ -159,7 +159,7 @@ fn months_text(reported: &BTreeSet<String>, active: &BTreeSet<String>) -> String
         let line = if reported.contains(m) {
             "monthly report"
         } else {
-            "active, no monthly report (the program writes this month's chronicle line)"
+            "active, no monthly report (no material for this month)"
         };
         let _ = writeln!(out, "- {m}: {line}");
     }

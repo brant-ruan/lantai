@@ -101,17 +101,17 @@ fn mock(app: i64, lib: i64) -> MockEngine {
         } else if prompt.contains("Projects, each reviewed on its own") {
             format!(
                 r#"{{
+                  "headline": "Login stopped dropping.",
                   "projects": [
-                    {{"id": {app}, "level": "key", "milestones": [
+                    {{"id": {app}, "level": "key", "essence": "From flaky refresh to one shared lock.", "milestones": [
                       {{"text": "OAuth refresh reworked", "anchors": ["M2026-10.P{app}", "M2026-11.P{app}"]}},
                       {{"text": "Invented", "anchors": ["M2026-12.P{app}"]}}]}},
                     {{"id": {lib}, "level": "other", "line": {{"text": "Dependencies kept current", "anchors": ["M2026-11.P{lib}"]}}}}
                   ],
                   "achievements": [{{"level": "milestone", "text": "Login no longer drops", "anchors": ["M2026-11.P{app}"]}}],
-                  "chronicle": [
-                    {{"month": "2026-10", "text": "OAuth work began"}},
-                    {{"month": "2026-11", "text": "The lock was shared"}},
-                    {{"month": "2026-12", "text": "Invented December"}}
+                  "chapters": [
+                    {{"name": "Untangling", "from": "2026-10", "to": "2026-11", "text": "The refresh was reworked.", "anchors": ["M2026-11.P{app}"]}},
+                    {{"name": "Overlapping", "from": "2026-11", "to": "2026-12", "text": "Dropped."}}
                   ],
                   "foundations": [{{"name": "Shared lock", "text": "clients refresh once", "anchors": ["M2026-11.P{app}"]}}],
                   "closing": "A year of steady ground.",
@@ -142,18 +142,31 @@ fn reviews_each_project_then_writes_the_year_and_checks_it() {
     }));
     let md = &r.markdown;
     assert!(md.starts_with("# 2026 · Year in review\n> "), "{md}");
+    assert!(
+        md.contains("\nLogin stopped dropping.\n\n## Achievements\n"),
+        "{md}"
+    );
     assert!(md.contains(&format!(
         "- [milestone] Login no longer drops (Nov) [#M2026-11.P{app}]"
     )));
-    // December is active without a monthly report: the program's line, not the model's.
-    assert!(md.contains("- Dec: no monthly report yet"), "{md}");
-    assert!(!md.contains("Invented December"));
-    // A key project gets the program's stats line; anchors to months without a section go.
+    // A chapter that overlaps an earlier one is dropped.
+    assert!(
+        md.contains(&format!(
+            "## Chapters\n- **Untangling** (Oct–Nov): The refresh was reworked. [#M2026-11.P{app}]\n\n"
+        )),
+        "{md}"
+    );
+    // A key project gets the program's stats line and its essence; anchors to months without
+    // a section go.
     assert!(md.contains("## app\n> "), "{md}");
+    assert!(
+        md.contains("\nFrom flaky refresh to one shared lock.\n- [milestone] OAuth"),
+        "{md}"
+    );
     assert!(md.contains(&format!(
-        "- OAuth refresh reworked (Oct–Nov) [#M2026-10.P{app}] [#M2026-11.P{app}]"
+        "- [milestone] OAuth refresh reworked (Oct–Nov) [#M2026-10.P{app}] [#M2026-11.P{app}]"
     )));
-    assert!(md.contains("- Invented\n"));
+    assert!(md.contains("- [milestone] Invented\n"));
     assert!(md.contains(&format!(
         "## lib\n- Dependencies kept current (Nov) [#M2026-11.P{lib}]"
     )));
@@ -188,7 +201,15 @@ fn reviews_each_project_then_writes_the_year_and_checks_it() {
     let read_back = read(md, "en").unwrap();
     assert_eq!(read_back.projects.len(), 2);
     assert!(read_back.projects[0].key && !read_back.projects[1].key);
-    assert_eq!(read_back.chronicle[2].text, None);
+    assert_eq!(read_back.headline, "Login stopped dropping.");
+    assert_eq!(
+        (read_back.chapters[0].from, read_back.chapters[0].to),
+        (10, 11)
+    );
+    assert_eq!(
+        read_back.projects[0].essence,
+        "From flaky refresh to one shared lock."
+    );
     // Inside a project's own section a reference is the month alone; elsewhere it names the
     // project.
     let names = store.project_names().unwrap();

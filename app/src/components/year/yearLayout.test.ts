@@ -2,18 +2,20 @@ import { describe, expect, it } from "vitest";
 import {
   busiestMonth,
   cardKeyStep,
+  chapterShade,
   citedProjects,
-  ringWedges,
-  sentenceHours,
-  templateParts,
-  weightFigures,
-  workingWindow,
   heatColumns,
   monthStarts,
   noticeYear,
+  portraitParts,
+  ringWedges,
+  sentenceHours,
   sexagenaryName,
+  templateParts,
+  weightFigures,
+  workingWindow,
 } from "./yearLayout";
-import type { YearMonth } from "../../types";
+import type { YearItem, YearMonth } from "../../types";
 
 describe("heatColumns", () => {
   const cols = heatColumns(2026, [
@@ -162,5 +164,39 @@ describe("sentenceHours", () => {
     expect(sentenceHours(725)).toBe("12");
     expect(sentenceHours(150)).toBe("2.5");
     expect(sentenceHours(0)).toBe("0.0");
+  });
+});
+
+describe("chapterShade", () => {
+  it("runs from near the text to the accent", () => {
+    expect([0, 1, 2].map((i) => chapterShade(i, 3))).toEqual([35, 68, 100]);
+    expect(chapterShade(0, 1)).toBe(100);
+  });
+});
+
+describe("portraitParts", () => {
+  const item = (level: YearItem["level"], text: string, months: string[]): YearItem => ({
+    level,
+    text,
+    when: "",
+    anchors: months.map((month) => ({ month, projectId: 3 })),
+  });
+  it("quotes the first memorable item and pins the rest under their months", () => {
+    const parts = portraitParts([
+      item("milestone", "a", ["2026-02", "2026-03"]),
+      item("memorable", "b", ["2026-04"]),
+      item("memorable", "c", ["2026-02"]),
+      item("milestone", "d", []),
+    ]);
+    expect(parts.quote?.text).toBe("b");
+    expect(parts.milestones.map((m) => [m.item.text, m.number])).toEqual([
+      ["a", 1],
+      ["c", 2],
+      ["d", 3],
+    ]);
+    expect(parts.pins).toEqual({ 2: [1, 2] });
+  });
+  it("has no quote without a memorable item", () => {
+    expect(portraitParts([item("milestone", "a", ["2026-01"])]).quote).toBeNull();
   });
 });

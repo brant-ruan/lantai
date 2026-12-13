@@ -867,8 +867,6 @@ export const zhHans = {
     projectsNote: "生成年度叙述后，重点项目各有一张卡片。",
     achievements: "年度成就",
     achievementsHint: "这一年跨项目的里程碑与难忘时刻，按时间排列。",
-    chronicle: "年度纪事",
-    chronicleHint: "每月一行，写那个月完成了什么。",
     foundations: "打下的基础",
     foundationsHint: "今年建成、明年可以依靠的东西：系统、定下的设计、工具与工作方式。",
     notGenerated: "由模型根据这一年的月报写成；尚未生成。",
@@ -904,6 +902,9 @@ export const zhHans = {
     anotherMotto: "换一句",
     openMonth: (months: string) => `打开月报（${months}）`,
     keyProject: "重点项目",
+    chapters: "篇章",
+    chapterNumber: (n) => `第${"一二三四五六"[n - 1] ?? n}章`,
+    shareOfYear: (share) => `占全年 ${share}`,
     closingSentence: (c) =>
       `${c.year} 年，${c.days} 天里工作了 ${c.hours} 小时，涉及 ${c.projects} 个项目、${c.sessions} 个会话。`,
     backToStart: "回到开头",

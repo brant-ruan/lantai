@@ -17,19 +17,21 @@ stored data or exported IR is affected:
 ### Added
 
 - **Year in review: the narrative.** The year in review can now be written by a model from the
-  year's monthly reports: the year's achievements, a chronicle with a line per month, a card
-  for each key project with its milestones, a line for each other project, the foundations the
-  next year can build on, a closing paragraph and a motto. It weighs rather than summarizes:
-  each project is first reviewed on its own (one request per project), then one request writes
-  the year, and the program holds it to fixed levels and limits, checks every reference to a
-  monthly report and writes "no monthly report yet" for months without one. The page says how
-  many requests a generation takes before it starts, and a ring in the header fills as each
-  step finishes; Update reviews only the projects whose monthly sections changed; "Another
-  one" asks for a new motto alone. Each achievement, chronicle line and foundation shows the
-  projects it belongs to (in copied Markdown too), each item's month opens the monthly report
-  at that project, and Copy as Markdown copies the whole review. The yearly prompt can be
-  edited in Settings → Prompts. On the command line: `aj report yearly [--year 2026]
-  [--update] [--motto]`, and `aj report history --year` / `show --year`.
+  year's monthly reports: a headline on the cover, the year's achievements as a front page (the
+  one that weighed most as its headline), the year in two to four chapters drawn over its months,
+  a portrait of each key project (what it became over the year, its months and its milestones), a
+  line for each other project, the foundations the next year can build on, a closing paragraph and
+  a motto. It weighs rather than summarizes: each project is first reviewed on its own (one
+  request per project), then one request writes the year, and the program holds it to fixed levels
+  and limits, keeps the chapters in order and checks every reference to a monthly report; months
+  without one are marked on the months card. The page says how many requests a generation takes
+  before it starts, and a ring in the header fills as each step finishes; Update reviews only the
+  projects whose monthly sections changed; "Another one" asks for a new motto alone. Each
+  achievement, chapter and foundation shows the projects it belongs to (in copied Markdown too),
+  each item's month opens the monthly report at that project, and Copy as Markdown copies the
+  whole review. The yearly prompt can be edited in Settings → Prompts. On the command line: `aj
+  report yearly [--year 2026] [--update] [--motto]`, and `aj report history --year` / `show
+  --year`.
 - **Year in review: the year in numbers.** View → Year in Review (Cmd+7) opens a page that
   looks back on a calendar year, read like the pages of one volume: one card per screen, each
   with a running head and a folio. The cover sets the year in large numerals over a print of
@@ -45,7 +47,7 @@ stored data or exported IR is affected:
   The page can also be opened from the book icon in the sidebar's footer and from the
   statistics page, and from 1 December to 31 January a notice offers it once per year. The
   Lantai themes stamp the cover with the year's sexagenary name. The narrative cards
-  (achievements, chronicle, foundations) stay placeholders until a narrative is generated. On
+  (achievements, foundations) stay placeholders until a narrative is generated. On
   the command line: `aj year [YEAR]`.
 - **Quarterly reports.** A quarter (`2026-Q4`, October to December) is written from its months'
   monthly reports, the way a monthly report is written from weekly ones: one request per project,
