@@ -7,8 +7,8 @@ forms, a pitfall is worth recording, or the state of the project changes, update
 
 **Lantai** reads the session records that coding agents leave on the machine, turns them into one
 versioned intermediate representation (IR), and writes daily, weekly, monthly and quarterly work
-journals from it, together with notes written by the person. The IR is the core asset; reports
-are its first consumer. Each agent's format knowledge lives in its own adapter.
+journals, plus a year in review from the monthly reports. Human notes appear alongside reports.
+The IR is the core asset. Reports are its first consumer. Each agent's format knowledge lives in its own adapter.
 
 - [docs/SPEC.md](docs/SPEC.md): the design, the single source of truth. Change it before changing
   the design in code.
@@ -118,7 +118,7 @@ files.
 
 The desktop app (`app/`, Tauri v2 + React): `App.tsx` only composes views and cross-view actions;
 view state lives in `app/src/hooks/` (`useAppMetadata` for the lists every view shares,
-`usePeriodView` for day, week and month, `useProjectView`, `useStatsView`, `useYearView` for the
+`usePeriodView` for day, week, month and quarter, `useProjectView`, `useStatsView`, `useYearView` for the
 year in review and its narrative, …). `components/` keeps
 shared widgets at the top and groups the rest by area (`sidebar/`, `slices/`, `report/`, `project/`,
 `human/`, `stats/`, `year/`, `settings/` with `settings/models/`). `storage.ts` wraps `localStorage`,
@@ -235,7 +235,7 @@ What the code does not make obvious. The design behind each is in the spec.
   slices moving to another date inherit ignore state and project override. The front end's
   `hooks/useDateRollover.ts` refreshes "today" on the hour (the app lives in the Dock and would
   otherwise stay on an old date).
-- **Parallel generation:** `AppState.report_jobs` has one job per key (date, week key, month key),
+- **Parallel generation:** `AppState.report_jobs` has one job per period key (day through year),
   each with its own cancel flag; `report-progress` events carry the key. The registry and the job
   thread are `app/src-tauri/src/report_jobs.rs`; what report commands send is `report_dto.rs`.
   `Store::open` sets a 15-second `busy_timeout` so concurrent writers wait.
@@ -283,7 +283,9 @@ What the code does not make obvious. The design behind each is in the spec.
   `menu.rs` so rebuilding the menu for new labels keeps it.
 - **Year in review:** the numbers are `aj_core::stats::YearStats` (pure `compute_year_stats`,
   sharing the statistics helpers in `stats/mod.rs`); only included slices count, and per-project
-  lines come from `Store::stats_project_tool_aggregates`. The page (`components/year/`,
+  lines come from `Store::stats_project_tool_aggregates`. Build the months chart from the daily
+  union and each project's monthly totals. Parallel projects can overlap, so their minutes
+  cannot give the overall total. The page (`components/year/`,
   `styles/year.css`) replaces the sidebar and main area; its card colours are `color-mix()` of
   theme variables chosen with `light-dark()`, so a new theme needs nothing for it. Two WebKit
   traps, both invisible in Chrome: IntersectionObserver with the scroll box as root stops firing
@@ -301,6 +303,8 @@ What the code does not make obvious. The design behind each is in the spec.
     serde `flatten` (it cannot read the integer keys of `slices` back). Opening a cited month
     scrolls the monthly report to the project through `data-section` on each section card
     (`components/report/sectionFocus.ts`).
+  - `useYearView` tracks page and history requests independently. Invalidate history on year
+    changes, closing history and generation so late responses cannot reopen it.
   - Version history is the reports' `components/report/VersionHistory.tsx`, fed by
     `get_year_versions` (raw Markdown with project names put back, like Copy). Save as image is
     a `WKWebView` snapshot (`app/src-tauri/src/snapshot.rs`) of the `.year-scroll` box, taken

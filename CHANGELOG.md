@@ -105,6 +105,12 @@ IR 1.0.0 · Schema 15.
   show 0 unless a rule assigned or suggested a project the session did not have before. `aj scan`
   and the rule commands say "newly assigned" and "new suggestions" accordingly.
 
+### Fixed
+
+- Switching years clears the previous cards and version history. Late responses can no longer
+  reopen a closed history. If the narrative cannot load, the page shows the error alongside
+  the numbers. Scrolling past the first or last card keeps its dot and PNG filename in range.
+
 ## [0.9.0] - 2026-12-12
 
 IR 0.3.0 · Schema 14 (unchanged; no action needed when upgrading).

@@ -37,7 +37,7 @@ import {
   PortraitCard,
   type OpenAnchor,
 } from "./YearNarrative";
-import { cardKeyStep } from "./yearLayout";
+import { cardKeyStep, visibleCard } from "./yearLayout";
 
 /** The folder the last card image was saved to. */
 const IMAGE_DIR_KEY = "lantai.year.imageDir";
@@ -166,8 +166,8 @@ export function YearView(props: YearViewProps) {
 
   const step = useCallback((delta: 1 | -1) => {
     const el = scrollRef.current;
-    if (!el) return;
-    const current = Math.round(el.scrollTop / el.clientHeight);
+    if (!el || !el.clientHeight || !totalRef.current) return;
+    const current = visibleCard(el.scrollTop, el.clientHeight, totalRef.current);
     const next = Math.max(0, Math.min(totalRef.current - 1, current + delta));
     el.scrollTo({
       top: next * el.clientHeight,
@@ -193,7 +193,7 @@ export function YearView(props: YearViewProps) {
   const markCurrent = useCallback(() => {
     const el = scrollRef.current;
     if (!el || el.clientHeight === 0) return;
-    const at = Math.round(el.scrollTop / el.clientHeight);
+    const at = visibleCard(el.scrollTop, el.clientHeight, totalRef.current);
     setCurrent(at);
     setSeen((prev) => (prev.has(at) ? prev : new Set([...prev, at])));
   }, []);
@@ -253,7 +253,7 @@ export function YearView(props: YearViewProps) {
     const el = scrollRef.current;
     if (!el || image === "saving") return;
     const box = el.getBoundingClientRect();
-    // lantai-2026-03-Dev-兰台-Lantai.png: no spaces or path characters, one dash between parts.
+    // Keep spaces and path separators out of the suggested filename.
     const label = (cards[current]?.label ?? "")
       .replace(/[\s/\\:]+/g, "-")
       .replace(/-{2,}/g, "-")

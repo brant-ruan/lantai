@@ -11,8 +11,8 @@ use chrono::{DateTime, Datelike, Duration, NaiveDate, TimeZone, Utc};
 
 use super::tokens::{compute_token_stats, TokenStats};
 use super::{
-    build_agents, build_tools, canonical_files, compute_hourly_rhythm, pct,
-    sum_daily_union_minutes, AgentAcc, AgentStat, IntervalsByDay, ToolCategoryStat,
+    build_agents, build_tools, canonical_files, compute_hourly_rhythm, pct, AgentAcc, AgentStat,
+    IntervalsByDay, ToolCategoryStat,
 };
 
 /// How many projects get their own colour in the months chart; the rest are "other".
@@ -185,7 +185,6 @@ pub fn compute_year_stats<Tz: TimeZone>(
     let mut files: BTreeSet<String> = BTreeSet::new();
     let mut turns = 0u64;
     // Unassigned work counts in the totals and the months chart, but is not a project.
-    let mut unassigned_by_day: IntervalsByDay = BTreeMap::new();
     let mut project_accs: HashMap<i64, ProjectAcc> = HashMap::new();
     let mut agent_accs: HashMap<AgentId, AgentAcc> = HashMap::new();
 
@@ -205,28 +204,18 @@ pub fn compute_year_stats<Tz: TimeZone>(
             .entry(date)
             .or_default()
             .extend(intervals.clone());
-        match s.project_id {
-            Some(id) => {
-                let acc = project_accs.entry(id).or_insert_with(|| ProjectAcc {
-                    name: s.project_name.clone().unwrap_or_default(),
-                    ..Default::default()
-                });
-                acc.by_day
-                    .entry(date)
-                    .or_default()
-                    .extend(intervals.clone());
-                acc.sessions.insert(s.session_id);
-            }
-            None => unassigned_by_day
-                .entry(date)
-                .or_default()
-                .extend(intervals.clone()),
+        if let Some(id) = s.project_id {
+            let acc = project_accs.entry(id).or_insert_with(|| ProjectAcc {
+                name: s.project_name.clone().unwrap_or_default(),
+                ..Default::default()
+            });
+            acc.by_day.entry(date).or_default().extend(intervals);
+            acc.sessions.insert(s.session_id);
         }
-        let agent = agent_accs.entry(s.agent.clone()).or_default();
-        agent.by_day.entry(date).or_default().extend(intervals);
-        agent.sessions.insert(s.session_id);
-        agent.turns += s.turn_count;
-        agent.files.extend(slice_files);
+        agent_accs
+            .entry(s.agent.clone())
+            .or_default()
+            .push(date, s, slice_files);
     }
 
     let days: Vec<(NaiveDate, i64)> = all_by_day
@@ -260,18 +249,13 @@ pub fn compute_year_stats<Tz: TimeZone>(
     let all_tools: Vec<_> = tools.iter().map(|r| r.tools.clone()).collect();
     let (total_tool_calls, lines_added, lines_removed, tool_cats) = build_tools(&all_tools);
 
-    let projects = build_projects(year, project_accs, &lines);
+    let projects = build_projects(project_accs, &lines);
     let top_projects: Vec<(i64, String)> = projects
         .iter()
         .take(TOP_PROJECTS)
         .map(|p| (p.project_id, p.name.clone()))
         .collect();
-    let months = build_months(
-        year,
-        &all_by_day,
-        &projects_by_day(&projects, slices, year),
-        &top_projects,
-    );
+    let months = build_months(&days, &projects);
 
     let tokens = compute_token_stats(token_rows);
     let models_used = tokens
@@ -313,26 +297,28 @@ pub fn compute_year_stats<Tz: TimeZone>(
 }
 
 fn build_projects(
-    year: i32,
     accs: HashMap<i64, ProjectAcc>,
     lines: &HashMap<i64, (u64, u64)>,
 ) -> Vec<YearProject> {
     let mut rows: Vec<YearProject> = accs
         .into_iter()
         .filter_map(|(project_id, acc)| {
+            let active_days = acc.by_day.len() as u64;
             let first_date = *acc.by_day.keys().next()?;
             let last_date = *acc.by_day.keys().next_back()?;
             let months: BTreeSet<u32> = acc.by_day.keys().map(|d| d.month()).collect();
             let (lines_added, lines_removed) = lines.get(&project_id).copied().unwrap_or_default();
-            let month_minutes = (1..=12)
-                .map(|month| minutes_in_month(&acc.by_day, year, month))
-                .collect();
+            let month_minutes = monthly_totals(
+                acc.by_day
+                    .into_iter()
+                    .map(|(date, intervals)| (date, crate::slice::union_minutes(intervals))),
+            );
             Some(YearProject {
                 project_id,
-                month_minutes,
-                active_minutes: sum_daily_union_minutes(&acc.by_day),
+                active_minutes: month_minutes.iter().sum(),
+                month_minutes: month_minutes.into(),
                 share_pct: 0.0,
-                active_days: acc.by_day.len() as u64,
+                active_days,
                 sessions: acc.sessions.len() as u64,
                 lines_added,
                 lines_removed,
@@ -356,56 +342,25 @@ fn build_projects(
     rows
 }
 
-/// Each named project's intervals by day, for the months chart.
-fn projects_by_day(
-    projects: &[YearProject],
-    slices: &[StatsSliceRow],
-    year: i32,
-) -> HashMap<i64, IntervalsByDay> {
-    let wanted: BTreeSet<i64> = projects
-        .iter()
-        .take(TOP_PROJECTS)
-        .map(|p| p.project_id)
-        .collect();
-    let mut out: HashMap<i64, IntervalsByDay> = HashMap::new();
-    for s in slices {
-        let (Some(id), Ok(date)) = (s.project_id, s.local_date.parse::<NaiveDate>()) else {
-            continue;
-        };
-        if date.year() == year && wanted.contains(&id) {
-            out.entry(id)
-                .or_default()
-                .entry(date)
-                .or_default()
-                .extend(s.active_intervals.iter().copied());
-        }
+/// The input is already restricted to one year, with parallel sessions merged per day.
+fn monthly_totals(days: impl Iterator<Item = (NaiveDate, i64)>) -> [i64; 12] {
+    let mut totals = [0; 12];
+    for (date, minutes) in days {
+        totals[date.month0() as usize] += minutes;
     }
-    out
+    totals
 }
 
-/// Union minutes of the days of `by_day` in one month of `year`.
-fn minutes_in_month(by_day: &IntervalsByDay, year: i32, month: u32) -> i64 {
-    let part: IntervalsByDay = by_day
-        .iter()
-        .filter(|(d, _)| d.year() == year && d.month() == month)
-        .map(|(d, iv)| (*d, iv.clone()))
-        .collect();
-    sum_daily_union_minutes(&part)
-}
-
-fn build_months(
-    year: i32,
-    all_by_day: &IntervalsByDay,
-    top_by_day: &HashMap<i64, IntervalsByDay>,
-    top_projects: &[(i64, String)],
-) -> Vec<YearMonth> {
-    let in_month = |by_day: &IntervalsByDay, month: u32| minutes_in_month(by_day, year, month);
-    (1..=12)
-        .map(|month| {
-            let active_minutes = in_month(all_by_day, month);
-            let top_minutes: Vec<i64> = top_projects
+fn build_months(days: &[(NaiveDate, i64)], projects: &[YearProject]) -> Vec<YearMonth> {
+    monthly_totals(days.iter().copied())
+        .into_iter()
+        .enumerate()
+        .map(|(index, active_minutes)| {
+            let month = index as u32 + 1;
+            let top_minutes: Vec<i64> = projects
                 .iter()
-                .map(|(id, _)| top_by_day.get(id).map_or(0, |d| in_month(d, month)))
+                .take(TOP_PROJECTS)
+                .map(|p| p.month_minutes[index])
                 .collect();
             // Parallel sessions of two projects count once in the total, so "other" is what
             // remains and never goes below zero.

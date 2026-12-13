@@ -262,8 +262,10 @@
         '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button>' +
         '<strong>Year in Review</strong><span class="dm-year-chip">' + Y.year + "</span>" +
         '<span class="dm-year-meta">by ' + esc(Y.engine) + " · written from " + Y.monthsRead + " monthly reports</span>" +
+        '<button type="button" class="dm-btn dm-btn-ghost dm-btn-sm" data-act="unavailable">Save as image</button>' +
         '<button type="button" class="dm-btn dm-btn-ghost dm-btn-sm" data-act="unavailable">Copy as Markdown</button>' +
-        '<button type="button" class="dm-btn dm-btn-primary dm-btn-sm" data-act="unavailable">Update</button></header>' +
+        '<button type="button" class="dm-btn dm-btn-primary dm-btn-sm" data-act="unavailable">Update</button>' +
+        '<button type="button" class="dm-btn dm-btn-sm" data-act="unavailable" aria-label="More actions" title="More actions">▾</button></header>' +
         '<div class="dm-year-stage"><div class="dm-year-scroll" data-scroll="year" tabindex="-1">' +
         cards.map(function (c, i) { return frame(c, i, state); }).join("") +
         '</div><nav class="dm-y-dots" aria-label="Cards">' + dots + "</nav></div></section>";

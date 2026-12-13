@@ -606,10 +606,7 @@ pub fn week_workbench(
 ) -> CmdResult<DayWorkbenchDto> {
     let store = state.open_store()?;
     let week = Week::parse(&week)?;
-    let mut slices = Vec::new();
-    for date in week.dates() {
-        slices.extend(store.slices_for_date(&date.to_string())?);
-    }
+    let slices = store.slices_in_range(&week.monday().to_string(), &week.sunday().to_string())?;
     build_workbench(&state, &store, week.key(), slices, KIND_WEEKLY)
 }
 
@@ -621,10 +618,10 @@ pub fn month_workbench(
 ) -> CmdResult<DayWorkbenchDto> {
     let store = state.open_store()?;
     let month = Month::parse(&month)?;
-    let mut slices = Vec::new();
-    for date in month.dates() {
-        slices.extend(store.slices_for_date(&date.to_string())?);
-    }
+    let slices = store.slices_in_range(
+        &month.first_day().to_string(),
+        &month.last_day().to_string(),
+    )?;
     build_workbench(&state, &store, month.key(), slices, KIND_MONTHLY)
 }
 
@@ -637,10 +634,10 @@ pub fn quarter_workbench(
 ) -> CmdResult<DayWorkbenchDto> {
     let store = state.open_store()?;
     let quarter = Quarter::parse(&quarter)?;
-    let mut slices = Vec::new();
-    for date in quarter.dates() {
-        slices.extend(store.slices_for_date(&date.to_string())?);
-    }
+    let slices = store.slices_in_range(
+        &quarter.first_day().to_string(),
+        &quarter.last_day().to_string(),
+    )?;
     build_workbench(&state, &store, quarter.key(), slices, KIND_QUARTERLY)
 }
 

@@ -232,11 +232,17 @@ impl Store {
     }
 
     pub fn slices_for_date(&self, local_date: &str) -> Result<Vec<SliceRow>> {
+        self.slices_in_range(local_date, local_date)
+    }
+
+    /// Inclusive local dates, in the same order as concatenating each day's slices.
+    pub fn slices_in_range(&self, first: &str, last: &str) -> Result<Vec<SliceRow>> {
         let mut stmt = self.conn.prepare(&format!(
-            "SELECT {SLICE_COLS} FROM session_daily_slices WHERE local_date = ?1 ORDER BY slice_start_at"
+            "SELECT {SLICE_COLS} FROM session_daily_slices
+             WHERE local_date BETWEEN ?1 AND ?2 ORDER BY local_date, slice_start_at"
         ))?;
         let rows = stmt
-            .query_map([local_date], slice_from_row)?
+            .query_map([first, last], slice_from_row)?
             .collect::<rusqlite::Result<_>>()?;
         Ok(rows)
     }
@@ -499,14 +505,8 @@ mod tests {
         assert!(store.slice_digest(id, "fr").unwrap().is_none());
     }
 
-    #[test]
-    fn moved_slice_keeps_ignore_state_and_override() {
-        let store = Store::open_in_memory().unwrap();
-        let sid = store
-            .ingest(&AgentId::CLAUDE, "s1", &sample_events())
-            .unwrap()
-            .session_id;
-        let slice = |date: &str, start: i64, end: i64| NewSlice {
+    fn slice(date: &str, start: i64, end: i64) -> NewSlice {
+        NewSlice {
             local_date: date.into(),
             start_turn_index: start,
             end_turn_index: end,
@@ -515,7 +515,40 @@ mod tests {
             active_minutes: 1,
             active_intervals_json: "[]".into(),
             files_modified_json: "[]".into(),
-        };
+        }
+    }
+
+    #[test]
+    fn range_includes_both_ends_and_orders_by_local_day() {
+        let store = Store::open_in_memory().unwrap();
+        for (session, date) in [
+            ("last", "2026-12-01"),
+            ("outside", "2026-11-29"),
+            ("first", "2026-11-30"),
+        ] {
+            let sid = store
+                .ingest(&AgentId::CLAUDE, session, &sample_events())
+                .unwrap()
+                .session_id;
+            store.replace_slices(sid, &[slice(date, 0, 0)]).unwrap();
+        }
+        let rows = store.slices_in_range("2026-11-30", "2026-12-01").unwrap();
+        assert_eq!(
+            rows.iter()
+                .map(|s| s.local_date.as_str())
+                .collect::<Vec<_>>(),
+            ["2026-11-30", "2026-12-01"]
+        );
+        assert_eq!(store.slices_for_date("2026-12-01").unwrap().len(), 1);
+    }
+
+    #[test]
+    fn moved_slice_keeps_ignore_state_and_override() {
+        let store = Store::open_in_memory().unwrap();
+        let sid = store
+            .ingest(&AgentId::CLAUDE, "s1", &sample_events())
+            .unwrap()
+            .session_id;
         store
             .replace_slices(sid, &[slice("2026-11-15", 0, 2)])
             .unwrap();

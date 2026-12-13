@@ -38,7 +38,14 @@ pub fn total_minutes(intervals: &[(DateTime<Utc>, DateTime<Utc>)]) -> i64 {
 }
 
 /// Minutes covered by the union of `intervals`: overlapping time (parallel sessions) counts once.
-pub fn union_minutes(mut intervals: Vec<(DateTime<Utc>, DateTime<Utc>)>) -> i64 {
+pub fn union_minutes(intervals: Vec<(DateTime<Utc>, DateTime<Utc>)>) -> i64 {
+    total_minutes(&merge_intervals(intervals))
+}
+
+/// Merge before rounding to minutes or splitting at local hour boundaries.
+pub(crate) fn merge_intervals(
+    mut intervals: Vec<(DateTime<Utc>, DateTime<Utc>)>,
+) -> Vec<(DateTime<Utc>, DateTime<Utc>)> {
     intervals.sort();
     let mut merged: Vec<(DateTime<Utc>, DateTime<Utc>)> = Vec::new();
     for (s, e) in intervals {
@@ -47,7 +54,7 @@ pub fn union_minutes(mut intervals: Vec<(DateTime<Utc>, DateTime<Utc>)>) -> i64 
             _ => merged.push((s, e)),
         }
     }
-    total_minutes(&merged)
+    merged
 }
 
 #[derive(Default)]

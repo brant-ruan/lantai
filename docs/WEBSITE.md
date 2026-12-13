@@ -94,8 +94,8 @@ The hero demo imitates the desktop app's layout with made-up data and can be cli
   project page (by day, week, month or quarter), statistics, sidebar report batches in all four
   period lists, and the year in review (its ten cards, moved between by scrolling, the dots,
   and the arrow keys while the cards have focus; Another motto cycles the hand-written mottos;
-  Esc closes it). Version history, export, settings, and the year's Update and Copy as Markdown
-  do nothing.
+  Esc closes it). Version history, export, settings, and the year's Save as image, Copy as Markdown,
+  Update and More actions are placeholders.
 - Interface text is English on both pages, as in the app; report and session content is Chinese
   on the Chinese page.
 - **It does not share code with `app/`.** When the desktop interface changes noticeably, update

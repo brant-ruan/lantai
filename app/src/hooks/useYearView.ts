@@ -32,6 +32,13 @@ export function useYearView() {
   // The year's versions while its history is open, else null.
   const [versions, setVersions] = useState<ReportVersion[] | null>(null);
   const reqRef = useRef(0);
+  const historyReq = useRef(0);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const closeHistory = useCallback(() => {
+    historyReq.current++;
+    setVersions(null);
+  }, []);
 
   /** Load the years and the numbers of `wanted`, else the selected year, else the default. */
   const refresh = useCallback(async (wanted?: number) => {
@@ -39,8 +46,13 @@ export function useYearView() {
     // Set at once: opening the page also refreshes, and that call must keep this year.
     if (wanted !== undefined && wanted !== yearRef.current) {
       yearRef.current = wanted;
+      setYear(wanted);
+      setData(null);
+      setNarrative(null);
+      closeHistory();
       setError(null);
     }
+    setLoadError(null);
     setLoading(true);
     try {
       const offered = await api.listYears();
@@ -51,22 +63,21 @@ export function useYearView() {
       setYear(target);
       const [stats, story] = await Promise.all([
         api.getYearStats(target),
-        api.getYearNarrative(target).catch(() => null),
+        api.getYearNarrative(target).catch((e) => {
+          if (req === reqRef.current) setLoadError(errorText(e));
+          return null;
+        }),
       ]);
       if (req === reqRef.current) {
         setData(stats);
         setNarrative(story);
       }
+    } catch (e) {
+      if (req === reqRef.current) setLoadError(errorText(e));
     } finally {
       if (req === reqRef.current) setLoading(false);
     }
-  }, []);
-
-  /** A refresh nobody awaits (after a job): its failure shows on the page instead of being
-   *  lost. */
-  const refreshQuietly = useCallback(() => {
-    refresh().catch((e) => setError(errorText(e)));
-  }, [refresh]);
+  }, [closeHistory]);
 
   // A job started elsewhere (or before a reload) still shows; its steps arrive as events.
   useEffect(() => {
@@ -88,7 +99,7 @@ export function useYearView() {
       api.onReportJobFinished((key) => {
         if (!YEAR_KEY.test(key)) return;
         setJob(null);
-        refreshQuietly();
+        void refresh();
       }),
     );
     void api.runningReportJobs().then((keys) => {
@@ -99,24 +110,24 @@ export function useYearView() {
       disposed = true;
       unlisteners.forEach((fn) => fn());
     };
-  }, [progressText, refreshQuietly]);
+  }, [progressText, refresh]);
 
   const run = useCallback(
     async (target: number, work: () => Promise<unknown>) => {
       setError(null);
-      setVersions(null);
+      closeHistory();
       setJob({ year: target, progress: "", steps: null });
       try {
         await work();
       } catch (e) {
         const text = errorText(e);
-        if (!text.includes("cancelled")) setError(text);
+        if (target === yearRef.current && !text.includes("cancelled")) setError(text);
       } finally {
         setJob(null);
-        refreshQuietly();
+        void refresh();
       }
     },
-    [refreshQuietly],
+    [closeHistory, refresh],
   );
 
   /** Generate the selected year's narrative; `update` reviews only changed projects again. */
@@ -137,20 +148,21 @@ export function useYearView() {
   const openHistory = useCallback(async () => {
     const target = yearRef.current;
     if (target === null) return;
+    const req = ++historyReq.current;
     try {
-      setVersions(await api.getYearVersions(target));
+      const rows = await api.getYearVersions(target);
+      if (req === historyReq.current) setVersions(rows);
     } catch (e) {
-      setError(errorText(e));
+      if (req === historyReq.current) setError(errorText(e));
     }
   }, []);
-
-  const closeHistory = useCallback(() => setVersions(null), []);
 
   /** Make an older version the current one: the cards then show it. */
   const restoreVersion = useCallback(
     async (versionId: number) => {
       const target = yearRef.current;
       if (target === null) return;
+      const req = ++historyReq.current;
       try {
         await api.restoreReportVersion({
           reportType: "yearly",
@@ -158,17 +170,15 @@ export function useYearView() {
           projectId: null,
           versionId,
         });
-        setVersions(await api.getYearVersions(target));
-        await refresh();
+        // A closed history stays closed, but the visible cards still need the restored text.
+        if (target === yearRef.current) void refresh();
+        if (req === historyReq.current) await openHistory();
       } catch (e) {
-        setError(errorText(e));
+        if (target === yearRef.current) setError(errorText(e));
       }
     },
-    [refresh],
+    [openHistory, refresh],
   );
-
-  // Another year's history is not this one's.
-  useEffect(() => setVersions(null), [year]);
 
   const stop = useCallback(() => {
     if (job) void api.cancelReportGeneration(String(job.year));
@@ -181,7 +191,7 @@ export function useYearView() {
     narrative,
     loading,
     job,
-    error,
+    error: error ?? loadError,
     versions,
     refresh,
     generate,

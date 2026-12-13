@@ -1,7 +1,9 @@
 # Recovering user messages within a turn
 
 [The IR contract](SPEC.md#turns) defines `UserMessage`. The [Claude Code mapping](ADAPTERS.md#claude-code)
-identifies delivered human prompts. Other sources keep their existing turn boundaries.
+identifies delivered human prompts. This recovery process applies to Claude Code. Codex and
+DeepSeek Harness [group new inputs by native turns](TURN-GROUPING.md) and preserve the
+boundaries of turns already stored.
 
 ## Upgrading
 
@@ -39,7 +41,8 @@ Adapters without backfill use 0. Existing cursors start at 0 after migration.
   that session and leaves it eligible for the next scan.
 
 A negative revision records partial coverage. Examples include missing turn parents, a
-conflicting sequence and malformed historical records. Valid turns can still be recovered.
+conflicting sequence, a follow-up ID already stored under another turn and malformed
+historical records. Valid turns can still be recovered.
 The same adapter retries a partial source when its size, modification time or path changes.
 Replaying replaces the source's error counts so a persistent bad line counts once.
 

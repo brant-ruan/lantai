@@ -380,6 +380,9 @@ folders: OpenCode reads each database on its own and fails only when none could 
 
 ### Daily slices
 
+The workbench reads a period's slices over an inclusive range of local dates, ordered by
+local date and then slice start. This preserves the daily order across day boundaries.
+
 - **Local date:** each turn's UTC time is converted to a local date with the system time zone.
 - **Configurable day boundary:** `[slicing] day_boundary_hour` (0–12, default 0). With 4, work
   until 4 a.m. belongs to the previous day. Changing it reslices every stored session
@@ -1344,6 +1347,10 @@ statistics page. From 1 December to 31 January a small dismissible notice says
 the review of the current year (in January, the year just ended) is ready, once per year (stored
 in `localStorage`). The page fills the workspace
 without the sidebar.
+
+Switching years clears the previous cards and history together. A late response from a
+previous selection cannot replace the selected year's data or reopen a closed history.
+If the narrative fails to load, the numbers remain available and the page shows the error.
 
 **Header:** the year selector, each year marked not generated, generated or stale (a filled dot,
 an outlined dot); when the narrative was generated, by which model and from how many monthly

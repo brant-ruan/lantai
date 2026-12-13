@@ -3,6 +3,7 @@ import {
   bandShade,
   busiestMonth,
   cardKeyStep,
+  visibleCard,
   chapterShade,
   citedProjects,
   foldSmall,
@@ -246,4 +247,12 @@ describe("longestClause", () => {
     expect(longestClause("把设计磨成系统，把工作收成成品。")).toBe(7);
     expect(longestClause("")).toBe(1);
   });
+});
+
+it("keeps the visible card in range during overscroll and while hidden", () => {
+  expect(visibleCard(-80, 100, 4)).toBe(0);
+  expect(visibleCard(150, 100, 4)).toBe(2);
+  expect(visibleCard(380, 100, 4)).toBe(3);
+  expect(visibleCard(100, 0, 4)).toBe(0);
+  expect(visibleCard(100, 100, 0)).toBe(0);
 });

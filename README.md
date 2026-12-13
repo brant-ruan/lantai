@@ -133,7 +133,7 @@ Kept working after the report was written? **Update** rewrites only the projects
 <td valign="top">
 
 ### Daily to a year in review
-Weekly reports cluster each project's week into a few threads of work; monthly reports build on the weekly ones, and quarterly reports on the monthly ones. At the year's end, the year in review sets the year out as one volume: the year in numbers, then its chapters and a portrait of each key project, written from the monthly reports. The project view rolls any project up by day, week, month or quarter, notes included.
+Weekly reports cluster each project's week into a few threads of work; monthly reports build on the weekly ones, and quarterly reports on the monthly ones. At the year's end, the year in review sets the year out as one volume: the year in numbers, then its chapters and a portrait of each key project, written from the monthly reports. Compare and restore versions, copy the review as Markdown, or save the current card as a PNG. The project view rolls any project up by day, week, month or quarter, notes included.
 
 </td>
 </tr>
@@ -141,7 +141,7 @@ Weekly reports cluster each project's week into a few threads of work; monthly r
 <td valign="top">
 
 ### Search reports and sessions at once
-One box finds when and in which project you did something, and the exact command, error or sentence in the sessions. A turn a report cites links back to that report. Claude Code follow-ups are searchable in their original turn. Scan again after upgrading to recover them from available logs. Search runs locally without a model.
+One box finds when and in which project you did something, and the exact command, error or sentence in the sessions. A turn a report cites links back to that report. Search finds follow-ups in the same turn in Claude Code, Codex and DeepSeek Harness. After upgrading, scan with Claude Code enabled to recover follow-ups from available logs. Previously scanned Codex and DeepSeek Harness turns keep their original boundaries. Search runs locally without a model.
 
 </td>
 <td valign="top">

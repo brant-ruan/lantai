@@ -278,3 +278,9 @@ export function cardKeyStep(e: {
   if (e.key === "ArrowUp" || e.key === "ArrowLeft") return -1;
   return null;
 }
+
+/** WebKit can scroll past either end during a bounce. Keep the dots and image name in range. */
+export function visibleCard(scrollTop: number, height: number, count: number): number {
+  if (height <= 0 || count <= 0) return 0;
+  return Math.max(0, Math.min(count - 1, Math.round(scrollTop / height)));
+}

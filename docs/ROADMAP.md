@@ -3,7 +3,7 @@
 What Lantai does today, what comes next, and what was set aside. The design of what exists is in
 [SPEC.md](SPEC.md); the formats of each agent are in [ADAPTERS.md](ADAPTERS.md).
 
-## Where it stands (0.9.0)
+## Where it stands on main
 
 - **Sources:** Claude Code, Codex CLI, Antigravity, DeepSeek Harness, WorkBuddy and OpenCode 1.x,
   read into one versioned IR, with a compatibility check per source; agents are named by open
@@ -36,26 +36,14 @@ What Lantai does today, what comes next, and what was set aside. The design of w
   light and a dark member each and an Auto mode that follows the system, backup and restore,
   database upgrades that ask first and back up before migrating, a universal macOS app with the
   `aj` CLI inside, opt-in update checks.
+- **Year in review:** activity cards from included sessions and a narrative from monthly reports.
+  The app supports incremental updates, new mottos, version comparison and restore, Markdown
+  copying and PNG export of individual cards. The CLI provides `aj year` and `aj report yearly`.
+- **Follow-ups:** [Claude Code follow-ups](TURN-FOLLOWUPS.md) can be recovered in their original
+  turns. New Codex and DeepSeek Harness inputs follow native execution boundaries. Existing
+  turn numbers and citations stay intact.
 
 ## Next
-
-### Follow-ups in native turns
-
-[Claude Code follow-ups](TURN-FOLLOWUPS.md) are part of their original turn. New Codex and
-DeepSeek Harness inputs follow native execution boundaries; turns stored before that stay as
-they are. Merging them needs a schema change with aliases for old citations and cross-day
-exceptions ([proposal](TURN-GROUPING.md)); it waits for owner approval and user demand.
-
-### Year in review
-
-Designed in [SPEC.md](SPEC.md#year-in-review). In two phases:
-
-1. **The year in numbers:** done (`YearStats`, the page, the entries, `aj year`).
-2. **The narrative:** done (`aj-report/src/yearly/`, month anchors, the narrative cards,
-   `aj report yearly`), version history, Copy as Markdown and saving a card as an image.
-
-Decided against: overriding a project's level from its card (the model's levels stand; Update
-or Regenerate is the way to change them).
 
 ### Human journal, phase 3: notes as report material
 
@@ -182,6 +170,12 @@ stale once; that is expected.
 - **Other platforms:** agent data folders and path normalization on Windows and WSL.
 
 ## Parked and dropped
+
+- **Merging historical turns (parked).** The [proposal](TURN-GROUPING.md) needs a schema
+  change with aliases for old citations and cross-day exceptions. It awaits user demand and
+  owner approval.
+- **Manual project levels in the year in review (dropped).** Use Update or Regenerate to
+  reassess projects instead of overriding a level on its card.
 
 - **Git commits (parked).** It was built once and set aside: collect commits, link them to slices
   by time, add them to report material. For daily reports it added little (commits made
