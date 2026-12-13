@@ -15,7 +15,7 @@ import {
   weekMonth,
 } from "../../dates";
 import { useSwipeStep } from "./useSwipeStep";
-import { TargetIcon, YearIcon } from "../icons";
+import { TargetIcon } from "../icons";
 
 export type CalendarMode = "daily" | "weekly" | "monthly" | "quarterly";
 
@@ -44,7 +44,6 @@ interface SidebarCalendarProps {
   selectedQuarter: string;
   onSelectQuarter: (quarter: string) => void;
   /** Open the year in review of the shown year (offered in month mode). */
-  onOpenYear: (year: number) => void;
 }
 
 /** Overviews keyed by period, plus the largest active time for the heat scale. */
@@ -321,17 +320,6 @@ export function SidebarCalendar(props: SidebarCalendarProps) {
       <div className="calendar-header">
         <span className="calendar-month">{monthMode ? year : month}</span>
         <div className="calendar-nav">
-          {mode === "monthly" && (
-            <button
-              type="button"
-              className="btn-icon calendar-year-btn"
-              onClick={() => props.onOpenYear(Number(year))}
-              aria-label={t.year.open(Number(year))}
-              data-tip={t.year.open(Number(year))}
-            >
-              <YearIcon />
-            </button>
-          )}
           <button
             type="button"
             className="btn-icon"

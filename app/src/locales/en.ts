@@ -942,7 +942,6 @@ export const en = {
     notice: (year: number) => `Your ${year} in review is ready.`,
     noticeOpen: "Open",
     noticeDismiss: "Dismiss",
-    open: (year: number) => `${year} in review`,
     openPage: "Year in Review",
   },
 

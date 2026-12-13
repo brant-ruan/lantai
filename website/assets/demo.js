@@ -745,6 +745,7 @@
     html += '<div class="dm-foot-actions">';
     html += '<button type="button" class="dm-btn dm-btn-secondary dm-btn-sm grow" data-act="scan"' + (state.scanning ? " disabled" : "") + ">" + (state.scanning ? "Scanning..." : "Scan") + "</button>";
     html += '<button type="button" class="dm-btn dm-btn-secondary dm-btn-sm dm-sq' + (state.stats ? " active" : "") + '" data-act="stats" title="Stats" aria-label="Stats" aria-pressed="' + state.stats + '"><svg ' + ICON + '><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></button>';
+    html += '<button type="button" class="dm-btn dm-btn-secondary dm-btn-sm dm-sq" data-act="unavailable" title="Year in Review" aria-label="Year in Review"><svg ' + ICON + '><path d="M12 6.75C10.05 5.55 7.5 5.25 4.5 5.55v12.9c3-.3 5.55 0 7.5 1.2 1.95-1.2 4.5-1.5 7.5-1.2V5.55c-3-.3-5.55 0-7.5 1.2z"/><path d="M12 6.75v12.9"/></svg></button>';
     html += '<button type="button" class="dm-btn dm-btn-secondary dm-btn-sm dm-sq" data-act="unavailable" title="Settings" aria-label="Settings"><svg ' + ICON + '><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>';
     html += "</div></div></aside>";
     return html;
