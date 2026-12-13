@@ -911,8 +911,6 @@ export const en = {
     projectsNote: "With a narrative, the key projects get cards of their own.",
     achievements: "Achievements",
     achievementsHint: "The year's milestones and memorable moments, across projects, in date order.",
-    foundations: "Foundations",
-    foundationsHint: "What was built this year that the next can rely on: systems, settled designs, tools and ways of working.",
     notGenerated: "Written by a model from the year's monthly reports; not generated yet.",
     status: {
       notGenerated: "Not generated",
@@ -954,7 +952,6 @@ export const en = {
     closingSentence: (c: { year: number; hours: number; days: number; projects: number; sessions: number }) =>
       `In ${c.year}, ${plural(c.hours, "hour", "hours")} of work over ${plural(c.days, "day", "days")}, across ${plural(c.projects, "project", "projects")} and ${plural(c.sessions, "session", "sessions")}.`,
     backToStart: "Back to the start",
-    archiveCount: (n: number): string => (n === 1 ? "foundation laid this year" : "foundations laid this year"),
     colophonFrom: (months: number) => `Written from ${plural(months, "monthly report", "monthly reports")}`,
     notice: (year: number) => `Your ${year} in review is ready.`,
     noticeOpen: "Open",

@@ -11,7 +11,6 @@ import {
   monthStarts,
   noticeYear,
   portraitParts,
-  projectColour,
   ringWedges,
   sentenceHours,
   setsVertically,
@@ -232,15 +231,6 @@ describe("bandShade", () => {
   it("fades from near the text", () => {
     expect([0, 1, 2].map((i) => bandShade(i, 3))).toEqual([90, 61, 32]);
     expect(bandShade(0, 1)).toBe(90);
-  });
-});
-
-describe("projectColour", () => {
-  const top = [{ projectId: 4 }, { projectId: 9 }];
-  it("gives the top projects their series and the rest the other colour", () => {
-    expect(projectColour(9, top)).toBe("var(--series-2)");
-    expect(projectColour(5, top)).toBe("var(--series-other)");
-    expect(projectColour(undefined, top)).toBe("var(--series-other)");
   });
 });
 

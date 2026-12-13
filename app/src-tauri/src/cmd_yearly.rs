@@ -6,8 +6,7 @@ use aj_report::anchors::MonthAnchor;
 use aj_report::period::Year;
 use aj_report::prompt_library::KIND_YEARLY;
 use aj_report::yearly::{
-    self, Chapter, Foundation, Item, ItemLevel, Narrative, ProjectBlock, ReviewStatus,
-    YearlyOptions,
+    self, Chapter, Item, ItemLevel, Narrative, ProjectBlock, ReviewStatus, YearlyOptions,
 };
 use aj_report::{ReportMode, Warning, DEFAULT_CONCURRENCY};
 use aj_store::Store;
@@ -102,24 +101,6 @@ impl From<ProjectBlock> for YearProjectBlockDto {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct YearFoundationDto {
-    pub name: String,
-    pub text: String,
-    pub anchors: Vec<MonthAnchorDto>,
-}
-
-impl From<Foundation> for YearFoundationDto {
-    fn from(f: Foundation) -> Self {
-        Self {
-            name: f.name,
-            text: f.text,
-            anchors: anchors(f.anchors),
-        }
-    }
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct YearNarrativeDto {
     pub title: String,
     pub stats: String,
@@ -128,7 +109,6 @@ pub struct YearNarrativeDto {
     pub achievements: Vec<YearItemDto>,
     pub chapters: Vec<YearChapterDto>,
     pub projects: Vec<YearProjectBlockDto>,
-    pub foundations: Vec<YearFoundationDto>,
     pub closing: String,
     pub motto: String,
 }
@@ -142,7 +122,6 @@ impl From<Narrative> for YearNarrativeDto {
             achievements: n.achievements.into_iter().map(Into::into).collect(),
             chapters: n.chapters.into_iter().map(Into::into).collect(),
             projects: n.projects.into_iter().map(Into::into).collect(),
-            foundations: n.foundations.into_iter().map(Into::into).collect(),
             closing: n.closing,
             motto: n.motto,
         }

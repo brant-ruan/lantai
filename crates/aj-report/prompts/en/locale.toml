@@ -31,7 +31,6 @@ project_unit = ["project", "projects"]
 project_stats_line = "> {hours} h · {days} active {day_unit} · {months}"
 achievements = "Achievements"
 chapters = "Chapters"
-foundations = "Foundations"
 closing = "Closing"
 milestone = "[milestone]"
 memorable = "[memorable]"
@@ -40,5 +39,5 @@ months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", 
 month_range = "{from}–{to}"
 # The time after an item. Placeholders: {when}.
 when = " ({when})"
-# A foundation's or a chapter's name and its text. Placeholders: {label} {text}.
+# A chapter's name and its text. Placeholders: {label} {text}.
 label_line = "{label}: {text}"

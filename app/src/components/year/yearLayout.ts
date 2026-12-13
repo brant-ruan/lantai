@@ -2,7 +2,7 @@
 // sexagenary name, whether the December/January notice shows, the closing's numbers, what the
 // weight and day cards say about the numbers, the day ring's shape, sentence templates with
 // emphasised numbers, the chapters' shades, how a key project's portrait splits its items, the
-// agents band and the shelf's colours, the projects a narrative item cites, and which arrow keys
+// agents band's shades, the projects a narrative item cites, and which arrow keys
 // step between cards.
 
 import { activityLevel, mondayOf, shiftDate } from "../../dates";
@@ -212,13 +212,6 @@ export function foldSmall<R extends { key: string; label: string; pct: number }>
  *  nearly the text, the last faint. */
 export function bandShade(i: number, n: number): number {
   return n <= 1 ? 90 : Math.round(90 - (58 * i) / (n - 1));
-}
-
-/** A project's colour as the months card gives it: the top four their series colour, any other
- *  project (or none) the "other" colour. */
-export function projectColour(projectId: number | undefined, top: { projectId: number }[]): string {
-  const i = projectId === undefined ? -1 : top.findIndex((p) => p.projectId === projectId);
-  return i >= 0 && i < 4 ? `var(--series-${i + 1})` : "var(--series-other)";
 }
 
 /** Whether a line is set vertically, as Chinese and Japanese can be: it holds a Han character. */

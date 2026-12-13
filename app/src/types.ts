@@ -1208,12 +1208,6 @@ export interface YearProjectBlock {
   items: YearItem[];
 }
 
-export interface YearFoundation {
-  name: string;
-  text: string;
-  anchors: MonthAnchor[];
-}
-
 export interface YearNarrative {
   title: string;
   stats: string;
@@ -1223,7 +1217,6 @@ export interface YearNarrative {
   achievements: YearItem[];
   chapters: YearChapter[];
   projects: YearProjectBlock[];
-  foundations: YearFoundation[];
   closing: string;
   motto: string;
 }

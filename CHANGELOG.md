@@ -20,8 +20,7 @@ stored data or exported IR is affected:
   year's monthly reports: a headline on the cover, the year's achievements as a front page (the
   one that weighed most as its headline), the year in two to four chapters drawn over its months,
   a portrait of each key project (what it became over the year, its months and its milestones), an
-  index of the other projects, the foundations the next year can build on as books on a shelf, and
-  a colophon with an orchid drawn in a few ink strokes, the closing paragraph, the motto, written
+  index of the other projects, and a colophon with an orchid drawn in a few ink strokes, the closing paragraph, the motto, written
   as verse (a parallel couplet in Chinese, set vertically; a line in the spirit of English poetry
   in English) and what the review was written from. It weighs rather than summarizes: each project
   is first reviewed on its own (one request per project), then one request writes the year, and
@@ -30,7 +29,7 @@ stored data or exported IR is affected:
   how many requests a generation takes before it starts, and a ring in the header fills as each
   step finishes; Update reviews only the projects whose monthly sections changed; "Another motto"
   asks for a new motto alone, one that differs from every earlier motto of the year in image,
-  opening and (in Chinese) length. Each achievement, chapter and foundation shows the projects it
+  opening and (in Chinese) length. Each achievement and chapter shows the projects it
   belongs to (in copied Markdown too), each item's month opens the monthly report at that project,
   and Copy as Markdown copies the whole review. The yearly prompt can be edited in Settings →
   Prompts. On the command line: `aj report yearly [--year 2026] [--update] [--motto]`, and `aj
@@ -51,8 +50,8 @@ stored data or exported IR is affected:
   start. The page can also be opened from the book icon in the sidebar's footer and from the
   statistics page, and from 1 December to 31 January a notice offers it once per year. In Chinese,
   a cinnabar seal with the year's sexagenary name stamps the cover and the last card, in every
-  theme. The narrative cards (achievements, foundations) stay placeholders until a narrative is
-  generated. On the command line: `aj year [YEAR]`.
+  theme. The front page stays a placeholder until a narrative is generated. On the command line:
+  `aj year [YEAR]`.
 - **Quarterly reports.** A quarter (`2026-Q4`, October to December) is written from its months'
   monthly reports, the way a monthly report is written from weekly ones: one request per project,
   at most five threads with where each ended up, results that changed the project's state first,

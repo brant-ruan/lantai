@@ -71,7 +71,6 @@ pub struct YearlyText {
     project_stats_line: String,
     pub achievements: String,
     pub chapters: String,
-    pub foundations: String,
     pub closing: String,
     pub milestone: String,
     pub memorable: String,
@@ -117,7 +116,7 @@ impl YearlyText {
             .find(|&(from, to)| self.span(from, to) == text)
     }
 
-    /// What separates a label from its text in a foundation or a chapter (`: `).
+    /// What separates a label from its text in a chapter (`: `).
     pub fn label_separator(&self) -> &str {
         let line = &self.label_line;
         match (line.find("{label}"), line.find("{text}")) {

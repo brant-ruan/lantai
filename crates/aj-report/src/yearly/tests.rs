@@ -113,7 +113,6 @@ fn mock(app: i64, lib: i64) -> MockEngine {
                     {{"name": "Untangling", "from": "2026-10", "to": "2026-11", "text": "The refresh was reworked.", "anchors": ["M2026-11.P{app}"]}},
                     {{"name": "Overlapping", "from": "2026-11", "to": "2026-12", "text": "Dropped."}}
                   ],
-                  "foundations": [{{"name": "Shared lock", "text": "clients refresh once", "anchors": ["M2026-11.P{app}"]}}],
                   "closing": "A year of steady ground.",
                   "motto": "Level floors first."
                 }}"#

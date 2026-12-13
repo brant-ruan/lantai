@@ -136,18 +136,6 @@ fn review_text(p: &ProjectInput, r: &ProjectReview) -> String {
             );
         }
     }
-    if !r.foundations.is_empty() {
-        out.push_str("Foundation candidates:\n");
-        for f in &r.foundations {
-            let _ = writeln!(
-                out,
-                "- {}: {}{}",
-                f.name.trim(),
-                f.text.trim(),
-                anchors(&f.months)
-            );
-        }
-    }
     out
 }
 
