@@ -23,18 +23,21 @@ stored data or exported IR is affected:
   each project is first reviewed on its own (one request per project), then one request writes
   the year, and the program holds it to fixed levels and limits, checks every reference to a
   monthly report and writes "no monthly report yet" for months without one. The page says how
-  many requests a generation takes before it starts; Update reviews only the projects whose
-  monthly sections changed; "Another one" asks for a new motto alone. Each item's month opens
-  the monthly report at that project, and Copy as Markdown copies the whole review. The yearly
-  prompt can be edited in Settings → Prompts. On the command line: `aj report yearly [--year
-  2026] [--update] [--motto]`, and `aj report history --year` / `show --year`.
+  many requests a generation takes before it starts, and a ring in the header fills as each
+  step finishes; Update reviews only the projects whose monthly sections changed; "Another
+  one" asks for a new motto alone. Each achievement, chronicle line and foundation shows the
+  projects it belongs to (in copied Markdown too), each item's month opens the monthly report
+  at that project, and Copy as Markdown copies the whole review. The yearly prompt can be
+  edited in Settings → Prompts. On the command line: `aj report yearly [--year 2026]
+  [--update] [--motto]`, and `aj report history --year` / `show --year`.
 - **Year in review: the year in numbers.** View → Year in Review (Cmd+7) opens a page that
   looks back on a calendar year, one card per screen: the cover with when the data starts, the
   year's active time, days, sessions, turns, changed files and lines, its rhythm (a heat map of
   every day, the longest run, the busiest day, which opens that day, and the months stacked by
   project), agents, ways of working and tokens, each project's numbers, and a closing sentence.
   Only sessions that take part in reports count. Move between cards by scrolling or with View →
-  Next Card / Previous Card (Cmd+] / Cmd+[). The page can also be opened from the book icon in
+  Next Card / Previous Card (Cmd+] / Cmd+[), or with the arrow keys (Left and Up go back, Right
+  and Down go on); the last card has a button back to the start. The page can also be opened from the book icon in
   the sidebar's footer and from the statistics page, and from 1 December to 31 January a
   notice offers it once per year. The Lantai themes stamp the cover with the year's sexagenary
   name. The narrative cards (achievements, chronicle, foundations) stay placeholders until a

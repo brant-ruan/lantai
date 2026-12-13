@@ -1,5 +1,21 @@
-/* Shared controls: dropdown menus, inputs, buttons, pills, badges, banners, the modal backdrop,
+/* Shared controls: the progress ring, dropdown menus, inputs, buttons, pills, badges, banners, the modal backdrop,
    empty states, engine errors, info tips, hover labels, label swaps and the confirmation dialog. */
+
+/* Progress ring (components/ProgressRing.tsx) */
+.progress-ring {
+  flex: none;
+  /* Start filling at twelve o'clock. */
+  transform: rotate(-90deg);
+}
+.progress-ring circle {
+  fill: none;
+  stroke-width: 2.5;
+}
+.progress-ring-track { stroke: var(--border); }
+.progress-ring-fill {
+  stroke: var(--accent);
+  transition: stroke-dashoffset 400ms ease;
+}
 
 /* Dropdown Menu */
 .dropdown {

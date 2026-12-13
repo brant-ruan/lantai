@@ -264,11 +264,13 @@ What the code does not make obvious. The design behind each is in the spec.
 - **Native menu:** `menu.rs` replaces Tauri's default menu entirely, so Edit, Hide, Minimize, Full
   Screen and other standard items must be listed there; without Edit, Cmd+C/V/Z stop working in
   inputs. Custom items send `menu-action` events handled by `hooks/useMenuActions.ts`. Shortcuts
-  are defined only on the menu; the front end does not listen for keys. Two exceptions, for keys
-  that cannot be accelerators without breaking text editing: the note marquee (see "Human
-  journal") and Up / Down in the sidebar period lists (`components/sidebar/ReportList.tsx`,
+  are defined only on the menu; the front end does not listen for keys. Three exceptions, for
+  keys that cannot be accelerators without breaking text editing: the note marquee (see "Human
+  journal"), Up / Down in the sidebar period lists (`components/sidebar/ReportList.tsx`,
   stepping in `listStep.ts`), handled only on the focused `.days-list`, which a row click focuses
-  because WebKit does not focus clicked buttons. View → Next Card / Previous Card are enabled
+  because WebKit does not focus clicked buttons, and the arrow keys on the year in review's
+  focused `.year-scroll` (`cardKeyStep` in `yearLayout.ts`), focused when the page opens and on
+  a click. View → Next Card / Previous Card are enabled
   only while the year in review is open (`set_year_card_keys`); the state lives in a static in
   `menu.rs` so rebuilding the menu for new labels keeps it.
 - **Year in review:** the numbers are `aj_core::stats::YearStats` (pure `compute_year_stats`,
@@ -384,8 +386,9 @@ What the code does not make obvious. The design behind each is in the spec.
   this), assignment menus (`projectOptions.ts`), project page ranges
   (`components/project/projectRange.ts`), stepping through the sidebar lists
   (`components/sidebar/listStep.ts`), theme families and Auto (`themes.ts`) and which generation
-  warnings show (`components/report/generationWarnings.ts`) and the year in review's layout
-  (`components/year/yearLayout.ts`). Logic worth a test moves into a pure module first.
+  warnings show (`components/report/generationWarnings.ts`), the year in review's layout
+  (`components/year/yearLayout.ts`) and how far its generation has come
+  (`components/year/yearProgress.ts`). Logic worth a test moves into a pure module first.
 - **Tauri commands** that touch the database or call a model are `#[tauri::command(async)]` or
   `async fn`: synchronous commands run on the main thread in Tauri v2, and a query or a wait on the
   write lock (`busy_timeout` of 15 seconds) would freeze the UI. Only commands that need the main

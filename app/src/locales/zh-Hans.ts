@@ -896,7 +896,7 @@ export const zhHans = {
     keyProject: "重点项目",
     closingSentence: (c) =>
       `${c.year} 年，${c.days} 天里工作了 ${c.hours} 小时，涉及 ${c.projects} 个项目、${c.sessions} 个会话。`,
-    staysHere: "在你的电脑上生成，内容只留在本机。",
+    backToStart: "回到开头",
     notice: (year) => `${year} 年的年度回顾已经可以查看了。`,
     noticeOpen: "打开",
     noticeDismiss: "不再提示",

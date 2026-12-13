@@ -179,7 +179,7 @@ fn narrative_state(store: &Store, year: Year) -> CmdResult<YearNarrativeStateDto
         Some(v) => YearNarrativeStateDto {
             status,
             narrative: yearly::read(&v.markdown, &v.language).map(Into::into),
-            copy_markdown: Some(yearly::copy_text(&v.markdown)),
+            copy_markdown: Some(yearly::copy_text(&v.markdown, &store.project_names()?)),
             engine: v.engine,
             created_at: Some(v.created_at),
             months_read: v

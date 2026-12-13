@@ -1270,27 +1270,37 @@ without the sidebar.
 an outlined dot); when the narrative was generated, by which model and from how many monthly
 reports; Copy as Markdown; Generate, or Update with Regenerate under its menu. Starting either
 first shows the number of requests and the active months without a monthly report, with Start
-and Cancel; while it runs, the header shows its steps and Stop. Each item's time (and each
+and Cancel; while it runs, the header shows its current step, a ring that fills as steps
+finish (one per project reviewed, one for writing the year) with the count beside it, and Stop. Each item's time (and each
 chronicle month) opens the monthly report it cites, scrolled to the project's section.
 
 **Cards**, in this order, one per screen with scroll snapping:
 
 1. Cover: the year, "data since", "as of".
 2. Overview: active time, active days, sessions, turns, changed files, lines added and removed.
-3. Achievements (narrative).
+3. Achievements (narrative), each with the projects it cites under it (read from its month
+   anchors, so the text itself names no project).
 4. The year's rhythm: heat map, longest run, busiest day (opens that day), busiest month, months
    stacked by project.
 5. Agents and models: agents, ways of working (tool categories), tokens, cache hit rate.
-6. Chronicle (narrative).
+6. Chronicle (narrative), each month's line with the projects it cites under it, as for
+   achievements.
 7. One card per key project (narrative), with its time, active days and months.
 8. Other projects (narrative).
-9. Foundations (narrative).
+9. Foundations (narrative), each with the projects it cites under it.
 10. Closing: paragraph and motto with "Another one" (narrative); without a narrative, the year's
-    numbers in one sentence. Copy as Markdown, and "made on your computer; its content stays on
-    this machine".
+    numbers in one sentence. A "Back to the start" button returns to the cover.
+
+Every narrative item says which project it belongs to: a project's own card names it in its
+title, and items that cross projects (achievements, chronicle lines, foundations) list the
+projects they cite.
+
+**Layout:** cards with a section label start at one fixed height, so labels and titles stay in
+place from card to card however long each card is; the cover and the closing are centred.
 
 **Look:** substantial through type and space: the theme's `--heading-font`, large numerals, fine
-rules, a folio on each card ("3 / 10"). Every card is a solid colour; the cards move from dark to
+rules, a folio on each card ("3 / 10"); running text is justified, display lines (the motto,
+the closing sentence) balanced. Every card is a solid colour; the cards move from dark to
 light: the number cards (1–5) are deep, the narrative from the chronicle on is light, the closing
 is the lightest with an accent mark. The colours are mixed from the theme's own variables with
 `color-mix()` (`--text`, `--bg`, `--surface`, `--accent`, `--series-*`), so every theme works
@@ -1303,10 +1313,14 @@ steady (600–900 ms, eased, nothing bounces or flashes), numbers count up once,
 motion everything is still.
 
 **Keys:** scrolling moves between cards; View → Next Card / Previous Card (Cmd+] / Cmd+[),
-enabled only while the page is open, keep the rule that shortcuts live on the menu.
+enabled only while the page is open, keep the rule that shortcuts live on the menu. The arrow
+keys also step one card on the focused card area (Up and Left back, Down and Right on): plain
+arrows cannot be menu accelerators.
 
 **Copy as Markdown** gives the display form of the narrative (title, stats line, sections),
-anchors turned into month references (`[#M2026-04.P3]` becomes `[2026-04]`).
+anchors turned into month references that name their project (`[#M2026-04.P3]` becomes
+`[2026-04 · app]`), except inside that project's own section, whose heading names it
+(`[2026-04]`).
 
 ### Command line
 

@@ -151,16 +151,18 @@ pub fn strip_months(text: &str) -> String {
     month_re().replace_all(text, "").into_owned()
 }
 
-/// The text with month anchors turned into plain month references for reading outside
-/// Lantai: `[#M2026-04.P3] [#M2026-04.P5]` becomes `[2026-04]`.
-pub fn months_as_references(text: &str) -> String {
+/// The text with month anchors turned into plain references for reading outside Lantai, each
+/// written by `label` from its month and project: with the month alone,
+/// `[#M2026-04.P3] [#M2026-04.P5]` becomes `[2026-04]` (a reference right after one with the
+/// same label is dropped).
+pub fn months_as_references(text: &str, label: impl Fn(&str, i64) -> String) -> String {
     let mut out = String::with_capacity(text.len());
     let mut last = 0;
     let mut previous: Option<(usize, String)> = None;
     for c in month_re().captures_iter(text) {
         let m = c.get(0).expect("whole match");
         let between = &text[last..m.start()];
-        let month = c[1].to_string();
+        let month = label(&c[1], c[2].parse().unwrap_or_default());
         let repeat = between.trim().is_empty()
             && previous
                 .as_ref()
@@ -207,8 +209,12 @@ mod tests {
         );
         assert_eq!(strip_months(md), "- a (Apr)\n- b [#S12]");
         assert_eq!(
-            months_as_references(md),
+            months_as_references(md, |month, _| month.to_string()),
             "- a (Apr) [2026-04]\n- b [2026-05] [#S12]"
+        );
+        assert_eq!(
+            months_as_references(md, |month, p| format!("{month} · P{p}")),
+            "- a (Apr) [2026-04 · P3] [2026-04 · P5]\n- b [2026-05 · P3] [#S12]"
         );
         // Slice anchors never take month anchors for theirs.
         assert!(references(md).iter().all(|(s, _)| *s == 12));

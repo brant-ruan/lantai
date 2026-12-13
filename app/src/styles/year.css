@@ -91,6 +91,12 @@
   white-space: nowrap;
 }
 .year-meta-stale { color: var(--text); }
+.year-meta-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.year-meta-steps { font-variant-numeric: tabular-nums; }
 .year-split {
   display: inline-flex;
   align-items: center;
@@ -114,6 +120,10 @@
   min-height: 0;
   overflow-y: auto;
   scroll-snap-type: y mandatory;
+}
+/* Focused only to receive the arrow keys; the cards themselves show where you are. */
+.year-scroll:focus {
+  outline: none;
 }
 .year-scroll > .empty-state {
   color: var(--yr-deep-fg);
@@ -166,6 +176,14 @@
   transition:
     opacity 800ms var(--yr-ease),
     transform 800ms var(--yr-ease);
+}
+/* Cards with a section label start at one fixed height, so the label and the title under it
+   stay put from card to card; the cover and the closing stay centred. */
+.year-card.has-label {
+  align-items: flex-start;
+}
+.year-card.has-label .year-card-inner {
+  padding-top: clamp(48px, 11vh, 112px);
 }
 .year-card.is-seen .year-card-inner {
   opacity: 1;
@@ -582,6 +600,18 @@ button.year-chronicle-month:hover {
   color: var(--c-accent);
 }
 .year-achievements li.is-memorable .year-achievement-mark { color: var(--c-muted); }
+/* An item's text with the projects it cites under it (achievements, chronicle). */
+.year-achievement-body,
+.year-chronicle-body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.year-cited {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--c-muted);
+}
 .year-achievement-text {
   font-family: var(--heading-font);
   font-size: clamp(16px, 1.6vw, 19px);
@@ -703,6 +733,18 @@ button.year-chronicle-month:hover {
   color: var(--c-muted);
 }
 
+/* Running text is justified, so wrapped lines end flush on both sides; a line that does not
+   wrap is unaffected. The motto and the closing sentence are display lines, balanced instead. */
+.year-placeholder-hint,
+.year-achievement-text,
+.year-chronicle-text,
+.year-milestone-text,
+.year-other-text,
+.year-foundation-text,
+.year-closing-paragraph {
+  text-align: justify;
+}
+
 .year-closing-paragraph {
   max-width: 34em;
   margin: 0;
@@ -745,9 +787,8 @@ button.year-chronicle-month:hover {
   /* Break at spaces and punctuation only, so "495 小时" stays whole. */
   word-break: keep-all;
 }
-.year-closing-stays {
-  margin: 36px 0 0;
-  font-size: 12px;
+.year-back-to-start {
+  margin-top: 40px;
   color: var(--c-muted);
 }
 

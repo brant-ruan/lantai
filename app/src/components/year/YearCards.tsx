@@ -23,7 +23,7 @@ export function YearCard(props: {
   const { t } = useLanguage();
   return (
     <section
-      className={`year-card year-card--${props.tone} ${props.seen ? "is-seen" : ""} ${props.className ?? ""}`}
+      className={`year-card year-card--${props.tone} ${props.label ? "has-label" : ""} ${props.seen ? "is-seen" : ""} ${props.className ?? ""}`}
       data-card={props.index}
     >
       <div className="year-card-inner">
@@ -240,13 +240,29 @@ export function PlaceholderCard(props: {
   );
 }
 
-export function ClosingCard({ y, seen, index, total }: CardProps) {
+/** On the last card: back to the cover. */
+export function BackToStart({ onClick }: { onClick: () => void }) {
+  const ty = useLanguage().t.year;
+  return (
+    <button type="button" className="btn btn-ghost btn-xs year-back-to-start" onClick={onClick}>
+      ↑ {ty.backToStart}
+    </button>
+  );
+}
+
+export function ClosingCard({
+  y,
+  seen,
+  index,
+  total,
+  onBackToStart,
+}: CardProps & { onBackToStart: () => void }) {
   const { t } = useLanguage();
   return (
     <YearCard index={index} total={total} tone="lightest" seen={seen} className="year-closing">
       <div className="year-closing-mark" aria-hidden />
       <p className="year-closing-text">{t.year.closingSentence(closingNumbers(y))}</p>
-      <p className="year-closing-stays">{t.year.staysHere}</p>
+      <BackToStart onClick={onBackToStart} />
     </YearCard>
   );
 }

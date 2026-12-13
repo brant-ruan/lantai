@@ -189,7 +189,16 @@ fn reviews_each_project_then_writes_the_year_and_checks_it() {
     assert_eq!(read_back.projects.len(), 2);
     assert!(read_back.projects[0].key && !read_back.projects[1].key);
     assert_eq!(read_back.chronicle[2].text, None);
-    assert!(copy_text(md).contains("(Oct–Nov) [2026-10] [2026-11]"));
+    // Inside a project's own section a reference is the month alone; elsewhere it names the
+    // project.
+    let names = store.project_names().unwrap();
+    let copied = copy_text(md, &names);
+    assert!(copied.contains("(Oct–Nov) [2026-10] [2026-11]"), "{copied}");
+    assert!(
+        copied.contains("Login no longer drops (Nov) [2026-11 · app]"),
+        "{copied}"
+    );
+    assert!(!copied.contains("[#M"), "{copied}");
 }
 
 #[test]
