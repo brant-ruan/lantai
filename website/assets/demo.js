@@ -5,6 +5,7 @@
   "use strict";
 
   var DATA = window.LANTAI_DEMO_DATA;
+  var YEAR = DATA && DATA.year ? window.LantaiDemoYear : null;
   var root = document.getElementById("lantai-demo");
   if (!DATA || !root) return;
 
@@ -464,6 +465,8 @@
   var state = {
     mode: "daily",
     stats: false,
+    // The year in review (demo-year.js) while it is open: { card, motto, writing }.
+    year: null,
     date: "2026-11-18",
     week: CUR_WEEK,
     month: CUR_MONTH,
@@ -745,7 +748,7 @@
     html += '<div class="dm-foot-actions">';
     html += '<button type="button" class="dm-btn dm-btn-secondary dm-btn-sm grow" data-act="scan"' + (state.scanning ? " disabled" : "") + ">" + (state.scanning ? "Scanning..." : "Scan") + "</button>";
     html += '<button type="button" class="dm-btn dm-btn-secondary dm-btn-sm dm-sq' + (state.stats ? " active" : "") + '" data-act="stats" title="Stats" aria-label="Stats" aria-pressed="' + state.stats + '"><svg ' + ICON + '><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></button>';
-    html += '<button type="button" class="dm-btn dm-btn-secondary dm-btn-sm dm-sq" data-act="unavailable" title="Year in Review" aria-label="Year in Review"><svg ' + ICON + '><path d="M12 6.75C10.05 5.55 7.5 5.25 4.5 5.55v12.9c3-.3 5.55 0 7.5 1.2 1.95-1.2 4.5-1.5 7.5-1.2V5.55c-3-.3-5.55 0-7.5 1.2z"/><path d="M12 6.75v12.9"/></svg></button>';
+    html += '<button type="button" class="dm-btn dm-btn-secondary dm-btn-sm dm-sq" data-act="year" title="Year in Review" aria-label="Year in Review"><svg ' + ICON + '><path d="M12 6.75C10.05 5.55 7.5 5.25 4.5 5.55v12.9c3-.3 5.55 0 7.5 1.2 1.95-1.2 4.5-1.5 7.5-1.2V5.55c-3-.3-5.55 0-7.5 1.2z"/><path d="M12 6.75v12.9"/></svg></button>';
     html += '<button type="button" class="dm-btn dm-btn-secondary dm-btn-sm dm-sq" data-act="unavailable" title="Settings" aria-label="Settings"><svg ' + ICON + '><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>';
     html += "</div></div></aside>";
     return html;
@@ -1306,10 +1309,13 @@
     if (state.mode !== "projects" && !state.stats) state.lastPeriodKind = state.mode;
     var scrolls = {};
     root.querySelectorAll("[data-scroll]").forEach(function (el) { scrolls[el.getAttribute("data-scroll")] = el.scrollTop; });
-    var main = state.stats ? renderStats() : state.mode === "projects" ? renderProjects() : renderPeriod(state.mode);
+    // The year in review replaces the sidebar and the main area, as in the app.
+    var inner = state.year && YEAR
+      ? YEAR.page(DATA, DATA.agents, DATA.projects, TODAY, state.year)
+      : renderSidebar() + '<main class="dm-main">' + (state.stats ? renderStats() : state.mode === "projects" ? renderProjects() : renderPeriod(state.mode)) + "</main>" + renderDrawer();
     root.innerHTML =
       '<div class="dm-titlebar"><div class="dm-lights"><i></i><i></i><i></i></div><div class="dm-wtitle"></div><span class="dm-demo-tag">Demo · made-up data</span></div>' +
-      '<div class="dm-shell">' + renderSidebar() + '<main class="dm-main">' + main + "</main>" + renderDrawer() +
+      '<div class="dm-shell">' + inner +
       (state.toast ? '<div class="dm-toast" role="status">' + esc(state.toast) + "</div>" : "") + "</div>";
     root.querySelectorAll("[data-scroll]").forEach(function (el) {
       var k = el.getAttribute("data-scroll");
@@ -1622,6 +1628,29 @@
         rules.forEach(function (x) { if (x.id === parseInt(el.getAttribute("data-rule"), 10)) x.auto = !x.auto; });
         break;
       case "stats": state.stats = !state.stats; break;
+      case "year":
+        state.year = { card: 0, motto: 0, writing: false };
+        state.drawer = null;
+        render();
+        yearScroller(function (el) { el.scrollTop = 0; el.focus({ preventScroll: true }); });
+        return;
+      case "year-close": state.year = null; break;
+      case "year-dot":
+        yearGo(parseInt(el.getAttribute("data-card"), 10));
+        return;
+      case "year-top":
+        yearScroller(function (y) { y.scrollTo({ top: 0, behavior: "auto" }); y.focus({ preventScroll: true }); });
+        return;
+      case "year-motto":
+        state.year.writing = true;
+        render();
+        setTimeout(function () {
+          if (!state.year) return;
+          state.year.motto++;
+          state.year.writing = false;
+          render();
+        }, 700);
+        return;
       case "scan":
         state.scanning = true;
         state.scanNote = null;
@@ -1650,6 +1679,7 @@
 
   root.addEventListener("keydown", function (ev) {
     if (ev.key !== "Escape") return;
+    if (state.year) { state.year = null; render(); return; }
     if (state.drawer || state.menu) { state.drawer = null; state.menu = null; render(); }
     else if (state.batches[state.mode] && !state.batches[state.mode].running &&
              !ev.target.matches("input[type=text], textarea")) {
@@ -1685,6 +1715,52 @@
     render();
     var row = root.querySelector('[data-list-key="' + next + '"]');
     if (row) row.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+
+  /* ------------------------------------------------------ year in review */
+
+  function yearScroller(fn) {
+    var el = root.querySelector(".dm-year-scroll");
+    if (el) fn(el);
+  }
+  // Jump to a card: smoothly to a neighbour, at once further away (as in the app, where a long
+  // smooth scroll through a snapping box can stall in WebKit).
+  function yearGo(index) {
+    yearScroller(function (el) {
+      var at = Math.round(el.scrollTop / el.clientHeight);
+      var n = el.children.length;
+      index = Math.max(0, Math.min(n - 1, index));
+      var smooth = Math.abs(index - at) <= 1 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollTo({ top: index * el.clientHeight, behavior: smooth ? "smooth" : "auto" });
+      el.focus({ preventScroll: true });
+    });
+  }
+  // The current card follows the scroll position; only the dots change, nothing is redrawn.
+  root.addEventListener("scroll", function (ev) {
+    var el = ev.target;
+    if (!state.year || !el.classList || !el.classList.contains("dm-year-scroll") || !el.clientHeight) return;
+    var at = Math.round(el.scrollTop / el.clientHeight);
+    if (at === state.year.card) return;
+    state.year.card = at;
+    root.querySelectorAll(".dm-y-dot").forEach(function (dot, i) {
+      dot.classList.toggle("current", i === at);
+      if (i === at) dot.setAttribute("aria-current", "step");
+      else dot.removeAttribute("aria-current");
+    });
+  }, true);
+  // The arrow keys step one card while the cards have focus (opening the page and clicking it
+  // give them focus), so they never take the arrows from the page around the demo.
+  root.addEventListener("keydown", function (ev) {
+    if (!state.year || !ev.target.classList || !ev.target.classList.contains("dm-year-scroll")) return;
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    var delta = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[ev.key];
+    if (!delta) return;
+    ev.preventDefault();
+    yearGo(state.year.card + delta);
+  });
+  root.addEventListener("mousedown", function (ev) {
+    var el = ev.target.closest && ev.target.closest(".dm-year-scroll");
+    if (el && !ev.target.closest("button")) el.focus({ preventScroll: true });
   });
 
   render();
