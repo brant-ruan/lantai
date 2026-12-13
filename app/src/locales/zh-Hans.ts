@@ -164,8 +164,6 @@ export const zhHans = {
     thisWeek: "本周",
     thisMonth: "本月",
     allDraft: "全部草稿",
-    selectStale: "选中已过期",
-    checking: "检查中…",
     allOutOfDate: "全部已过期",
     allWithoutReport: "全部没有报告的",
     selectPeriod: (key: string) => `选择 ${key}`,

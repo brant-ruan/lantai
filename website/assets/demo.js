@@ -858,11 +858,7 @@
 
   function batchListHeader(kind, label) {
     var open = state.menu === "batch-list";
-    var html = '<div class="dm-label-row"><span class="dm-label">' + label + '</span>';
-    if (kind === "daily" && !(state.batches[kind] && state.batches[kind].running)) {
-      html += '<button type="button" class="dm-btn dm-btn-ghost dm-btn-xs dm-select-stale" data-act="batch-select" data-pick="stale">Select outdated</button>';
-    }
-    html += '<div class="dm-menu-wrap">';
+    var html = '<div class="dm-label-row"><span class="dm-label">' + label + '</span><div class="dm-menu-wrap">';
     html += '<button type="button" class="dm-btn dm-btn-ghost dm-btn-xs" data-act="menu" data-menu="batch-list" aria-label="' + label + ' list options" aria-expanded="' + open + '">⋯</button>';
     if (open) {
       var options = [

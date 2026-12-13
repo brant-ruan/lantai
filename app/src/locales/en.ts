@@ -182,8 +182,6 @@ export const en = {
     thisWeek: "This week",
     thisMonth: "This month",
     allDraft: "All drafts",
-    selectStale: "Select outdated",
-    checking: "Checking…",
     allOutOfDate: "All out of date",
     allWithoutReport: "All without a report",
     selectPeriod: (key: string) => `Select ${key}`,

@@ -107,16 +107,6 @@ export function ReportList({
       <div className="sidebar-section days-list-wrap">
         <div className="section-header-row">
           <div className="section-label">{title}</div>
-          {kind === "daily" && !batch.run && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-xs select-stale"
-              disabled={busy}
-              onClick={() => void batch.quickSelectStale()}
-            >
-              {busy ? t.checking : t.selectStale}
-            </button>
-          )}
           <DropdownMenu
             label="⋯"
             align="right"
