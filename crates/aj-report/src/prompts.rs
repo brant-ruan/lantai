@@ -30,6 +30,13 @@ pub struct PromptSet {
     /// Quarterly report, user-editable part: one project's quarter. `{period}` is the quarter
     /// key.
     pub quarterly_standard: &'static str,
+    /// Year in review, user-editable part: the year's narrative (step 2). `{period}` is the year.
+    pub yearly_standard: &'static str,
+    /// Year in review, step 1: one project's year, returned as JSON.
+    pub yearly_project: &'static str,
+    /// Year in review, fixed part: appended after the yearly prompt (tone, levels and limits,
+    /// the motto, anchors, the JSON it returns).
+    pub yearly_rules: &'static str,
     /// Report, fixed part: appended after the writing requirements so that anchor
     /// verification and the data-only rule cannot be edited away.
     pub report_rules: &'static str,
@@ -53,6 +60,9 @@ macro_rules! prompt_set {
                 $tag,
                 "/quarterly_standard.md"
             )),
+            yearly_standard: include_str!(concat!("../prompts/", $tag, "/yearly_standard.md")),
+            yearly_project: include_str!(concat!("../prompts/", $tag, "/yearly_project.md")),
+            yearly_rules: include_str!(concat!("../prompts/", $tag, "/yearly_rules.md")),
             report_rules: include_str!(concat!("../prompts/", $tag, "/report_rules.md")),
             locale: include_str!(concat!("../prompts/", $tag, "/locale.toml")),
         }
@@ -67,7 +77,7 @@ pub static SETS: [&PromptSet; 2] = [&EN, &ZH_HANS];
 
 impl PromptSet {
     /// Every prompt text with its file name, for checks across sets.
-    pub fn texts(&self) -> [(&'static str, &'static str); 9] {
+    pub fn texts(&self) -> [(&'static str, &'static str); 12] {
         [
             ("digest.md", self.digest),
             ("digest_merge.md", self.digest_merge),
@@ -77,6 +87,9 @@ impl PromptSet {
             ("weekly_standard.md", self.weekly_standard),
             ("monthly_standard.md", self.monthly_standard),
             ("quarterly_standard.md", self.quarterly_standard),
+            ("yearly_standard.md", self.yearly_standard),
+            ("yearly_project.md", self.yearly_project),
+            ("yearly_rules.md", self.yearly_rules),
             ("report_rules.md", self.report_rules),
         ]
     }
@@ -99,6 +112,9 @@ mod tests {
                 set.weekly_standard,
                 set.monthly_standard,
                 set.quarterly_standard,
+                set.yearly_standard,
+                set.yearly_project,
+                set.yearly_rules,
                 set.report_rules,
             ] {
                 assert_eq!(aj_core::redact::redact(text), text, "{}", set.tag);
@@ -141,6 +157,7 @@ mod tests {
                     || name.starts_with("weekly")
                     || name.starts_with("monthly")
                     || name.starts_with("quarterly")
+                    || name.starts_with("yearly_standard")
                 {
                     continue; // User-editable bodies may say "Markdown" in their own words.
                 }

@@ -18,3 +18,29 @@ json_language = "- Write all text values in the JSON in {language}"
 
 # The language's name as written in this language's own prompts.
 name = "English"
+
+# The year in review (yearly report). Headings and marks are parsed back by the program, so
+# keep them distinct from one another.
+[yearly]
+# Placeholders: {year}.
+title = "{year} · Year in review"
+# Under the title. Placeholders: {hours} {days} {projects} {day_unit} {project_unit}.
+stats_line = "> {hours} h · {days} active {day_unit} · {projects} {project_unit}"
+project_unit = ["project", "projects"]
+# Under each key project. Placeholders: {hours} {days} {day_unit} {months}.
+project_stats_line = "> {hours} h · {days} active {day_unit} · {months}"
+achievements = "Achievements"
+chronicle = "Chronicle"
+foundations = "Foundations"
+closing = "Closing"
+milestone = "[milestone]"
+memorable = "[memorable]"
+months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+# A span of months. Placeholders: {from} {to}.
+month_range = "{from}–{to}"
+# The time after an item. Placeholders: {when}.
+when = " ({when})"
+# One line of the chronicle. Placeholders: {month} {text}.
+chronicle_line = "{month}: {text}"
+# The chronicle's line for an active month without a monthly report.
+no_monthly_report = "no monthly report yet"

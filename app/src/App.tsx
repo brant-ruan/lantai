@@ -16,6 +16,7 @@ import { SliceList } from "./components/slices/SliceList";
 import { StatsView } from "./components/stats/StatsView";
 import { YearNotice } from "./components/year/YearNotice";
 import { YearView } from "./components/year/YearView";
+import { focusReportSection } from "./components/report/sectionFocus";
 import { SearchView } from "./components/SearchView";
 import { WorkspaceTabs } from "./components/WorkspaceTabs";
 import { useAppMetadata, type MetadataSelections } from "./hooks/useAppMetadata";
@@ -715,9 +716,20 @@ export function App() {
           years={year.years}
           year={year.year}
           data={year.data}
+          narrative={year.narrative}
           loading={year.loading}
+          job={year.job}
+          error={year.error}
           onSelectYear={(y) => void runAction(() => year.refresh(y))}
           onOpenDay={(date) => openDay(date)}
+          onOpenAnchor={({ month, projectId }) => {
+            openMonth(month, true);
+            const name = projectsOverview?.projects.find((p) => p.id === projectId)?.name;
+            if (name) focusReportSection(name);
+          }}
+          onGenerate={year.generate}
+          onAnotherMotto={year.anotherMotto}
+          onStop={year.stop}
           onClose={() => setViewMode(beforeYearRef.current)}
           cardStepRef={yearCardStepRef}
         />

@@ -1,20 +1,24 @@
-//! Reports: report daily/weekly/monthly/quarterly/history/show.
+//! Reports: report daily/weekly/monthly/quarterly/yearly/history/show.
 
 use std::path::PathBuf;
 
 use aj_report::layered::LayeredResult;
 use aj_report::monthly::generate_monthly;
-use aj_report::period::{Month, Quarter, Week};
-use aj_report::prompt_library::{KIND_DAILY, KIND_MONTHLY, KIND_QUARTERLY, KIND_WEEKLY};
+use aj_report::period::{Month, Quarter, Week, Year};
+use aj_report::prompt_library::{
+    KIND_DAILY, KIND_MONTHLY, KIND_QUARTERLY, KIND_WEEKLY, KIND_YEARLY,
+};
 use aj_report::quarterly::generate_quarterly;
 use aj_report::versions::{display_text, shown_versions};
 use aj_report::weekly::generate_weekly;
+use aj_report::yearly::{another_motto, generate_yearly};
 use aj_report::{generate_daily, ReportMode, ReportOptions, DEFAULT_CONCURRENCY};
 use anyhow::{bail, Context, Result};
 use chrono::Local;
 use clap::Subcommand;
 
 use crate::app::{resolve_date, App};
+use crate::cmd_year::resolve_year;
 
 #[derive(Subcommand)]
 pub(crate) enum ReportKind {
@@ -148,6 +152,38 @@ pub(crate) enum ReportKind {
         #[arg(long)]
         out: Option<PathBuf>,
     },
+    /// Generate the year in review: one request per project reviews its monthly reports,
+    /// then one request writes the year
+    Yearly {
+        /// Year as 2026; defaults to the current year (in January, the year just ended)
+        #[arg(long)]
+        year: Option<i32>,
+        /// Prompt to use (see `aj prompt list --kind yearly`); defaults to the default yearly prompt
+        #[arg(long)]
+        prompt: Option<String>,
+        /// Language to write the review in (en, zh-Hans); defaults to `[report] language`
+        #[arg(long)]
+        lang: Option<String>,
+        /// Print the requests that would be sent without calling the model
+        #[arg(long)]
+        dry_run: bool,
+        /// Review again only the projects whose monthly report sections changed, then write
+        /// the year again
+        #[arg(long)]
+        update: bool,
+        /// Ask only for another motto for the current review
+        #[arg(long, conflicts_with_all = ["update", "dry_run", "prompt", "lang"])]
+        motto: bool,
+        /// Model alias to use (see `aj models`); defaults to default_model
+        #[arg(long, env = "AJ_MODEL")]
+        model: Option<String>,
+        /// Number of concurrent model calls for project reviews
+        #[arg(long, default_value_t = DEFAULT_CONCURRENCY)]
+        concurrency: usize,
+        /// Write the review to a file
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
     /// List the versions of a report
     History {
         /// Date as YYYY-MM-DD; defaults to today
@@ -162,6 +198,9 @@ pub(crate) enum ReportKind {
         /// A quarterly report instead (2026-Q4)
         #[arg(long, conflicts_with_all = ["date", "week", "month"])]
         quarter: Option<String>,
+        /// The year in review instead (2026)
+        #[arg(long, conflicts_with_all = ["date", "week", "month", "quarter"])]
+        year: Option<String>,
         /// Versions of the report for this project only
         #[arg(long)]
         project: Option<String>,
@@ -180,6 +219,9 @@ pub(crate) enum ReportKind {
         /// A quarterly report instead (2026-Q4)
         #[arg(long, conflicts_with_all = ["date", "week", "month"])]
         quarter: Option<String>,
+        /// The year in review instead (2026)
+        #[arg(long, conflicts_with_all = ["date", "week", "month", "quarter"])]
+        year: Option<String>,
         #[arg(long)]
         project: Option<String>,
         /// Version number from `aj report history`; defaults to the current version
@@ -325,14 +367,41 @@ pub(crate) fn cmd_report(app: &mut App, kind: ReportKind) -> Result<()> {
             };
             print_layered(app, &layered, &r, started, out)
         }
+        ReportKind::Yearly {
+            year,
+            prompt,
+            lang,
+            dry_run,
+            update,
+            motto,
+            model,
+            concurrency,
+            out,
+        } => {
+            let year = Year::new(resolve_year(app, year)?);
+            if motto {
+                return cmd_report_motto(app, year, model.as_deref(), out);
+            }
+            let args = RunArgs {
+                period: year,
+                project: None,
+                prompt,
+                lang,
+                concurrency,
+                dry_run,
+                update,
+            };
+            cmd_report_yearly(app, args, model.as_deref(), out)
+        }
         ReportKind::History {
             date,
             week,
             month,
             quarter,
+            year,
             project,
         } => {
-            let (kind, period) = resolve_period(app, date, week, month, quarter)?;
+            let (kind, period) = resolve_period(app, date, week, month, quarter, year)?;
             let project_id = project_id(app, project.as_deref())?;
             let versions = app.store.report_versions(kind, &period, project_id)?;
             if versions.is_empty() {
@@ -358,12 +427,13 @@ pub(crate) fn cmd_report(app: &mut App, kind: ReportKind) -> Result<()> {
             week,
             month,
             quarter,
+            year,
             project,
             version,
             prompt,
             raw,
         } => {
-            let (kind, period) = resolve_period(app, date, week, month, quarter)?;
+            let (kind, period) = resolve_period(app, date, week, month, quarter, year)?;
             let project_id = project_id(app, project.as_deref())?;
             let versions = shown_versions(&app.store, kind, &period, project_id)?;
             let chosen = match version {
@@ -440,14 +510,18 @@ fn resolve_quarter(app: &App, quarter: Option<String>, date: Option<String>) -> 
     }
 }
 
-/// Which report `--date` / `--week` / `--month` / `--quarter` select.
+/// Which report `--date` / `--week` / `--month` / `--quarter` / `--year` select.
 fn resolve_period(
     app: &App,
     date: Option<String>,
     week: Option<String>,
     month: Option<String>,
     quarter: Option<String>,
+    year: Option<String>,
 ) -> Result<(&'static str, String)> {
+    if let Some(y) = year {
+        return Ok((KIND_YEARLY, Year::parse(&y)?.key()));
+    }
     if let Some(q) = quarter {
         return Ok((KIND_QUARTERLY, Quarter::parse(&q)?.key()));
     }
@@ -511,6 +585,65 @@ fn print_layered(
         eprintln!("  warning: {w}");
     }
     write_out(out, &shown)
+}
+
+fn cmd_report_yearly(
+    app: &mut App,
+    args: RunArgs<Year>,
+    model: Option<&str>,
+    out: Option<PathBuf>,
+) -> Result<()> {
+    let (engine, opts) = prepare(app, args, model)?;
+    let started = std::time::Instant::now();
+    let r = generate_yearly(&mut app.store, engine.as_ref(), &Local, &opts, &mut |msg| {
+        eprintln!("{msg}")
+    })?;
+    if opts.dry_run {
+        println!("{}", r.markdown);
+        eprintln!(
+            "\n[preview] {} monthly report(s); {} chars of requests. No model was called.",
+            r.months_used, r.prompt_chars
+        );
+        return Ok(());
+    }
+    println!("{}", r.markdown);
+    eprintln!(
+        "\n{} monthly report(s); {} chars of requests; {} anchors, {} invalid ones removed; {:.0}s",
+        r.months_used,
+        r.prompt_chars,
+        r.anchors.total,
+        r.anchors.invalid,
+        started.elapsed().as_secs_f64()
+    );
+    if r.updated {
+        eprintln!(
+            "Updated the previous version: reviewed {} again ({}), kept {} review(s)",
+            r.projects_reviewed.len(),
+            r.projects_reviewed.join(", "),
+            r.reviews_kept
+        );
+    }
+    eprintln!("Prompt: {}", r.prompt_name);
+    for w in &r.warnings {
+        eprintln!("  warning: {w}");
+    }
+    write_out(out, &r.markdown)
+}
+
+fn cmd_report_motto(
+    app: &mut App,
+    year: Year,
+    model: Option<&str>,
+    out: Option<PathBuf>,
+) -> Result<()> {
+    let config = app.load_config()?;
+    let engine = report_engine(&config, model, false, app)?;
+    eprintln!("Engine: {}", engine.name());
+    let r = another_motto(&mut app.store, engine.as_ref(), year, None, &mut |msg| {
+        eprintln!("{msg}")
+    })?;
+    println!("{}", r.motto);
+    write_out(out, &r.markdown)
 }
 
 fn cmd_report_weekly(

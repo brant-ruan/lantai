@@ -17,3 +17,21 @@ json_language = "- JSON 中的文字内容用{language}"
 
 # The language's name as written in this language's own prompts.
 name = "简体中文"
+
+# 年度回顾（年报）。标题与标记由程序解析回来，彼此不能相同。
+[yearly]
+title = "{year} · 年度回顾"
+stats_line = "> 约 {hours} 小时 · 活跃 {days} {day_unit} · {projects} {project_unit}"
+project_unit = ["个项目", "个项目"]
+project_stats_line = "> 约 {hours} 小时 · 活跃 {days} {day_unit} · {months}"
+achievements = "成果"
+chronicle = "大事记"
+foundations = "基石"
+closing = "结语"
+milestone = "[里程碑]"
+memorable = "[难忘]"
+months = ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"]
+month_range = "{from}–{to}"
+when = "（{when}）"
+chronicle_line = "{month}：{text}"
+no_monthly_report = "暂无月报"

@@ -926,7 +926,11 @@ export type ReportProgress =
   | { stage: "writingDaily"; sections: number | null; chars: number }
   | { stage: "writingProjects"; count: number; concurrency: number }
   | { stage: "projectWritten"; project: string; ok: boolean }
-  | { stage: "repairingStructure" };
+  | { stage: "repairingStructure" }
+  | { stage: "reviewingProjects"; count: number; concurrency: number }
+  | { stage: "projectReviewed"; project: string; ok: boolean }
+  | { stage: "writingYear"; projects: number }
+  | { stage: "writingMotto" };
 
 // ---- Search -------------------------------------------------------------
 
@@ -1165,6 +1169,75 @@ export interface UpgradedDatabase {
 export interface YearsResponse {
   years: number[];
   defaultYear: number;
+  /** Each year's review status, in the order of `years`. */
+  narratives: ReviewStatus[];
+}
+
+export type ReviewStatus = "notGenerated" | "current" | "stale";
+
+/** A project's section in a monthly report, cited by the year in review. */
+export interface MonthAnchor {
+  month: string;
+  projectId: number;
+}
+
+export interface YearItem {
+  level: "milestone" | "memorable" | null;
+  text: string;
+  /** The time written after it ("Apr", "Jan–Feb"); empty when unknown. */
+  when: string;
+  anchors: MonthAnchor[];
+}
+
+export interface YearChronicleLine {
+  /** The month's short name as written. */
+  month: string;
+  /** Null for an active month without a monthly report. */
+  text: string | null;
+  anchors: MonthAnchor[];
+}
+
+export interface YearProjectBlock {
+  name: string;
+  key: boolean;
+  stats: string;
+  items: YearItem[];
+}
+
+export interface YearFoundation {
+  name: string;
+  text: string;
+  anchors: MonthAnchor[];
+}
+
+export interface YearNarrative {
+  title: string;
+  stats: string;
+  achievements: YearItem[];
+  chronicle: YearChronicleLine[];
+  projects: YearProjectBlock[];
+  foundations: YearFoundation[];
+  closing: string;
+  motto: string;
+}
+
+export interface YearNarrativeState {
+  status: ReviewStatus;
+  narrative: YearNarrative | null;
+  /** The review as Markdown with month references, for copying. */
+  copyMarkdown: string | null;
+  engine: string | null;
+  createdAt: string | null;
+  monthsRead: number;
+  monthsReported: string[];
+  unreportedMonths: string[];
+  generateRequests: number;
+  updateRequests: number | null;
+}
+
+export interface YearGenerationResult {
+  warnings: ReportWarning[];
+  invalidAnchors: number;
 }
 
 export interface YearDay {

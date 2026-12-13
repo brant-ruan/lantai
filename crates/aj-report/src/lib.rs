@@ -39,6 +39,7 @@ mod textsim;
 pub mod versions;
 pub mod warning;
 pub mod weekly;
+pub mod yearly;
 
 pub use config::{
     AgentSettings, AppConfig, KeyUpdate, ModelConfig, ProviderConfig, MAX_DAY_BOUNDARY_HOUR,

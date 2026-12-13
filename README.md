@@ -287,7 +287,8 @@ aj report daily   [--date ...]  [--update] [--prompt name] [--model alias] [--dr
 aj report weekly  [--week 2026-W47 | --date ...] [--update]
 aj report monthly [--month 2026-11 | --date ...] [--update]
 aj report quarterly [--quarter 2026-Q4 | --date ...] [--update]
-aj report history | show         List and print saved report versions
+aj report yearly  [--year 2026] [--update] [--motto]   Write the year in review from the monthly reports
+aj report history | show         List and print saved report versions (--year for the year in review)
 aj prompt list | show | new | edit | rename | delete | default
 aj export [--session <prefix>]   Export sessions in the IR exchange format
 aj models [--test] [--find]      List model aliases, test them, or find agent CLIs (--add claude|codex)
@@ -301,7 +302,7 @@ Run `aj <command> --help` for every option.
 
 ### Shape the prompts
 
-The prompt decides a report's structure, length and tone. Built-in prompts for daily, weekly, monthly and quarterly reports can be edited in **Settings → Prompts**, or kept as several variants on the command line (`aj prompt new mine --from standard`, then `aj prompt default mine`). Anchor rules and the "stick to the material" instructions are appended by the program, so editing a prompt can't break traceability. The program's own prompts (digests, task clusters, the report rules) are listed read only below them, and `aj prompt show --internal digest` prints one. Every report version saves the prompt it was written with, and because digests are cached, trying a new prompt costs a single model call.
+The prompt decides a report's structure, length and tone. Built-in prompts for daily, weekly, monthly and quarterly reports and the year in review can be edited in **Settings → Prompts**, or kept as several variants on the command line (`aj prompt new mine --from standard`, then `aj prompt default mine`). Anchor rules and the "stick to the material" instructions are appended by the program, so editing a prompt can't break traceability. The program's own prompts (digests, task clusters, the report rules, the year in review's project reviews and rules) are listed read only below them, and `aj prompt show --internal digest` prints one. Every report version saves the prompt it was written with, and because digests are cached, trying a new prompt costs a single model call.
 
 ### Settings file
 

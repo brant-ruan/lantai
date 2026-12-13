@@ -118,7 +118,8 @@ files.
 
 The desktop app (`app/`, Tauri v2 + React): `App.tsx` only composes views and cross-view actions;
 view state lives in `app/src/hooks/` (`useAppMetadata` for the lists every view shares,
-`usePeriodView` for day, week and month, `useProjectView`, `useStatsView`, `useYearView`, …). `components/` keeps
+`usePeriodView` for day, week and month, `useProjectView`, `useStatsView`, `useYearView` for the
+year in review and its narrative, …). `components/` keeps
 shared widgets at the top and groups the rest by area (`sidebar/`, `slices/`, `report/`, `project/`,
 `human/`, `stats/`, `year/`, `settings/` with `settings/models/`). `storage.ts` wraps `localStorage`,
 `errors.ts` turns errors into text, `dates.ts` holds the pure date helpers every area shares, and
@@ -280,6 +281,16 @@ What the code does not make obvious. The design behind each is in the spec.
   its paint when its layer is dropped (hence `will-change`). The sexagenary
   stems and branches for the Lantai themes' seal are in the locale files (the only source files
   allowed Chinese).
+  - The narrative is `aj_report::yearly` (a `yearly` report, no schema change): `inputs` reads
+    the months' sections through `layered::sections`, `checks` parses both steps' JSON and holds
+    the draft to levels, limits and anchors, `narrative` writes the Markdown and reads it back
+    (`yearly::read`; the app gets parts, never Markdown to parse), `motto` asks for another
+    motto. Headings, level marks and month names come from `[yearly]` in `locale.toml`; the
+    parser relies on them, so keep them distinct. Month anchors `[#M2026-04.P3]` are in
+    `anchors.rs`. The manifest is the shared one plus each project's review, written without
+    serde `flatten` (it cannot read the integer keys of `slices` back). Opening a cited month
+    scrolls the monthly report to the project through `data-section` on each section card
+    (`components/report/sectionFocus.ts`).
 - **Themes:** a theme is a block of variables in `styles/tokens.css` plus an entry in `themes.ts`
   and a subtitle in each locale. Every family has exactly one light and one dark member
   (`themeFamilies` throws otherwise), because "Auto" in settings switches between them with the

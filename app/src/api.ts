@@ -60,6 +60,8 @@ import type {
   StatsRangeKey,
   StatsReport,
   YearStats,
+  YearNarrativeState,
+  YearGenerationResult,
   YearsResponse,
   SearchParams,
   SearchResults,
@@ -348,6 +350,13 @@ export const api = {
     }),
   listYears: () => invoke<YearsResponse>("list_years"),
   getYearStats: (year: number) => invoke<YearStats>("get_year_stats", { year }),
+  getYearNarrative: (year: number) =>
+    invoke<YearNarrativeState>("get_year_narrative", { year }),
+  /** Generate (or update) the year's review; the job key is the year. */
+  generateYearNarrative: (year: number, update: boolean) =>
+    invoke<YearGenerationResult>("generate_year_narrative", { year, update }),
+  /** Ask for another motto for the year's review; the job key is the year. */
+  anotherYearMotto: (year: number) => invoke<string>("another_year_motto", { year }),
   /** Enable View > Next Card / Previous Card while the year in review is open. */
   setYearCardKeys: (enabled: boolean) => invoke<void>("set_year_card_keys", { enabled }),
   getStats: (range: StatsRangeKey, includeIgnored?: boolean) =>

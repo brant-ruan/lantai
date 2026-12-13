@@ -1137,7 +1137,8 @@ one card listing every project's numbers in place of the project cards.
 
 **Material:** for each project, its section of every monthly report of the year (current
 version, without the stats line), together with its numbers from `YearStats` as signals. Human
-notes are not sent. Months with activity but no monthly report are listed as
+notes are not sent, and neither is unassigned work: it is not a project, so it has no card and
+no anchor. Months with activity but no monthly report are listed as
 `unreported_months`, and the page suggests generating them first (through the monthly batch),
 as monthly reports do for weeks.
 
@@ -1172,7 +1173,11 @@ effort, a stated first), never an invented one.
    achievements (milestones and memorable items across projects, five to eight, in date order),
    a chronicle with one line per month on what was achieved that month, the key projects'
    milestones, one line per other project, the foundations, a closing paragraph and the year's
-   motto.
+   motto. It is returned as JSON too, so the program checks it before anything is written and
+   writes the Markdown itself (`yearly/narrative.rs`).
+
+A reply that cannot be read as JSON is asked for once more with the reason; a project whose
+review still fails stops the generation, as a failed section does for other reports.
 
 **Tone** (in `yearly_rules`, appended by the program and not removable): plain and restrained,
 no exclamation marks, emoji or marketing language; achievements are written as completed results,
@@ -1186,9 +1191,14 @@ nothing), may use an image, names no specific item and no number, and looks ahea
 setting tasks. No clichés of the "onwards and upwards" kind, no empty praise, no quotations
 attributed to anyone (they are easily misattributed).
 
-**Checks** by the program: levels come from the fixed set and stay within their limits; anchors
-are valid; every month of the chronicle that has no monthly report gets the program's own line
-("no monthly report yet") instead of the model's; the title and stats line are the program's.
+**Checks** by the program (`yearly/checks.rs`): levels come from the fixed set and stay within
+their limits (at most four key projects, five milestones each; extra key projects become other
+projects, a key project without milestones becomes another project with its line); unknown
+projects and repeated ones are dropped; anchors are valid; every month of the chronicle that has
+no monthly report gets the program's own line ("no monthly report yet") instead of the model's,
+and a month with a report but no line from the model is left out; the title and stats lines are
+the program's. The time after an item (`(Apr)`, `(Jan–Feb)`) is written by the program from the
+item's valid anchors, so an item without one has no time.
 
 **Anchors** point to a project's section in a monthly report: `[#M2026-04.P3]` (month, project
 ID), so renaming a project does not break them. The valid set for a project section is that
@@ -1223,18 +1233,22 @@ them beside slice anchors.
   ```
 
   Fixed sections are told from project sections by their place: achievements and chronicle
-  first, foundations and closing last. Item level marks are the localized `[milestone]` /
-  `[memorable]` from `locale.toml`, parsed by the program; `structure::strip_marks` does not
-  touch them in yearly reports.
+  first, foundations and closing last; all four are written even when empty. A key project's
+  section starts with the program's stats line (time, active days and its span of months, from
+  `YearStats`); another project's has no stats line and a single item. Item level marks are the
+  localized `[milestone]` / `[memorable]` from `locale.toml`, parsed by the program
+  (`yearly::read`); yearly reports never pass through `structure::strip_marks`.
 - **Manifest:** per project, the hashes of the monthly sections read, the level given, the engine
   and the step-1 result (the material step 2 read); for the year, the prompt and language.
-- **Staleness:** a monthly section added or changed, a project gone, or the prompt changed. The
-  current year naturally becomes stale as its months get reports.
+- **Staleness:** a monthly section added or changed, a project gone, or the prompt changed (the
+  version's hash covers the default yearly prompt for the version's language with its rules and
+  the internal step-1 prompt). The current year naturally becomes stale as its months get
+  reports.
 - **Update** redoes step 1 for changed and new projects only, reuses the manifest's step-1
   results for the rest, and always redoes step 2 (one request). **Regenerate** redoes everything.
-  **Another motto** sends the current version without its motto and asks for a new one (one
-  short request); the result is a new version that differs only in the motto, with the manifest
-  inherited.
+  **Another motto** sends `yearly_rules` with the current version without its motto and anchors
+  and asks for a new one (one short request); the result is a new version that differs only in
+  the motto, with the prompt name and manifest inherited.
 - The narrative is read as cards and is not edited. Versions are kept; restoring an older one has
   no interface yet. Status (draft / final) is not shown.
 - A generation costs about the number of projects with monthly sections plus one requests; the
@@ -1248,9 +1262,12 @@ the review of the current year (in January, the year just ended) is ready, once 
 in `localStorage`). The page fills the workspace
 without the sidebar.
 
-**Header:** the year selector, each year marked not generated, generated or stale; when the
-narrative was generated, by which model and from how many monthly reports; Copy as Markdown;
-Generate, or Update with Regenerate under its menu.
+**Header:** the year selector, each year marked not generated, generated or stale (a filled dot,
+an outlined dot); when the narrative was generated, by which model and from how many monthly
+reports; Copy as Markdown; Generate, or Update with Regenerate under its menu. Starting either
+first shows the number of requests and the active months without a monthly report, with Start
+and Cancel; while it runs, the header shows its steps and Stop. Each item's time (and each
+chronicle month) opens the monthly report it cites, scrolled to the project's section.
 
 **Cards**, in this order, one per screen with scroll snapping:
 
@@ -1285,13 +1302,14 @@ motion everything is still.
 enabled only while the page is open, keep the rule that shortcuts live on the menu.
 
 **Copy as Markdown** gives the display form of the narrative (title, stats line, sections),
-anchors turned into month references.
+anchors turned into month references (`[#M2026-04.P3]` becomes `[2026-04]`).
 
 ### Command line
 
 `aj year [YEAR]` prints the year's numbers. `aj report yearly [--year YEAR]` generates the
-narrative (`--update`, `--dry-run` prints the material and signals, `--lang`); `history` and
-`show` as for other reports.
+narrative (`--update`, `--dry-run` prints the material and signals, `--lang`, `--prompt`;
+`--motto` asks only for another motto); `aj report history --year` and `show --year` as for
+other reports.
 
 ## Multiple agents in one report
 

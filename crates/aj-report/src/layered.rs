@@ -6,7 +6,8 @@
 //! sections with the program's stats line removed. The period's slices count only for its own
 //! stats lines and for telling which active parts have no report yet. One request per project
 //! merges the parts into threads; versions, manifests, anchor checks and Update work as for
-//! every report kind (`report_io`). `monthly` and `quarterly` only say which parts make a period.
+//! every report kind (`report_io`). `monthly` and `quarterly` only say which parts make a period;
+//! the year in review (`yearly`) reads its months' sections through [`sections`] too.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
@@ -129,19 +130,19 @@ pub struct LayeredResult {
 }
 
 /// One project's sections across the parts.
-struct ProjectParts<P> {
-    name: String,
-    parts: Vec<(P, String)>,
+pub(crate) struct ProjectParts<P> {
+    pub name: String,
+    pub parts: Vec<(P, String)>,
 }
 
 /// The parts' report sections by project, and the inputs the report is built from. Reads only
 /// the parts' reports: the period's slices do not enter its inputs.
-struct Sections<P> {
-    by_project: BTreeMap<String, ProjectParts<P>>,
-    current: CurrentInputs,
+pub(crate) struct Sections<P> {
+    pub by_project: BTreeMap<String, ProjectParts<P>>,
+    pub current: CurrentInputs,
     /// Parts with at least one usable section.
-    reported: BTreeSet<P>,
-    estimated_chars: usize,
+    pub reported: BTreeSet<P>,
+    pub estimated_chars: usize,
 }
 
 struct Collected<P> {
@@ -167,7 +168,7 @@ fn parse_sections(markdown: &str, title: &str, known_projects: &[String]) -> Vec
         .collect()
 }
 
-fn sections<P: Part>(
+pub(crate) fn sections<P: Part>(
     store: &Store,
     layer: &Layer<P>,
     project: Option<&str>,

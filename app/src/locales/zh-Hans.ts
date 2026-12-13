@@ -73,6 +73,14 @@ export const zhHans = {
         return `${p.project}：${p.ok ? "已完成" : "失败"}`;
       case "repairingStructure":
         return "正在修正报告结构";
+      case "reviewingProjects":
+        return `正在回顾 ${p.count} 个项目的这一年`;
+      case "projectReviewed":
+        return `${p.project}：${p.ok ? "已回顾" : "失败"}`;
+      case "writingYear":
+        return "正在撰写年度回顾";
+      case "writingMotto":
+        return "正在换一句寄语";
     }
   },
 
@@ -480,6 +488,7 @@ export const zhHans = {
     weekly: "周报",
     monthly: "月报",
     quarterly: "季报",
+    yearly: "年度回顾",
   } as Record<string, string>,
 
   prompts: {
@@ -510,6 +519,8 @@ export const zhHans = {
       digest_update: "把会话新增的轮次并入已有摘要",
       project_brief: "项目素材多时，先把一天的工作归成几件事",
       report_rules: "附在每个报告提示词之后：锚点、只依据素材等",
+      yearly_project: "年度回顾的第一步：根据一个项目的月报回顾它的这一年",
+      yearly_rules: "附在年度回顾提示词之后：语气、级别与数量上限、寄语、锚点",
     } as Record<string, string>,
     otherLanguage: (promptLang: string, reportLang: string) =>
       `这份提示词按${promptLang}调优，而报告用${reportLang}书写，长度限制与措辞可能不合适。报告语言在「设置 > 通用」中修改。`,
@@ -851,6 +862,38 @@ export const zhHans = {
     foundations: "打下的基础",
     foundationsHint: "今年建成、明年可以依靠的东西：系统、定下的设计、工具与工作方式。",
     notGenerated: "由模型根据这一年的月报写成；尚未生成。",
+    status: {
+      notGenerated: "未生成",
+      current: "已生成",
+      stale: "已过期",
+    } as Record<string, string>,
+    generate: "生成",
+    update: "更新",
+    regenerate: "重新生成",
+    moreActions: "更多操作",
+    stop: "停止",
+    start: "开始",
+    cancel: "取消",
+    copy: "复制为 Markdown",
+    copied: "已复制",
+    copyFailed: "复制失败",
+    writtenBy: (model: string, date: string, months: number) =>
+      `由 ${model} 于 ${date} 根据 ${months} 份月报写成`,
+    staleNote: "此后月报有变动；更新会重新回顾有变动的项目。",
+    confirmGenerate: (n: number) =>
+      `将向模型发出约 ${n} 个请求：每个有月报的项目一个，再加全年一个。`,
+    confirmUpdate: (n: number) => `将向模型发出约 ${n} 个请求：每个有变动的项目一个，再加全年一个。`,
+    unreported: (months: string) => `${months} 还没有月报。先在月报视图里生成，回顾会更完整。`,
+    noMonthly: "这一年还没有月报。请先在月报视图里生成。",
+    milestone: "里程碑",
+    memorable: "难忘",
+    noMonthlyReport: "暂无月报",
+    otherProjects: "其他项目",
+    closing: "结语",
+    motto: "寄语",
+    anotherMotto: "换一句",
+    openMonth: (months: string) => `打开月报（${months}）`,
+    keyProject: "重点项目",
     closingSentence: (c) =>
       `${c.year} 年，${c.days} 天里工作了 ${c.hours} 小时，涉及 ${c.projects} 个项目、${c.sessions} 个会话。`,
     staysHere: "在你的电脑上生成，内容只留在本机。",

@@ -19,9 +19,16 @@ pub const KIND_DAILY: &str = "daily";
 pub const KIND_WEEKLY: &str = "weekly";
 pub const KIND_MONTHLY: &str = "monthly";
 pub const KIND_QUARTERLY: &str = "quarterly";
+pub const KIND_YEARLY: &str = "yearly";
 
 /// Report kinds a prompt can be written for.
-pub const KINDS: [&str; 4] = [KIND_DAILY, KIND_WEEKLY, KIND_MONTHLY, KIND_QUARTERLY];
+pub const KINDS: [&str; 5] = [
+    KIND_DAILY,
+    KIND_WEEKLY,
+    KIND_MONTHLY,
+    KIND_QUARTERLY,
+    KIND_YEARLY,
+];
 
 /// Prompts shipped with the program, for every tuned language. Within a kind and
 /// language, the first one is the fallback default.
@@ -34,6 +41,7 @@ pub fn builtins() -> Vec<BuiltinPrompt<'static>> {
                 (KIND_WEEKLY, "standard", set.weekly_standard),
                 (KIND_MONTHLY, "standard", set.monthly_standard),
                 (KIND_QUARTERLY, "standard", set.quarterly_standard),
+                (KIND_YEARLY, "standard", set.yearly_standard),
             ]
             .map(|(kind, name, body)| BuiltinPrompt {
                 kind,
@@ -130,6 +138,11 @@ pub struct PromptVars<'a> {
 /// fixed rules of `lang`'s prompt set. This is what a report version's prompt hash covers;
 /// the language is recorded on the version separately.
 pub fn assemble(body: &str, vars: &PromptVars, lang: &Language) -> String {
+    assemble_with_rules(body, vars, lang.prompts().report_rules)
+}
+
+/// Like [`assemble`], with other fixed rules than the report rules (the year in review's).
+pub fn assemble_with_rules(body: &str, vars: &PromptVars, rules: &str) -> String {
     let mut text = body.trim().to_string();
     for (placeholder, value) in [
         ("{date}", vars.date),
@@ -140,7 +153,7 @@ pub fn assemble(body: &str, vars: &PromptVars, lang: &Language) -> String {
             text = text.replace(placeholder, value);
         }
     }
-    format!("{text}\n\n{}", lang.prompts().report_rules.trim())
+    format!("{text}\n\n{}", rules.trim())
 }
 
 /// `instructions` from [`assemble`] with the instruction to write in `lang` appended:
@@ -164,17 +177,19 @@ pub struct InternalPrompt {
 }
 
 /// Names of the internal prompts, in the order a report uses them.
-pub const INTERNAL_NAMES: [&str; 6] = [
+pub const INTERNAL_NAMES: [&str; 8] = [
     "system",
     "digest",
     "digest_merge",
     "digest_update",
     "project_brief",
     "report_rules",
+    "yearly_project",
+    "yearly_rules",
 ];
 
 /// The internal prompts used when writing in `lang`, in the order of [`INTERNAL_NAMES`].
-pub fn internal_prompts(lang: &Language) -> [InternalPrompt; 6] {
+pub fn internal_prompts(lang: &Language) -> [InternalPrompt; 8] {
     let set = lang.prompts();
     let digest = Some(crate::digest::DIGEST_PROMPT_VERSION);
     let item = |name, version, text: &'static str| InternalPrompt {
@@ -197,6 +212,8 @@ pub fn internal_prompts(lang: &Language) -> [InternalPrompt; 6] {
             set.project_brief,
         ),
         item("report_rules", None, set.report_rules),
+        item("yearly_project", None, set.yearly_project),
+        item("yearly_rules", None, set.yearly_rules),
     ]
 }
 
@@ -258,12 +275,12 @@ mod tests {
     #[test]
     fn all_internal_prompts_start_with_the_report_language_and_list_shared_texts_once() {
         let all = internal_prompts_all(&ZH_HANS);
-        // Six for Chinese, then English without a second copy of the shared system prompt.
-        assert_eq!(all.len(), 11);
-        assert_eq!(all[..6], internal_prompts(&ZH_HANS));
-        assert!(all[6..].iter().all(|p| p.language == "en"));
+        // Eight for Chinese, then English without a second copy of the shared system prompt.
+        assert_eq!(all.len(), 15);
+        assert_eq!(all[..8], internal_prompts(&ZH_HANS));
+        assert!(all[8..].iter().all(|p| p.language == "en"));
         assert_eq!(all.iter().filter(|p| p.name == "system").count(), 1);
-        assert_eq!(internal_prompts_all(&EN)[..6], internal_prompts(&EN));
+        assert_eq!(internal_prompts_all(&EN)[..8], internal_prompts(&EN));
     }
 
     #[test]

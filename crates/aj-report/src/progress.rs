@@ -40,6 +40,14 @@ pub enum Progress {
     ProjectWritten { project: String, ok: bool },
     /// The model's report broke the required structure; asking it to rewrite.
     RepairingStructure,
+    /// Projects of a year in review are being reviewed, one request each (step 1).
+    ReviewingProjects { count: usize, concurrency: usize },
+    /// One project's year was reviewed.
+    ProjectReviewed { project: String, ok: bool },
+    /// The year in review is being written from this many projects' reviews (step 2).
+    WritingYear { projects: usize },
+    /// Another motto is being written for a year in review.
+    WritingMotto,
 }
 
 impl fmt::Display for Progress {
@@ -86,6 +94,21 @@ impl fmt::Display for Progress {
             Self::ProjectWritten { project, ok } => {
                 write!(f, "  {project}: {}", if *ok { "written" } else { "failed" })
             }
+            Self::ReviewingProjects { count, concurrency } => write!(
+                f,
+                "Reviewing {count} project(s) of the year, {concurrency} at a time"
+            ),
+            Self::ProjectReviewed { project, ok } => {
+                write!(
+                    f,
+                    "  {project}: {}",
+                    if *ok { "reviewed" } else { "failed" }
+                )
+            }
+            Self::WritingYear { projects } => {
+                write!(f, "Writing the year from {projects} project review(s)")
+            }
+            Self::WritingMotto => write!(f, "Writing another motto"),
             Self::RepairingStructure => {
                 write!(
                     f,

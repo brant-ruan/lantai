@@ -287,7 +287,8 @@ aj report daily   [--date ...]  [--update] [--prompt 名称] [--model 别名] [-
 aj report weekly  [--week 2026-W47 | --date ...] [--update]
 aj report monthly [--month 2026-11 | --date ...] [--update]
 aj report quarterly [--quarter 2026-Q4 | --date ...] [--update]
-aj report history | show         查看报告的各个版本
+aj report yearly  [--year 2026] [--update] [--motto]   根据月报撰写年度回顾
+aj report history | show         查看报告的各个版本（年度回顾用 --year）
 aj prompt list | show | new | edit | rename | delete | default
 aj export [--session <前缀>]      以 IR 交换格式导出会话
 aj models [--test] [--find]      列出模型别名、测试连通性，或查找本机 Agent 命令行（--add claude|codex）
@@ -301,7 +302,7 @@ aj doctor                        查看各数据源的解析状态和读取的�
 
 ### 打磨提示词
 
-提示词决定报告的结构、详略和语气。日报、周报、月报、季报的内置提示词可以在「设置 → 提示词」里直接修改，也可以在命令行保存多份对照（`aj prompt new mine --from standard`，再 `aj prompt default mine`）。锚点格式、只依据素材等规则由程序固定追加，改提示词不会破坏溯源。程序自己用的提示词（摘要、任务聚类、报告固定规则）以只读方式列在下方，也可以用 `aj prompt show --internal digest` 查看。每个报告版本都记录生成它所用的提示词；摘要有缓存，换提示词重新生成只需要一次模型调用。
+提示词决定报告的结构、详略和语气。日报、周报、月报、季报和年度回顾的内置提示词可以在「设置 → 提示词」里直接修改，也可以在命令行保存多份对照（`aj prompt new mine --from standard`，再 `aj prompt default mine`）。锚点格式、只依据素材等规则由程序固定追加，改提示词不会破坏溯源。程序自己用的提示词（摘要、任务聚类、报告固定规则、年度回顾的项目回顾与规则）以只读方式列在下方，也可以用 `aj prompt show --internal digest` 查看。每个报告版本都记录生成它所用的提示词；摘要有缓存，换提示词重新生成只需要一次模型调用。
 
 ### 设置文件
 

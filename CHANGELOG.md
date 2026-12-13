@@ -16,6 +16,18 @@ stored data or exported IR is affected:
 
 ### Added
 
+- **Year in review: the narrative.** The year in review can now be written by a model from the
+  year's monthly reports: the year's achievements, a chronicle with a line per month, a card
+  for each key project with its milestones, a line for each other project, the foundations the
+  next year can build on, a closing paragraph and a motto. It weighs rather than summarizes:
+  each project is first reviewed on its own (one request per project), then one request writes
+  the year, and the program holds it to fixed levels and limits, checks every reference to a
+  monthly report and writes "no monthly report yet" for months without one. The page says how
+  many requests a generation takes before it starts; Update reviews only the projects whose
+  monthly sections changed; "Another one" asks for a new motto alone. Each item's month opens
+  the monthly report at that project, and Copy as Markdown copies the whole review. The yearly
+  prompt can be edited in Settings → Prompts. On the command line: `aj report yearly [--year
+  2026] [--update] [--motto]`, and `aj report history --year` / `show --year`.
 - **Year in review: the year in numbers.** View → Year in Review (Cmd+7) opens a page that
   looks back on a calendar year, one card per screen: the cover with when the data starts, the
   year's active time, days, sessions, turns, changed files and lines, its rhythm (a heat map of

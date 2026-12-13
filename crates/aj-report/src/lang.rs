@@ -57,6 +57,115 @@ struct Locale {
     report_language: String,
     json_language: String,
     name: String,
+    yearly: YearlyText,
+}
+
+/// Text the program writes into a year in review, from `[yearly]` in `locale.toml`. The
+/// headings and marks are also what the program parses a stored review by.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct YearlyText {
+    title: String,
+    stats_line: String,
+    project_unit: [String; 2],
+    project_stats_line: String,
+    pub achievements: String,
+    pub chronicle: String,
+    pub foundations: String,
+    pub closing: String,
+    pub milestone: String,
+    pub memorable: String,
+    months: [String; 12],
+    month_range: String,
+    when: String,
+    chronicle_line: String,
+    pub no_monthly_report: String,
+}
+
+impl YearlyText {
+    /// `# 2026 · Year in review`.
+    pub fn title(&self, year: i32) -> String {
+        format!("# {}", self.title.replace("{year}", &year.to_string()))
+    }
+
+    /// The short name of month `n` (1 to 12).
+    pub fn month(&self, n: u32) -> &str {
+        &self.months[(n.clamp(1, 12) - 1) as usize]
+    }
+
+    /// `Apr`, or `Jan–Feb` when the months differ.
+    pub fn span(&self, from: u32, to: u32) -> String {
+        if from == to {
+            self.month(from).to_string()
+        } else {
+            self.month_range
+                .replace("{from}", self.month(from))
+                .replace("{to}", self.month(to))
+        }
+    }
+
+    /// The time written after an item: ` (Apr)`.
+    pub fn when(&self, span: &str) -> String {
+        self.when.replace("{when}", span)
+    }
+
+    /// One chronicle line without its bullet: `Jan: text`.
+    pub fn chronicle_line(&self, month: u32, text: &str) -> String {
+        self.chronicle_line
+            .replace("{month}", self.month(month))
+            .replace("{text}", text)
+    }
+
+    /// What separates a chronicle line's month from its text (`: `).
+    pub fn chronicle_separator(&self) -> &str {
+        let line = &self.chronicle_line;
+        match (line.find("{month}"), line.find("{text}")) {
+            (Some(m), Some(t)) if m + "{month}".len() <= t => &line[m + "{month}".len()..t],
+            _ => ": ",
+        }
+    }
+
+    /// The statistics line under the title.
+    pub fn stats_line(
+        &self,
+        minutes: i64,
+        days: u64,
+        projects: u64,
+        day_unit: &[String; 2],
+    ) -> String {
+        let unit = |forms: &[String; 2], n: u64| forms[usize::from(n != 1)].clone();
+        self.stats_line
+            .replace("{hours}", &hours(minutes))
+            .replace("{days}", &days.to_string())
+            .replace("{projects}", &projects.to_string())
+            .replace("{day_unit}", &unit(day_unit, days))
+            .replace("{project_unit}", &unit(&self.project_unit, projects))
+    }
+
+    /// The statistics line under a key project; `months` is its span of active months.
+    pub fn project_stats_line(
+        &self,
+        minutes: i64,
+        days: u64,
+        months: &str,
+        day_unit: &[String; 2],
+    ) -> String {
+        self.project_stats_line
+            .replace("{hours}", &hours(minutes))
+            .replace("{days}", &days.to_string())
+            .replace("{day_unit}", &day_unit[usize::from(days != 1)])
+            .replace("{months}", months)
+    }
+}
+
+/// Whole hours, at least one decimal below ten hours.
+fn hours(minutes: i64) -> String {
+    let h = minutes as f64 / 60.0;
+    if h < 10.0 {
+        format!("{h:.1}")
+    } else {
+        format!("{}", h.round() as i64)
+    }
 }
 
 fn locale_of(set: &'static PromptSet) -> &'static Locale {
@@ -143,6 +252,16 @@ impl Language {
             ),
             Err(_) => format!("# {date}"),
         }
+    }
+
+    /// Text the program writes into a year in review.
+    pub fn yearly(&self) -> &'static YearlyText {
+        &self.locale().yearly
+    }
+
+    /// The forms of "day" after a count, singular and plural.
+    pub fn day_unit(&self) -> &'static [String; 2] {
+        &self.locale().day_unit
     }
 
     /// The statistics line under a project in weekly and monthly reports.

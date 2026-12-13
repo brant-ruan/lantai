@@ -68,10 +68,25 @@
   align-items: center;
   gap: 3px;
 }
+/* Arrows, icons and the jump button share one box size, so the row reads as one control. */
+.calendar-nav > .btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  line-height: 1;
+}
+.calendar-nav > .calendar-year-btn { color: var(--muted); }
+.calendar-nav > .calendar-year-btn:hover {
+  color: var(--text);
+  background: var(--surface-alt);
+}
 
 .calendar-today-btn {
   font-size: 11px;
-  padding: 1px 7px;
   color: var(--muted);
 }
 

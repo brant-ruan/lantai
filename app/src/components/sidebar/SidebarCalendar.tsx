@@ -324,7 +324,7 @@ export function SidebarCalendar(props: SidebarCalendarProps) {
           {mode === "monthly" && (
             <button
               type="button"
-              className="btn-icon"
+              className="btn-icon calendar-year-btn"
               onClick={() => props.onOpenYear(Number(year))}
               aria-label={t.year.open(Number(year))}
               data-tip={t.year.open(Number(year))}
