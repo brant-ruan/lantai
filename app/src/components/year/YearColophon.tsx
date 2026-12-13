@@ -1,5 +1,5 @@
-// The year in review's last card, set like a book's colophon: the closing paragraph and the
-// motto as one group, bottom-aligned (the motto vertical when it is Chinese, the seal at its
+// The year in review's last card, set like a book's colophon: an orchid drawn over the closing
+// paragraph, and the paragraph and the motto as one group, bottom-aligned (the motto vertical when it is Chinese, the seal at its
 // foot in the Lantai themes, an accent mark over the paragraph in others), or without a
 // narrative the year's numbers in one sentence; at the foot the year, what the review was
 // written from and by which model, "Another motto" and "Back to the start".
@@ -8,6 +8,7 @@ import type { CSSProperties } from "react";
 import { useLanguage } from "../../i18n";
 import type { YearNarrative, YearStats } from "../../types";
 import { BackToStart, YearCard, type CardPlace } from "./YearFrame";
+import { Orchid } from "./YearOrchid";
 import { closingNumbers, longestClause, setsVertically, sexagenaryName } from "./yearLayout";
 
 export function ColophonCard({
@@ -38,6 +39,7 @@ export function ColophonCard({
     <YearCard {...place} tone="lightest" label={ty.closing} wide className="year-colophon">
       <div className="year-colophon-body">
         <div className="year-colophon-text">
+          <Orchid className="year-orchid" />
           {!motto && seal}
           <div className="year-closing-mark" aria-hidden />
           {narrative?.closing ? (

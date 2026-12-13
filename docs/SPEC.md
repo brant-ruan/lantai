@@ -1350,7 +1350,9 @@ read as its chapters.
    same order, each with its spine's colour.
 10. **Colophon:** the closing paragraph and the motto set large (vertically in Chinese) as one
     group in the middle of the page, bottom-aligned so the paragraph's last line meets the
-    motto's last character (narrative); without a narrative, the year's numbers in one
+    motto's last character (narrative), and over the paragraph an orchid in a few ink strokes
+    (the orchid of the Chinese name; leaves in the card's text colour, flowers lighter, their
+    hearts in the accent), a drawing rather than a texture, so the page is not left bare; without a narrative, the year's numbers in one
     sentence. Lantai themes set the seal at the motto's foot, as on calligraphy; other themes
     an accent mark over the paragraph. At the foot, under a fine rule, a colophon line as a
     book's last page has: the year, how many monthly reports the review was written from, by
