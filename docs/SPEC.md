@@ -1330,20 +1330,29 @@ read as its chapters.
 5. **The day:** a 24-hour ring of active time (shades of the card's text colour, the peak hour
    in its centre), the working window and its share, the late-night share, active time per
    weekday, and the busiest day.
-6. **Agents and models:** agents, ways of working (tool categories), tokens, cache hit rate.
+6. **Agents and models:** the year's tokens as one very large figure, the cache hit rate and
+   how many models and agents said in words; the agents as one band across the width divided
+   by active time (shades of the card's text colour, agents under 5% folded into one), each
+   with its share and name; the ways of working (tool categories) as columns by share of
+   calls.
 7. **One portrait per key project** (narrative): the project's name very large, its essence,
    its time, active days, span and share of the year; its own minutes per month as bars across
    the year, each milestone's number pinned under the month it cites first and the milestones
    numbered in columns below; its first memorable item set large beside the name (in the card's text, never in quotation marks: it is the review's sentence,
    not the user's words).
-8. **Other projects** (narrative).
+8. **Other projects** (narrative): an index in two columns, each project with its name, a
+   dotted leader to its hours and month, and its one line below.
 9. **Into the archive** (narrative): the foundations as books on a shelf, each a solid spine in
-   a project colour with its name (set vertically in Chinese, horizontally in English) and the
-   project's name, the descriptions below the shelf in the same order, and how many there are.
+   its project's colour (the months card's: the top four their series colour, the rest the
+   "other" colour) of varying height, with its name and the project's name set down the spine
+   (upright in Chinese, turned to read top to bottom in English, as books are), standing on a
+   heavy rule; how many there are, large, at the shelf's end; the descriptions below in the
+   same order, each with its spine's colour.
 10. **Colophon:** the closing paragraph and, beside it, the motto set large (vertically in
     Chinese), with "Another one" (narrative); without a narrative, the year's numbers in one
-    sentence. Lantai themes add the seal; other themes an accent mark. The year, how many
-    monthly reports the review was written from, and "Back to the start", which returns to the
+    sentence. Lantai themes add the seal; other themes an accent mark. At the foot, under a
+    fine rule, a colophon line as a book's last page has: the year, how many monthly reports
+    the review was written from, by which model, and "Back to the start", which returns to the
     cover.
 
 Without the narrative, cards 3, 7, 8 and 9 are placeholders that offer to generate it, the
