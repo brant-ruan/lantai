@@ -1,5 +1,5 @@
 //! Year in review commands: the years offered and the year in numbers
-//! (`aj_core::stats::load_year_stats`), sent as DTOs.
+//! (`aj_core::stats::load_year_stats`), sent as DTOs, and saving a card as an image.
 
 use aj_core::slice::local_date;
 use aj_core::stats::{default_year, load_year_stats, years_offered, YearStats};
@@ -8,6 +8,8 @@ use serde::Serialize;
 
 use crate::cmd_stats::{StatsAgentItemDto, StatsToolCategoryDto, TokenStatsDto};
 use crate::error::CmdResult;
+use crate::pickers;
+use crate::snapshot::{self, Rect};
 use crate::state::AppState;
 
 #[derive(Serialize)]
@@ -192,4 +194,36 @@ pub fn get_year_stats(state: tauri::State<'_, AppState>, year: i32) -> CmdResult
     let store = state.open_store()?;
     let today = local_date(Utc::now(), &Local, state.core_config()?.day_boundary_hour);
     Ok(load_year_stats(&store, year, today, &Local)?.into())
+}
+
+/// Saves the card on screen as a PNG: the web view's snapshot of `rect` (the card), then a save
+/// dialog with `file_name`, starting in `start` or else Downloads. The path written, or `None`
+/// when the dialog is cancelled.
+#[tauri::command]
+pub async fn save_year_card_image(
+    webview: tauri::Webview,
+    rect: Rect,
+    prompt: String,
+    file_name: String,
+    start: Option<String>,
+) -> CmdResult<Option<String>> {
+    let png = tauri::async_runtime::spawn_blocking(move || snapshot::png(&webview, rect))
+        .await
+        .map_err(|e| format!("the snapshot task failed: {e}"))??;
+    let start = start
+        .map(std::path::PathBuf::from)
+        .or_else(dirs::download_dir);
+    let Some(mut path) = pickers::choose_save_file(prompt, file_name, start).await? else {
+        return Ok(None);
+    };
+    if !path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("png"))
+    {
+        let mut name = path.file_name().unwrap_or_default().to_os_string();
+        name.push(".png");
+        path.set_file_name(name);
+    }
+    std::fs::write(&path, png).map_err(|e| format!("failed to write {}: {e}", path.display()))?;
+    Ok(Some(path.to_string_lossy().into_owned()))
 }

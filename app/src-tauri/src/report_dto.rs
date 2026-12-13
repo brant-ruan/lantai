@@ -358,40 +358,51 @@ pub fn report_state(
             status: m.status.to_string(),
             current_version_id: m.current_version_id,
         });
-    let versions = versions::shown_versions(store, report_type, period_key, None)?
-        .into_iter()
-        .map(|s| ReportVersionDto {
-            id: s.version.id,
-            number: s.version.number,
-            origin: s.version.origin.to_string(),
-            markdown: s.markdown,
-            engine: s.version.engine,
-            writers: s
-                .writers
-                .into_iter()
-                .map(|w| SectionWriterDto {
-                    aliases: w
-                        .engine
-                        .as_deref()
-                        .map(|e| cfg.aliases_for_engine(e))
-                        .unwrap_or_default(),
-                    engine: w.engine,
-                    projects: w.projects,
-                })
-                .collect(),
-            prompt_name: s.version.prompt_name,
-            prompt_snapshot: s.version.prompt_snapshot,
-            language: s.version.language,
-            created_at: s.version.created_at,
-            is_current: s.version.is_current,
-            edits: s.edits.map(Into::into),
-        })
-        .collect();
-
     Ok(ReportStateDto {
         estimate,
         meta,
-        versions,
+        versions: version_dtos(store, cfg, report_type, period_key)?,
         default_export_path: default_export_path.to_string_lossy().into_owned(),
     })
+}
+
+/// Every version of the report of `report_type` for `period_key` (not scoped to a project), as
+/// the version history lists them, oldest first.
+pub fn version_dtos(
+    store: &Store,
+    cfg: &AppConfig,
+    report_type: &str,
+    period_key: &str,
+) -> CmdResult<Vec<ReportVersionDto>> {
+    Ok(
+        versions::shown_versions(store, report_type, period_key, None)?
+            .into_iter()
+            .map(|s| ReportVersionDto {
+                id: s.version.id,
+                number: s.version.number,
+                origin: s.version.origin.to_string(),
+                markdown: s.markdown,
+                engine: s.version.engine,
+                writers: s
+                    .writers
+                    .into_iter()
+                    .map(|w| SectionWriterDto {
+                        aliases: w
+                            .engine
+                            .as_deref()
+                            .map(|e| cfg.aliases_for_engine(e))
+                            .unwrap_or_default(),
+                        engine: w.engine,
+                        projects: w.projects,
+                    })
+                    .collect(),
+                prompt_name: s.version.prompt_name,
+                prompt_snapshot: s.version.prompt_snapshot,
+                language: s.version.language,
+                created_at: s.version.created_at,
+                is_current: s.version.is_current,
+                edits: s.edits.map(Into::into),
+            })
+            .collect(),
+    )
 }

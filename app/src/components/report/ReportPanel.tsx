@@ -26,6 +26,7 @@ import { detailsToggle, useNoteFolds } from "../../hooks/useDetailsToggle";
 import { OutlineToggle } from "./OutlineToggle";
 import { ReportCanvas } from "./ReportCanvas";
 import { GenerationNotice } from "./GenerationNotice";
+import { VersionHistory } from "./VersionHistory";
 import { formatDateTime, useLanguage } from "../../i18n";
 import { readItem, storeItem } from "../../storage";
 import { isLayered } from "../../dates";
@@ -133,19 +134,6 @@ export function ReportPanel({
   const t = tr.report;
   // Monthly and quarterly reports are written from the reports one level down.
   const layered = isLayered(kind);
-  // A version as listed in the history: number, when it was saved, origin, prompt and the
-  // language it is in.
-  const versionLabel = (v: ReportVersion) =>
-    [
-      `v${v.number}`,
-      formatDateTime(lang, v.createdAt),
-      t.origins[v.origin] ?? v.origin,
-      v.promptName ?? "-",
-      v.language,
-      ...(v.writers.length > 0
-        ? [v.writers.map((w) => writerName(w, t.unrecordedModel)).join(" + ")]
-        : []),
-    ].join(" · ");
   // Who wrote the version, for tooltips: per section when an Update mixed models.
   const versionWriters = (v: ReportVersion) => {
     const named = v.writers.map((w) => [writerName(w, t.unrecordedModel), w.projects] as const);
@@ -156,11 +144,6 @@ export function ReportPanel({
   const [mode, setMode] = useState<"preview" | "edit" | "compare">("preview");
   const [editorText, setEditorText] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
-  // The versions picked for compare; null (or an id not in this period's list) means the
-  // default pair, the latest against the one before it.
-  const [leftVersionId, setLeftVersionId] = useState<number | null>(null);
-  const [rightVersionId, setRightVersionId] = useState<number | null>(null);
-  const [snapshotOpen, setSnapshotOpen] = useState<string | null>(null);
   const [showEdits, setShowEdits] = useState(() => readItem(SHOW_EDITS_KEY) !== "0");
   const toggleShowEdits = () =>
     setShowEdits((prev) => {
@@ -199,24 +182,11 @@ export function ReportPanel({
   }, [currentVersion?.id, currentVersion?.markdown]);
 
   useEffect(() => {
-    setLeftVersionId(null);
-    setRightVersionId(null);
     setExportOpen(false);
     setMode("preview");
     setExpandCmd({ expandAll: false, seq: 0 });
   }, [scopeKey, versions.length]);
 
-  // scopeKey changes before the new period's versions arrive, so a picked id may belong to
-  // another period; fall back to the default pair rather than showing nothing.
-  const leftVersion =
-    versions.find((v) => v.id === leftVersionId) ??
-    versions[versions.length - 2] ??
-    versions[0] ??
-    null;
-  const rightVersion =
-    versions.find((v) => v.id === rightVersionId) ??
-    versions[versions.length - 1] ??
-    null;
   const [sourceFilter, chooseSourceFilter] = useSourceFilter();
   const journal = useHumanJournal(
     { type: "period", kind, period: date },
@@ -678,97 +648,11 @@ export function ReportPanel({
 
           {mode === "compare" && (
             <div className="report-document full-h">
-              <div className="compare-wrap">
-                <div className="compare-controls">
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-xs"
-                    onClick={() => setMode("preview")}
-                  >
-                    {t.back}
-                  </button>
-                  <label>
-                    {t.left}
-                    <select
-                      value={leftVersion?.id ?? ""}
-                      onChange={(e) => setLeftVersionId(Number(e.target.value))}
-                    >
-                      {versions.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {versionLabel(v)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    {t.right}
-                    <select
-                      value={rightVersion?.id ?? ""}
-                      onChange={(e) =>
-                        setRightVersionId(Number(e.target.value))
-                      }
-                    >
-                      {versions.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {versionLabel(v)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-                <div className="compare-grid">
-                  {[leftVersion, rightVersion].map((v, idx) =>
-                    v ? (
-                      <div key={`${v.id}-${idx}`} className="compare-col">
-                        <div className="compare-col-head">
-                          <span>
-                            {versionLabel(v)}
-                            {v.engine ? "" : ` · ${t.manual}`}
-                          </span>
-                          <div className="toolbar-actions">
-                            {v.promptSnapshot && (
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-xs"
-                                onClick={() =>
-                                  setSnapshotOpen(v.promptSnapshot)
-                                }
-                              >
-                                {t.prompt}
-                              </button>
-                            )}
-                            {!v.isCurrent && (
-                              <button
-                                type="button"
-                                className="btn btn-secondary btn-xs"
-                                onClick={() => void onRestoreVersion(v.id)}
-                              >
-                                {t.setCurrent}
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                        <pre className="compare-text">{v.markdown}</pre>
-                      </div>
-                    ) : null,
-                  )}
-                </div>
-                {snapshotOpen && (
-                  <div className="snapshot-box">
-                    <div className="compare-col-head">
-                      <span>{t.promptSnapshot}</span>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-xs"
-                        onClick={() => setSnapshotOpen(null)}
-                      >
-                        {tr.common.close}
-                      </button>
-                    </div>
-                    <pre className="compare-text">{snapshotOpen}</pre>
-                  </div>
-                )}
-              </div>
+              <VersionHistory
+                versions={versions}
+                onBack={() => setMode("preview")}
+                onRestore={(id) => void onRestoreVersion(id)}
+              />
             </div>
           )}
         </ReportCanvas>

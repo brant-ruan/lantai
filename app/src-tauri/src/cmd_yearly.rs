@@ -14,6 +14,7 @@ use chrono::{Local, Utc};
 use serde::Serialize;
 
 use crate::error::CmdResult;
+use crate::report_dto::{self, ReportVersionDto};
 use crate::report_jobs;
 use crate::state::AppState;
 
@@ -202,6 +203,27 @@ pub fn get_year_narrative(
     year: i32,
 ) -> CmdResult<YearNarrativeStateDto> {
     narrative_state(&state.open_store()?, Year::new(year))
+}
+
+/// Every version of the year's review, oldest first, each in the form Copy as Markdown gives
+/// (month references that name their project). Restoring one is `restore_report_version`.
+#[tauri::command(async)]
+pub fn get_year_versions(
+    state: tauri::State<'_, AppState>,
+    year: i32,
+) -> CmdResult<Vec<ReportVersionDto>> {
+    let store = state.open_store()?;
+    let names = store.project_names()?;
+    let mut versions = report_dto::version_dtos(
+        &store,
+        &state.load_config()?,
+        KIND_YEARLY,
+        &Year::new(year).key(),
+    )?;
+    for v in &mut versions {
+        v.markdown = yearly::copy_text(&v.markdown, &names);
+    }
+    Ok(versions)
 }
 
 /// Each offered year's review status, for marking the year selector.

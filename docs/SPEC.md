@@ -640,7 +640,9 @@ close first.
 
 Settings → System → "Back up data" / "Restore from backup" writes Lantai's own data to one zip
 file. Session data can be rebuilt from agent files; projects, rules, prompts, report versions,
-edits and notes cannot, and they are what a backup protects.
+edits and notes cannot, and they are what a backup protects. Because the archive holds the whole
+database, every report comes with every version: daily, weekly, monthly, quarterly and the year
+in review (a test in `aj-backup` keeps it so).
 
 - **Contents** (archive format 1, `aj-backup`'s `FORMAT`): `manifest.json` (format, Lantai version,
   schema version, UTC time, file list), `journal.sqlite` (a consistent `VACUUM INTO` snapshot) and
@@ -1327,8 +1329,10 @@ them beside slice anchors.
   one that differs from all of them in image, opening word and, in Chinese, length (one short
   request), so that asking again gives a real change rather than a variation; the result is a new version that differs only in
   the motto, with the prompt name and manifest inherited.
-- The narrative is read as cards and is not edited. Versions are kept; restoring an older one has
-  no interface yet. Status (draft / final) is not shown.
+- The narrative is read as cards and is not edited. Every generation, Update and motto is kept
+  as a version; **Version history** shows them as for the other reports (two versions' Markdown
+  side by side, each with its prompt, and Set as current on an older one, which the cards then
+  show). Status (draft / final) is not shown, by design.
 - A generation costs about the number of projects with monthly sections plus one requests; the
   page says so before it starts.
 
@@ -1343,7 +1347,8 @@ without the sidebar.
 
 **Header:** the year selector, each year marked not generated, generated or stale (a filled dot,
 an outlined dot); when the narrative was generated, by which model and from how many monthly
-reports; Copy as Markdown; Generate, or Update with Regenerate under its menu. Starting either
+reports; Copy as Markdown; Save as image; Generate, or Update with Regenerate and Version
+history under its menu. Starting either
 first shows the number of requests and the active months without a monthly report, with Start
 and Cancel; while it runs, the header shows its current step, a ring that fills as steps
 finish (one per project reviewed, one for writing the year) with the count beside it, and Stop. Each item's time (and each
@@ -1432,6 +1437,13 @@ capsule so it reads on deep and light cards alike. The current card's dot is lon
 accent; hovering a dot shows its card's name (a key project's own name), and clicking jumps to
 that card (smoothly to a neighbour, at once further away). Cards carry no folio: the running
 head already numbers them.
+
+**Save as image** saves the card on screen as a PNG through a save dialog (default name
+`lantai-<year>-<card number>-<card name>.png`, spaces and path characters turned into dashes).
+The image is a snapshot the web view takes of the card itself (`WKWebView` on macOS), so it is
+exactly what is shown, without the header and with the dots hidden; WebKit paints it at two
+pixels per CSS pixel or the screen's density, whichever is higher, so it is sharp on a 1x display
+too. It works with or without a narrative.
 
 **Copy as Markdown** gives the display form of the narrative (title, stats line, sections),
 anchors turned into month references that name their project (`[#M2026-04.P3]` becomes

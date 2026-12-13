@@ -52,12 +52,10 @@ Designed in [SPEC.md](SPEC.md#year-in-review). In two phases:
 
 1. **The year in numbers:** done (`YearStats`, the page, the entries, `aj year`).
 2. **The narrative:** done (`aj-report/src/yearly/`, month anchors, the narrative cards,
-   `aj report yearly`). Exporting it to a file (Copy as Markdown exists) is left for later.
+   `aj report yearly`), version history, Copy as Markdown and saving a card as an image.
 
-Then, needing the owner's decision because it adds a table (a schema change): let the user
-override a project's level (key, other, not mentioned) from its card, stored per year and project
-and passed to the next generation as fixed. Also: an interface for restoring older narrative
-versions.
+Decided against: overriding a project's level from its card (the model's levels stand; Update
+or Regenerate is the way to change them).
 
 ### Human journal, phase 3: notes as report material
 
@@ -80,6 +78,12 @@ notes stay for people only.
 - Notes count in the input manifest, so editing a week's notes makes its weekly report stale.
   They are redacted before they are sent, like everything else.
 - Export options for the human layer: include it or not, and how to mark authorship.
+- **Decide per granularity how notes take part.** Today notes reach no model and no year in
+  review. Before notes become material, decide for each level (daily, weekly, monthly,
+  quarterly, the year in review) which notes it reads (its own period's, the level below's, a
+  project page's) and how they take part (as material beside the sessions, as fixed points the
+  report must keep, or only shown beside it), so a note is neither lost between levels nor
+  counted twice.
 
 ### Human journal, phase 4: images
 

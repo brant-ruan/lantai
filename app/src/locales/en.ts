@@ -929,6 +929,11 @@ export const en = {
     copy: "Copy as Markdown",
     copied: "Copied",
     copyFailed: "Copy failed",
+    versionHistory: "Version history",
+    saveImage: "Save as image",
+    saveImagePrompt: "Save this card as an image",
+    savingImage: "Saving…",
+    savedImage: "Saved",
     writtenBy: (model: string, date: string, months: number) =>
       `Written by ${model} on ${date} from ${plural(months, "monthly report", "monthly reports")}`,
     staleNote: "The monthly reports changed since; Update reviews the changed projects again.",

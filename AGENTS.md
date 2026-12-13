@@ -301,6 +301,11 @@ What the code does not make obvious. The design behind each is in the spec.
     serde `flatten` (it cannot read the integer keys of `slices` back). Opening a cited month
     scrolls the monthly report to the project through `data-section` on each section card
     (`components/report/sectionFocus.ts`).
+  - Version history is the reports' `components/report/VersionHistory.tsx`, fed by
+    `get_year_versions` (raw Markdown with project names put back, like Copy). Save as image is
+    a `WKWebView` snapshot (`app/src-tauri/src/snapshot.rs`) of the `.year-scroll` box, taken
+    in CSS pixels; `snapshotWidth` makes WebKit repaint at 2x or more instead of upscaling, so
+    keep it when touching the snapshot. The dots are hidden by `is-capturing` during it.
 - **Themes:** a theme is a block of variables in `styles/tokens.css` plus an entry in `themes.ts`
   and a subtitle in each locale. Every family has exactly one light and one dark member
   (`themeFamilies` throws otherwise), because "Auto" in settings switches between them with the

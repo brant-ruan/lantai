@@ -124,6 +124,23 @@
   flex: 1;
   min-height: 0;
 }
+/* Kept while the version history is open, so the place among the cards is kept too. */
+.year-stage[hidden] {
+  display: none;
+}
+/* The version history, in place of the cards (components/report/VersionHistory.tsx). */
+.year-history {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 16px 24px 20px;
+  background: var(--bg);
+}
+/* While a card is saved as an image, the dots stay out of the snapshot. */
+.year-page.is-capturing .year-dots {
+  visibility: hidden;
+}
 /* One dot per card at the right edge, on a small solid capsule so it reads on deep and light
    cards alike; the current card's dot is longer and in the accent. A dot's card name shows to
    its left on hover. */
