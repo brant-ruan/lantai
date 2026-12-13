@@ -1189,11 +1189,13 @@ export interface YearItem {
   anchors: MonthAnchor[];
 }
 
-export interface YearChronicleLine {
-  /** The month's short name as written. */
-  month: string;
-  /** Null for an active month without a monthly report. */
-  text: string | null;
+/** One phase of the year: a span of months with a name and what it achieved. */
+export interface YearChapter {
+  name: string;
+  /** First and last month (1 to 12). */
+  from: number;
+  to: number;
+  text: string;
   anchors: MonthAnchor[];
 }
 
@@ -1201,6 +1203,8 @@ export interface YearProjectBlock {
   name: string;
   key: boolean;
   stats: string;
+  /** What a key project became over the year. */
+  essence: string;
   items: YearItem[];
 }
 
@@ -1213,8 +1217,11 @@ export interface YearFoundation {
 export interface YearNarrative {
   title: string;
   stats: string;
+  /** What the year was, in one plain sentence. */
+  headline: string;
+  /** The lead first, then date order. */
   achievements: YearItem[];
-  chronicle: YearChronicleLine[];
+  chapters: YearChapter[];
   projects: YearProjectBlock[];
   foundations: YearFoundation[];
   closing: string;

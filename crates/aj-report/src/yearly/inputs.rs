@@ -119,6 +119,7 @@ pub(super) fn facts(inputs: &Inputs, year: Year, lang: &Language) -> YearFacts {
     let t = lang.yearly();
     let s = &inputs.stats;
     YearFacts {
+        year: year.number(),
         title: t.title(year.number()).trim_start_matches("# ").to_string(),
         stats: t
             .stats_line(
@@ -157,7 +158,5 @@ pub(super) fn facts(inputs: &Inputs, year: Year, lang: &Language) -> YearFacts {
                     .unwrap_or_default(),
             })
             .collect(),
-        reported: inputs.sections.reported.clone(),
-        active: inputs.active.clone(),
     }
 }

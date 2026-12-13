@@ -311,7 +311,8 @@
   flex-direction: column;
   align-items: flex-start;
   gap: clamp(14px, 3vh, 24px);
-  max-width: 34em;
+  /* In pixels: the app's root font is small, so em would wrap a headline early. */
+  max-width: 600px;
 }
 .year-cover-headline {
   margin: 0;
@@ -790,132 +791,295 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-button.year-when,
-button.year-chronicle-month {
+button.year-when {
   cursor: pointer;
 }
-button.year-when:hover,
-button.year-chronicle-month:hover {
+button.year-when:hover {
   color: var(--c-fg);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.year-achievements {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.year-achievements li {
-  display: grid;
-  grid-template-columns: 6.5em minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 16px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--c-rule);
-}
-.year-achievement-mark {
+/* An item's level: milestones in the accent, memorable items muted. */
+.year-mark {
   font-size: 11px;
   letter-spacing: 0.12em;
   color: var(--c-accent);
+  white-space: nowrap;
 }
-.year-achievements li.is-memorable .year-achievement-mark { color: var(--c-muted); }
-/* An item's text with the projects it cites under it (achievements, chronicle). */
-.year-achievement-body,
-.year-chronicle-body {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
+.year-mark.is-memorable {
+  color: var(--c-muted);
 }
 .year-cited {
   font-size: 12px;
   line-height: 1.4;
   color: var(--c-muted);
 }
-.year-achievement-text {
-  font-family: var(--heading-font);
-  font-size: clamp(16px, 1.6vw, 19px);
-  line-height: 1.5;
-  text-wrap: pretty;
+/* Mark and time on one line above an item. */
+.year-front-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
 }
 
-.year-chronicle {
+/* ---- Front page ---- */
+
+.year-front-lead {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-auto-flow: column;
-  gap: 0 48px;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 260px);
+  gap: clamp(24px, 4vw, 56px);
+  padding-bottom: clamp(18px, 3.5vh, 30px);
+  border-bottom: 3px solid var(--c-fg);
+}
+.year-front-headline {
+  margin: 10px 0 0;
+  font-family: var(--heading-font);
+  font-size: clamp(26px, 3.4vw, 46px);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.year-front-aside {
+  display: grid;
+  align-content: end;
+  gap: 8px;
+  padding-left: 24px;
+  border-left: 1px solid var(--c-rule);
+}
+.year-front-aside .year-when {
+  font-family: var(--heading-font);
+  font-size: clamp(24px, 2.8vw, 40px);
+  font-weight: 300;
+  line-height: 1;
+  color: var(--c-fg);
+}
+.year-front-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 clamp(20px, 3vw, 40px);
+  margin-top: clamp(10px, 2vh, 22px);
+  overflow: hidden;
+}
+.year-front-cols article {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: clamp(10px, 2vh, 16px) 0;
+  border-top: 1px solid var(--c-rule);
+}
+.year-front-cols article:nth-child(-n + 3) {
+  border-top: none;
+}
+.year-front-text {
   margin: 0;
+  font-family: var(--heading-font);
+  font-size: clamp(15px, 1.4vw, 19px);
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+/* ---- Chapters, on the months card ---- */
+
+.year-months-card.has-chapters .year-months {
+  flex: 1;
+  height: auto;
+  min-height: 110px;
+  max-height: 340px;
+  margin-top: 10px;
+}
+.year-chapter-band {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 0 4px;
+  height: clamp(64px, 13vh, 130px);
+}
+.year-chapter {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding: clamp(8px, 1.6vh, 14px) clamp(8px, 1.2vw, 16px);
+  border: none;
+  border-radius: var(--r-4);
+  color: var(--c-bg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.year-chapter:disabled {
+  cursor: default;
+}
+.year-chapter small {
+  overflow: hidden;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.85;
+}
+.year-chapter b {
+  overflow: hidden;
+  font-family: var(--heading-font);
+  font-size: clamp(17px, 2.2vw, 30px);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.year-chapter-texts {
+  display: grid;
+  gap: 0 clamp(16px, 2.4vw, 32px);
+  margin: clamp(14px, 3vh, 26px) 0 0;
   padding: 0;
   list-style: none;
 }
-.year-chronicle li {
+.year-chapter-texts li {
   display: grid;
-  grid-template-columns: 3.5em minmax(0, 1fr);
-  align-items: baseline;
-  gap: 12px;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--c-rule);
-  font-size: 14px;
-  line-height: 1.5;
+  align-content: start;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 3px solid var(--c-fg);
 }
-.year-chronicle-month {
-  border: none;
-  background: none;
-  padding: 0;
-  font: inherit;
-  font-family: var(--heading-font);
-  text-align: left;
-  color: var(--c-fg);
-}
-.year-chronicle li.is-missing .year-chronicle-text,
-.year-chronicle li.is-missing .year-chronicle-month {
+.year-chapter-tag {
+  font-size: 11px;
+  letter-spacing: 0.12em;
   color: var(--c-muted);
 }
-
-.year-project-title {
+.year-chapter-texts p {
   margin: 0;
-  font-family: var(--heading-font);
-  font-size: clamp(30px, 3.6vw, 44px);
-  font-weight: 500;
-  line-height: 1.2;
+  font-size: 14px;
+  line-height: 1.7;
 }
-.year-project-stats {
-  margin: 10px 0 32px;
-  font-size: 13px;
+
+/* ---- Key project portraits ---- */
+
+.year-portrait-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: clamp(24px, 5vw, 72px);
+}
+.year-portrait-name {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--heading-font);
+  font-size: clamp(40px, 5.6vw, 76px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.year-portrait-essence {
+  max-width: 36em;
+  margin: clamp(14px, 3vh, 26px) 0 0;
+  font-family: var(--heading-font);
+  font-size: clamp(17px, 1.7vw, 22px);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.year-portrait-stats {
+  margin: 12px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.06em;
   color: var(--c-muted);
   font-variant-numeric: tabular-nums;
 }
-.year-milestones {
-  display: grid;
+.year-portrait-quote {
+  width: clamp(220px, 26vw, 340px);
   margin: 0;
-  padding: 0;
-  list-style: none;
-  border-left: 1px solid var(--c-rule);
+  padding-left: 24px;
+  border-left: 3px solid var(--c-accent);
 }
-.year-milestones li {
-  position: relative;
-  display: grid;
-  grid-template-columns: 6em minmax(0, 1fr);
+.year-portrait-quote p {
+  margin: 0;
+  font-family: var(--heading-font);
+  font-size: clamp(16px, 1.6vw, 20px);
+  line-height: 1.6;
+}
+.year-portrait-quote footer {
+  display: flex;
   align-items: baseline;
-  gap: 16px;
-  padding: 10px 0 10px 20px;
-  font-size: 16px;
-  line-height: 1.55;
+  gap: 10px;
+  margin-top: 12px;
 }
-.year-milestones li::before {
-  content: "";
-  position: absolute;
-  left: -3px;
-  /* Centred on the first line: padding plus half a line, less half the dot. */
-  top: calc(10px + 0.775em - 2.5px);
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
+/* The months take the card's free height, up to a limit, and sit just above the milestones. */
+.year-portrait-strip {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 0;
+  padding-top: clamp(16px, 3vh, 32px);
+}
+.year-portrait-bars {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 4px;
+  min-height: 48px;
+  max-height: 260px;
+}
+.year-portrait-bars div {
+  display: flex;
+  align-items: flex-end;
+  border-bottom: 1px solid var(--c-rule);
+}
+.year-portrait-bars i {
+  width: 100%;
+  border-radius: 2px 2px 0 0;
   background: var(--c-accent);
 }
-.year-milestone-text {
-  text-wrap: pretty;
+.year-portrait-bars i.off {
+  display: none;
+}
+.year-portrait-months {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--c-muted);
+}
+.year-portrait-months span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+/* A milestone's number, under its month and before its text. */
+.year-portrait-pin {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-accent);
+}
+.year-portrait-milestones {
+  display: grid;
+  gap: 0 clamp(14px, 2vw, 28px);
+  margin: clamp(14px, 3vh, 26px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.year-portrait-milestones li {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--c-fg);
+}
+.year-portrait-milestones p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+@media (max-width: 860px) {
+  .year-front-lead,
+  .year-portrait-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .year-front-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .year-other-projects,
@@ -957,9 +1121,8 @@ button.year-chronicle-month:hover {
 /* Running text is justified, so wrapped lines end flush on both sides; a line that does not
    wrap is unaffected. The motto and the closing sentence are display lines, balanced instead. */
 .year-placeholder-hint,
-.year-achievement-text,
-.year-chronicle-text,
-.year-milestone-text,
+.year-front-text,
+.year-chapter-texts p,
 .year-other-text,
 .year-foundation-text,
 .year-closing-paragraph {

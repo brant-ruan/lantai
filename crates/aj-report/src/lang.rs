@@ -70,7 +70,7 @@ pub struct YearlyText {
     project_unit: [String; 2],
     project_stats_line: String,
     pub achievements: String,
-    pub chronicle: String,
+    pub chapters: String,
     pub foundations: String,
     pub closing: String,
     pub milestone: String,
@@ -78,8 +78,7 @@ pub struct YearlyText {
     months: [String; 12],
     month_range: String,
     when: String,
-    chronicle_line: String,
-    pub no_monthly_report: String,
+    label_line: String,
 }
 
 impl YearlyText {
@@ -109,18 +108,20 @@ impl YearlyText {
         self.when.replace("{when}", span)
     }
 
-    /// One chronicle line without its bullet: `Jan: text`.
-    pub fn chronicle_line(&self, month: u32, text: &str) -> String {
-        self.chronicle_line
-            .replace("{month}", self.month(month))
-            .replace("{text}", text)
+    /// The months a span written by `span` covers (`Feb–Apr` → 2 to 4); `None` when the text
+    /// is not one.
+    pub fn parse_span(&self, text: &str) -> Option<(u32, u32)> {
+        let text = text.trim();
+        (1..=12u32)
+            .flat_map(|from| (from..=12).map(move |to| (from, to)))
+            .find(|&(from, to)| self.span(from, to) == text)
     }
 
-    /// What separates a chronicle line's month from its text (`: `).
-    pub fn chronicle_separator(&self) -> &str {
-        let line = &self.chronicle_line;
-        match (line.find("{month}"), line.find("{text}")) {
-            (Some(m), Some(t)) if m + "{month}".len() <= t => &line[m + "{month}".len()..t],
+    /// What separates a label from its text in a foundation or a chapter (`: `).
+    pub fn label_separator(&self) -> &str {
+        let line = &self.label_line;
+        match (line.find("{label}"), line.find("{text}")) {
+            (Some(m), Some(t)) if m + "{label}".len() <= t => &line[m + "{label}".len()..t],
             _ => ": ",
         }
     }

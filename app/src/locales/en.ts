@@ -908,8 +908,6 @@ export const en = {
     projectsNote: "With a narrative, the key projects get cards of their own.",
     achievements: "Achievements",
     achievementsHint: "The year's milestones and memorable moments, across projects, in date order.",
-    chronicle: "Chronicle",
-    chronicleHint: "One line per month on what was achieved that month.",
     foundations: "Foundations",
     foundationsHint: "What was built this year that the next can rely on: systems, settled designs, tools and ways of working.",
     notGenerated: "Written by a model from the year's monthly reports; not generated yet.",
@@ -947,6 +945,9 @@ export const en = {
     anotherMotto: "Another one",
     openMonth: (months: string) => `Open the monthly report (${months})`,
     keyProject: "Key project",
+    chapters: "Chapters",
+    chapterNumber: (n: number) => `Chapter ${n}`,
+    shareOfYear: (share: string) => `${share} of the year`,
     closingSentence: (c: { year: number; hours: number; days: number; projects: number; sessions: number }) =>
       `In ${c.year}, ${plural(c.hours, "hour", "hours")} of work over ${plural(c.days, "day", "days")}, across ${plural(c.projects, "project", "projects")} and ${plural(c.sessions, "session", "sessions")}.`,
     backToStart: "Back to the start",

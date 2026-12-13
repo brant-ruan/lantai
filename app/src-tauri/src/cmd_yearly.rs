@@ -6,7 +6,7 @@ use aj_report::anchors::MonthAnchor;
 use aj_report::period::Year;
 use aj_report::prompt_library::KIND_YEARLY;
 use aj_report::yearly::{
-    self, ChronicleLine, Foundation, Item, ItemLevel, Narrative, ProjectBlock, ReviewStatus,
+    self, Chapter, Foundation, Item, ItemLevel, Narrative, ProjectBlock, ReviewStatus,
     YearlyOptions,
 };
 use aj_report::{ReportMode, Warning, DEFAULT_CONCURRENCY};
@@ -34,7 +34,7 @@ fn anchors(list: Vec<MonthAnchor>) -> Vec<MonthAnchorDto> {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct YearItemDto {
-    /// `milestone` or `memorable` for achievements, else `None`.
+    /// `milestone` or `memorable` for achievements and key projects' milestones, else `None`.
     pub level: Option<&'static str>,
     pub text: String,
     pub when: String,
@@ -57,17 +57,21 @@ impl From<Item> for YearItemDto {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct YearChronicleDto {
-    pub month: String,
-    /// `None` for an active month without a monthly report.
-    pub text: Option<String>,
+pub struct YearChapterDto {
+    pub name: String,
+    /// First and last month (1 to 12).
+    pub from: u32,
+    pub to: u32,
+    pub text: String,
     pub anchors: Vec<MonthAnchorDto>,
 }
 
-impl From<ChronicleLine> for YearChronicleDto {
-    fn from(c: ChronicleLine) -> Self {
+impl From<Chapter> for YearChapterDto {
+    fn from(c: Chapter) -> Self {
         Self {
-            month: c.month,
+            name: c.name,
+            from: c.from,
+            to: c.to,
             text: c.text,
             anchors: anchors(c.anchors),
         }
@@ -80,6 +84,7 @@ pub struct YearProjectBlockDto {
     pub name: String,
     pub key: bool,
     pub stats: String,
+    pub essence: String,
     pub items: Vec<YearItemDto>,
 }
 
@@ -89,6 +94,7 @@ impl From<ProjectBlock> for YearProjectBlockDto {
             name: p.name,
             key: p.key,
             stats: p.stats,
+            essence: p.essence,
             items: p.items.into_iter().map(Into::into).collect(),
         }
     }
@@ -117,8 +123,10 @@ impl From<Foundation> for YearFoundationDto {
 pub struct YearNarrativeDto {
     pub title: String,
     pub stats: String,
+    pub headline: String,
+    /// The lead first, then date order.
     pub achievements: Vec<YearItemDto>,
-    pub chronicle: Vec<YearChronicleDto>,
+    pub chapters: Vec<YearChapterDto>,
     pub projects: Vec<YearProjectBlockDto>,
     pub foundations: Vec<YearFoundationDto>,
     pub closing: String,
@@ -130,8 +138,9 @@ impl From<Narrative> for YearNarrativeDto {
         Self {
             title: n.title,
             stats: n.stats,
+            headline: n.headline,
             achievements: n.achievements.into_iter().map(Into::into).collect(),
-            chronicle: n.chronicle.into_iter().map(Into::into).collect(),
+            chapters: n.chapters.into_iter().map(Into::into).collect(),
             projects: n.projects.into_iter().map(Into::into).collect(),
             foundations: n.foundations.into_iter().map(Into::into).collect(),
             closing: n.closing,

@@ -30,7 +30,7 @@ project_unit = ["project", "projects"]
 # Under each key project. Placeholders: {hours} {days} {day_unit} {months}.
 project_stats_line = "> {hours} h · {days} active {day_unit} · {months}"
 achievements = "Achievements"
-chronicle = "Chronicle"
+chapters = "Chapters"
 foundations = "Foundations"
 closing = "Closing"
 milestone = "[milestone]"
@@ -40,7 +40,5 @@ months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", 
 month_range = "{from}–{to}"
 # The time after an item. Placeholders: {when}.
 when = " ({when})"
-# One line of the chronicle. Placeholders: {month} {text}.
-chronicle_line = "{month}: {text}"
-# The chronicle's line for an active month without a monthly report.
-no_monthly_report = "no monthly report yet"
+# A foundation's or a chapter's name and its text. Placeholders: {label} {text}.
+label_line = "{label}: {text}"

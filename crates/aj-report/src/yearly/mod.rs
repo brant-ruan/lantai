@@ -16,7 +16,7 @@ pub mod narrative;
 
 pub use checks::{ProjectLevel, ProjectReview};
 pub use motto::{another_motto, MottoResult};
-pub use narrative::{ChronicleLine, Foundation, Item, ItemLevel, Narrative, ProjectBlock};
+pub use narrative::{Chapter, Foundation, Item, ItemLevel, Narrative, ProjectBlock};
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::atomic::AtomicBool;

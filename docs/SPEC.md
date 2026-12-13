@@ -1322,7 +1322,8 @@ read as its chapters.
    the others below in columns, each with its mark, month and the projects it cites.
 4. **Chapters:** the months stacked by project (top four and other) under a band of the year's
    chapters (narrative), each chapter a solid block over its months with its number, span and
-   name, and its sentences below it with the projects they cite. Months before the data starts
+   name (opening the monthly report it cites first); below the months, the chapters' sentences
+   in equal columns, each under a rule in its chapter's shade, with the projects they cite. Months before the data starts
    are an outline; an active month without a monthly report is marked under its bar, and each
    month's hours are written on top of it. Without a narrative the months stand alone, led by
    the busiest month and how many months had activity.
@@ -1332,8 +1333,8 @@ read as its chapters.
 6. **Agents and models:** agents, ways of working (tool categories), tokens, cache hit rate.
 7. **One portrait per key project** (narrative): the project's name very large, its essence,
    its time, active days, span and share of the year; its own minutes per month as bars across
-   the year with its milestones pinned under their months; its first memorable item set large
-   beside the name (in the card's text, never in quotation marks: it is the review's sentence,
+   the year, each milestone's number pinned under the month it cites first and the milestones
+   numbered in columns below; its first memorable item set large beside the name (in the card's text, never in quotation marks: it is the review's sentence,
    not the user's words).
 8. **Other projects** (narrative).
 9. **Into the archive** (narrative): the foundations as books on a shelf, each a solid spine in

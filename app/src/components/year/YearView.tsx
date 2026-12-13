@@ -26,12 +26,11 @@ import { PlaceholderCard } from "./YearFrame";
 import { MonthsCard } from "./YearMonths";
 import { AgentsCard, ClosingCard, ProjectsCard, WeightCard } from "./YearNumbers";
 import {
-  AchievementsCard,
-  ChronicleCard,
   FoundationsCard,
-  KeyProjectCard,
+  FrontPageCard,
   NarrativeClosingCard,
   OtherProjectsCard,
+  PortraitCard,
   type OpenAnchor,
 } from "./YearNarrative";
 import { cardKeyStep } from "./yearLayout";
@@ -82,40 +81,40 @@ export function YearView(props: YearViewProps) {
     // Narrative items cite projects by ID; their names come from the year's numbers.
     const projectNames = new Map(data.projects.map((pr) => [pr.projectId, pr.name]));
     const others = story?.projects.filter((p) => !p.key) ?? [];
-    cards.push((p) => <CoverCard y={data} headline={null} onOpenDay={props.onOpenDay} {...p} />);
+    cards.push((p) => (
+      <CoverCard y={data} headline={story?.headline || null} onOpenDay={props.onOpenDay} {...p} />
+    ));
     cards.push((p) => <WeightCard y={data} {...p} />);
     cards.push((p) =>
       story && story.achievements.length > 0 ? (
-        <AchievementsCard
+        <FrontPageCard
           items={story.achievements}
           projectNames={projectNames}
           onOpen={props.onOpenAnchor}
           {...p}
         />
       ) : (
-        <PlaceholderCard {...p} tone="deep" label={ty.achievements} hint={ty.achievementsHint} />
+        <PlaceholderCard {...p} tone="light" label={ty.achievements} hint={ty.achievementsHint} />
       ),
     );
     cards.push((p) => (
-      <MonthsCard y={data} unreported={props.narrative?.unreportedMonths ?? []} {...p} />
+      <MonthsCard
+        y={data}
+        unreported={props.narrative?.unreportedMonths ?? []}
+        chapters={story?.chapters ?? []}
+        projectNames={projectNames}
+        onOpen={props.onOpenAnchor}
+        {...p}
+      />
     ));
     cards.push((p) => <DayCard y={data} onOpenDay={props.onOpenDay} {...p} />);
     cards.push((p) => <AgentsCard y={data} {...p} />);
-    cards.push((p) =>
-      story && story.chronicle.length > 0 ? (
-        <ChronicleCard
-          narrative={story}
-          projectNames={projectNames}
-          onOpen={props.onOpenAnchor}
-          {...p}
-        />
-      ) : (
-        <PlaceholderCard {...p} tone="light" label={ty.chronicle} hint={ty.chronicleHint} />
-      ),
-    );
     if (keyProjects.length > 0) {
       for (const block of keyProjects) {
-        cards.push((p) => <KeyProjectCard block={block} onOpen={props.onOpenAnchor} {...p} />);
+        const numbers = data.projects.find((pr) => pr.name === block.name);
+        cards.push((p) => (
+          <PortraitCard block={block} numbers={numbers} onOpen={props.onOpenAnchor} {...p} />
+        ));
       }
     } else {
       cards.push((p) => <ProjectsCard y={data} {...p} />);

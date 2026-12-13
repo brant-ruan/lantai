@@ -4,15 +4,15 @@
 //! Step 1 returns one project's review: a suggested level, its milestone and memorable items
 //! by month, a summary and foundation candidates. Step 2 returns the year's draft. Neither is
 //! trusted: levels come from a fixed set and stay within their limits, anchors are checked
-//! against the monthly sections that exist, and the chronicle's months without a monthly
-//! report get the program's line.
+//! against the monthly sections that exist, one achievement is the lead, and chapters keep to
+//! the year's months, in order and without overlap.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::Result;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use super::narrative::{ChronicleLine, Foundation, Item, ItemLevel, Narrative, ProjectBlock};
+use super::narrative::{one_line, Chapter, Foundation, Item, ItemLevel, Narrative, ProjectBlock};
 use crate::anchors::{parse_month_anchor, AnchorCheck, MonthAnchor};
 use crate::lang::YearlyText;
 use crate::model_json::parse_json_object;
@@ -30,6 +30,8 @@ pub const MAX_MEMORABLE: usize = 3;
 pub const MAX_ACHIEVEMENTS: usize = 8;
 /// Foundations at most.
 pub const MAX_FOUNDATIONS: usize = 5;
+/// Chapters at most.
+pub const MAX_CHAPTERS: usize = 4;
 /// Items a project's review keeps at most.
 const MAX_REVIEW_ITEMS: usize = 8;
 
@@ -158,11 +160,13 @@ pub fn parse_review(output: &str, months: &BTreeSet<String>) -> Result<ProjectRe
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct YearDraft {
     #[serde(default)]
+    pub headline: String,
+    #[serde(default)]
     pub projects: Vec<DraftProject>,
     #[serde(default)]
     pub achievements: Vec<DraftItem>,
     #[serde(default)]
-    pub chronicle: Vec<DraftMonth>,
+    pub chapters: Vec<DraftChapter>,
     #[serde(default)]
     pub foundations: Vec<DraftFoundation>,
     #[serde(default)]
@@ -178,6 +182,8 @@ pub struct DraftProject {
     #[serde(default)]
     pub level: String,
     #[serde(default)]
+    pub essence: String,
+    #[serde(default)]
     pub milestones: Vec<DraftItem>,
     #[serde(default)]
     pub line: Option<DraftItem>,
@@ -187,6 +193,9 @@ pub struct DraftProject {
 pub struct DraftItem {
     #[serde(default)]
     pub level: String,
+    /// The year's lead achievement.
+    #[serde(default, deserialize_with = "lenient_bool")]
+    pub lead: bool,
     #[serde(default)]
     pub text: String,
     #[serde(default)]
@@ -194,9 +203,14 @@ pub struct DraftItem {
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
-pub struct DraftMonth {
+pub struct DraftChapter {
     #[serde(default)]
-    pub month: String,
+    pub name: String,
+    /// First and last month keys (`2026-02`); `to` may be left out for one month.
+    #[serde(default)]
+    pub from: String,
+    #[serde(default)]
+    pub to: String,
     #[serde(default)]
     pub text: String,
     #[serde(default)]
@@ -223,6 +237,17 @@ fn lenient_id<'de, D: Deserializer<'de>>(d: D) -> Result<Option<i64>, D::Error> 
     })
 }
 
+/// `true`, `"true"` or `1`; anything else is false.
+fn lenient_bool<'de, D: Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(match v {
+        serde_json::Value::Bool(b) => b,
+        serde_json::Value::String(s) => s.trim().eq_ignore_ascii_case("true"),
+        serde_json::Value::Number(n) => n.as_i64() == Some(1),
+        _ => false,
+    })
+}
+
 pub fn parse_draft(output: &str) -> Result<YearDraft> {
     parse_json_object(output)
 }
@@ -241,13 +266,10 @@ pub struct ProjectFacts {
 /// What the program knows about the year when it checks the draft.
 #[derive(Debug, Clone, Default)]
 pub struct YearFacts {
+    pub year: i32,
     pub title: String,
     pub stats: String,
     pub projects: Vec<ProjectFacts>,
-    /// Months with a monthly report.
-    pub reported: BTreeSet<String>,
-    /// Months with activity.
-    pub active: BTreeSet<String>,
 }
 
 /// Anchors checked against `valid`; counts go to `check`.
@@ -330,7 +352,10 @@ pub fn check_draft(
                 let items: Vec<Item> = dp
                     .milestones
                     .iter()
-                    .filter_map(|m| item(m, None, &own, t, &mut check))
+                    .filter_map(|m| {
+                        let level = item_level(&m.level).unwrap_or(ItemLevel::Milestone);
+                        item(m, Some(level), &own, t, &mut check)
+                    })
                     .take(MAX_PROJECT_MILESTONES)
                     .collect();
                 if items.is_empty() {
@@ -341,9 +366,8 @@ pub fn check_draft(
                     {
                         other.push(ProjectBlock {
                             name: facts.name.clone(),
-                            key: false,
-                            stats: String::new(),
                             items: vec![line],
+                            ..Default::default()
                         });
                     }
                     continue;
@@ -352,6 +376,7 @@ pub fn check_draft(
                     name: facts.name.clone(),
                     key: true,
                     stats: facts.stats.clone(),
+                    essence: one_line(&dp.essence),
                     items,
                 });
             }
@@ -364,9 +389,8 @@ pub fn check_draft(
                 if let Some(line) = line {
                     other.push(ProjectBlock {
                         name: facts.name.clone(),
-                        key: false,
-                        stats: String::new(),
                         items: vec![line],
+                        ..Default::default()
                     });
                 }
             }
@@ -374,9 +398,11 @@ pub fn check_draft(
         }
     }
 
-    // Achievements: within the limits of each level and in all, in date order.
+    // Achievements: within the limits of each level and in all; the lead first, then date
+    // order.
     let (mut milestones, mut memorable) = (0, 0);
     let mut achievements: Vec<Item> = Vec::new();
+    let mut leads: Vec<bool> = Vec::new();
     for d in &draft.achievements {
         let level = item_level(&d.level).unwrap_or(ItemLevel::Milestone);
         let room = match level {
@@ -392,42 +418,57 @@ pub fn check_draft(
                 ItemLevel::Memorable => memorable += 1,
             }
             achievements.push(i);
+            leads.push(d.lead);
         }
     }
+    let lead = leads
+        .iter()
+        .position(|&l| l)
+        .or_else(|| {
+            achievements
+                .iter()
+                .position(|a| a.level == Some(ItemLevel::Milestone))
+        })
+        .unwrap_or(0);
+    let lead = (lead < achievements.len()).then(|| achievements.remove(lead));
     achievements.sort_by(|a, b| match (a.anchors.first(), b.anchors.first()) {
         (Some(x), Some(y)) => x.0.cmp(&y.0),
         (Some(_), None) => std::cmp::Ordering::Less,
         (None, Some(_)) => std::cmp::Ordering::Greater,
         (None, None) => std::cmp::Ordering::Equal,
     });
+    if let Some(lead) = lead {
+        achievements.insert(0, lead);
+    }
 
-    // Chronicle: every month with a report or activity, in order; the program's line for
-    // active months without a report, the model's for the others.
-    let drafted: BTreeMap<String, &DraftMonth> = draft
-        .chronicle
-        .iter()
-        .filter_map(|m| Some((month_key(&m.month)?, m)))
-        .collect();
-    let months: BTreeSet<&String> = facts.reported.iter().chain(&facts.active).collect();
-    let mut chronicle = Vec::new();
-    for month in months {
-        let name = t.month(month_number(month)).to_string();
-        if !facts.reported.contains(month) {
-            chronicle.push(ChronicleLine {
-                month: name,
-                text: None,
-                anchors: Vec::new(),
-            });
-            continue;
+    // Chapters: months of the year, in order and not overlapping; one that breaks the order
+    // is dropped. A chapter's anchors fall within its months.
+    let year_prefix = format!("{}-", facts.year);
+    let mut chapters: Vec<Chapter> = Vec::new();
+    let mut last: Option<String> = None;
+    for d in &draft.chapters {
+        if chapters.len() >= MAX_CHAPTERS {
+            break;
         }
-        let Some(d) = drafted.get(month).filter(|d| !d.text.trim().is_empty()) else {
+        let (name, text) = (one_line(&d.name), d.text.trim());
+        let Some(from) = month_key(&d.from) else {
             continue;
         };
-        chronicle.push(ChronicleLine {
-            month: name,
-            text: Some(d.text.trim().to_string()),
-            anchors: checked(&d.anchors, &any_section, &mut check),
+        let to = month_key(&d.to).unwrap_or_else(|| from.clone());
+        let in_year = from.starts_with(&year_prefix) && to.starts_with(&year_prefix);
+        let in_order = from <= to && last.as_ref().is_none_or(|l| &from > l);
+        if name.is_empty() || text.is_empty() || !in_year || !in_order {
+            continue;
+        }
+        let within = |a: &MonthAnchor| any_section(a) && a.0 >= from && a.0 <= to;
+        chapters.push(Chapter {
+            name,
+            from: month_number(&from),
+            to: month_number(&to),
+            text: text.to_string(),
+            anchors: checked(&d.anchors, &within, &mut check),
         });
+        last = Some(to);
     }
 
     let foundations = draft
@@ -446,18 +487,19 @@ pub fn check_draft(
     let narrative = Narrative {
         title: facts.title.clone(),
         stats: facts.stats.clone(),
+        headline: clean_sentence(&draft.headline),
         achievements,
-        chronicle,
+        chapters,
         projects: key,
         foundations,
         closing: draft.closing.trim().to_string(),
-        motto: clean_motto(&draft.motto),
+        motto: clean_sentence(&draft.motto),
     };
     (narrative, check)
 }
 
-/// A motto on one line without the quotation marks models put around it.
-pub fn clean_motto(text: &str) -> String {
+/// A motto or headline on one line without the quotation marks models put around it.
+pub fn clean_sentence(text: &str) -> String {
     let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
     line.trim_matches(|c: char| {
         matches!(
@@ -482,6 +524,7 @@ mod tests {
             stats: format!("{id}00 h"),
         };
         YearFacts {
+            year: 2026,
             title: "2026 · Year in review".into(),
             stats: "941 h".into(),
             projects: vec![
@@ -489,10 +532,6 @@ mod tests {
                 project(5, "Site", &["2026-03"]),
                 project(7, "Tools", &["2026-04"]),
             ],
-            reported: ["2026-01", "2026-03", "2026-04"].map(String::from).into(),
-            active: ["2026-01", "2026-02", "2026-03", "2026-04"]
-                .map(String::from)
-                .into(),
         }
     }
 
@@ -516,13 +555,15 @@ mod tests {
     }
 
     #[test]
-    fn the_draft_is_held_to_levels_limits_anchors_and_reported_months() {
+    fn the_draft_is_held_to_levels_limits_and_anchors() {
         let draft = parse_draft(
             r#"{
+              "headline": " “Ledger became a core.” ",
               "projects": [
                 {"id": "P5", "level": "key", "milestones": [], "line": {"text": "moved", "anchors": ["M2026-03.P5"]}},
-                {"id": 3, "level": "key", "milestones": [
-                   {"text": "core", "anchors": ["M2026-02.P3", "M2026-01.P3", "M2026-03.P5"]}]},
+                {"id": 3, "level": "key", "essence": "From scripts\n to a core.", "milestones": [
+                   {"level": "memorable", "text": "core", "anchors": ["M2026-02.P3", "M2026-01.P3", "M2026-03.P5"]},
+                   {"text": "switch", "anchors": ["M2026-04.P3"]}]},
                 {"id": 3, "level": "other", "line": {"text": "dup"}},
                 {"id": 9, "level": "key", "milestones": [{"text": "ghost"}]},
                 {"id": 7, "level": "none"}
@@ -532,11 +573,6 @@ mod tests {
                 {"level": "milestone", "text": "early", "anchors": ["M2026-01.P3"]},
                 {"level": "nonsense", "text": "plain"}
               ],
-              "chronicle": [
-                {"month": "2026-01", "text": "Jan line"},
-                {"month": "2026-02", "text": "invented"},
-                {"month": "2026-4", "text": "Apr line", "anchors": ["M2026-04.P7"]}
-              ],
               "foundations": [{"name": "core", "text": "kept", "anchors": ["M2026-05.P3"]}],
               "closing": "Done.",
               "motto": "  “Keep the floor level.” "
@@ -544,6 +580,7 @@ mod tests {
         )
         .unwrap();
         let (n, check) = check_draft(&draft, &facts(), EN.yearly());
+        assert_eq!(n.headline, "Ledger became a core.");
 
         // A key project without milestones is another project; IDs count once; unknown and
         // unmentioned projects are left out; key projects come first.
@@ -554,39 +591,83 @@ mod tests {
             .collect();
         assert_eq!(names, vec![("Ledger", true), ("Site", false)]);
         assert_eq!(n.projects[0].stats, "300 h");
-        // A project's own anchors only, in month order, and the time they span.
+        assert_eq!(n.projects[0].essence, "From scripts to a core.");
+        // A project's own anchors only, in month order, and the time they span; milestones
+        // keep their level, a milestone by default.
+        let ledger = &n.projects[0].items;
         assert_eq!(
-            n.projects[0].items[0].anchors,
+            ledger[0].anchors,
             vec![("2026-01".into(), 3), ("2026-02".into(), 3)]
         );
-        assert_eq!(n.projects[0].items[0].when, "Jan–Feb");
+        assert_eq!(ledger[0].when, "Jan–Feb");
+        assert_eq!(ledger[0].level, Some(ItemLevel::Memorable));
+        assert_eq!(ledger[1].level, Some(ItemLevel::Milestone));
+        assert_eq!(n.projects[1].items[0].level, None);
 
-        // Achievements in date order; an unknown level counts as a milestone.
+        // None marked as the lead: the first milestone leads, the rest keep date order; an
+        // unknown level counts as a milestone.
         let texts: Vec<&str> = n.achievements.iter().map(|a| a.text.as_str()).collect();
         assert_eq!(texts, vec!["early", "late", "plain"]);
         assert_eq!(n.achievements[1].level, Some(ItemLevel::Memorable));
-
-        // February is active without a report: the program's line, not the model's. March
-        // has a report but no line from the model, so it is left out.
-        let months: Vec<(&str, Option<&str>)> = n
-            .chronicle
-            .iter()
-            .map(|c| (c.month.as_str(), c.text.as_deref()))
-            .collect();
-        assert_eq!(
-            months,
-            vec![
-                ("Jan", Some("Jan line")),
-                ("Feb", None),
-                ("Apr", Some("Apr line"))
-            ]
-        );
-        assert_eq!(n.chronicle[2].anchors, vec![("2026-04".into(), 7)]);
 
         // An anchor to a month without a section is removed.
         assert!(n.foundations[0].anchors.is_empty());
         assert_eq!(n.motto, "Keep the floor level.");
         assert_eq!(check.invalid, 2);
+    }
+
+    #[test]
+    fn the_marked_lead_comes_first() {
+        let draft = parse_draft(
+            r#"{"achievements": [
+                {"level": "milestone", "text": "a", "anchors": ["M2026-01.P3"]},
+                {"level": "milestone", "text": "b", "anchors": ["M2026-02.P3"]},
+                {"level": "memorable", "lead": "true", "text": "c", "anchors": ["M2026-04.P3"]},
+                {"level": "milestone", "lead": true, "text": "d", "anchors": ["M2026-03.P5"]}
+            ]}"#,
+        )
+        .unwrap();
+        let (n, _) = check_draft(&draft, &facts(), EN.yearly());
+        let texts: Vec<&str> = n.achievements.iter().map(|a| a.text.as_str()).collect();
+        assert_eq!(texts, vec!["c", "a", "b", "d"]);
+    }
+
+    #[test]
+    fn chapters_keep_to_the_year_in_order() {
+        let draft = parse_draft(
+            r#"{"chapters": [
+                {"name": "Tearing down", "from": "2026-01", "to": "2026-02", "text": "t1",
+                 "anchors": ["M2026-02.P3", "M2026-04.P3"]},
+                {"name": "Overlap", "from": "2026-02", "to": "2026-03", "text": "dropped"},
+                {"name": "Last year", "from": "2025-11", "to": "2025-12", "text": "dropped"},
+                {"name": "Backwards", "from": "2026-05", "to": "2026-04", "text": "dropped"},
+                {"name": "", "from": "2026-03", "text": "no name"},
+                {"name": "Settling", "from": "2026-3", "text": "t2", "anchors": ["M2026-03.P5"]},
+                {"name": "Rebuilding", "from": "2026-04", "to": "2026-06", "text": "t3"},
+                {"name": "Shipping", "from": "2026-07", "to": "2026-08", "text": "t4"},
+                {"name": "Too many", "from": "2026-09", "to": "2026-12", "text": "t5"}
+            ]}"#,
+        )
+        .unwrap();
+        let (n, check) = check_draft(&draft, &facts(), EN.yearly());
+        let spans: Vec<(&str, u32, u32)> = n
+            .chapters
+            .iter()
+            .map(|c| (c.name.as_str(), c.from, c.to))
+            .collect();
+        assert_eq!(
+            spans,
+            vec![
+                ("Tearing down", 1, 2),
+                ("Settling", 3, 3),
+                ("Rebuilding", 4, 6),
+                ("Shipping", 7, 8)
+            ]
+        );
+        // An anchor outside the chapter's months is removed.
+        assert_eq!(n.chapters[0].anchors, vec![("2026-02".into(), 3)]);
+        assert_eq!(n.chapters[1].anchors, vec![("2026-03".into(), 5)]);
+        assert_eq!(check.invalid, 1);
     }
 
     #[test]
@@ -596,14 +677,14 @@ mod tests {
             draft.achievements.push(DraftItem {
                 level: "milestone".into(),
                 text: format!("m{i}"),
-                anchors: vec![],
+                ..Default::default()
             });
         }
         for i in 0..5 {
             draft.achievements.push(DraftItem {
                 level: "memorable".into(),
                 text: format!("r{i}"),
-                anchors: vec![],
+                ..Default::default()
             });
         }
         let (n, _) = check_draft(&draft, &facts(), EN.yearly());

@@ -67,7 +67,7 @@ pub fn another_motto(
         &prompt,
         |out| {
             let a: MottoAnswer = parse_json_object(out)?;
-            let motto = checks::clean_motto(&a.motto);
+            let motto = checks::clean_sentence(&a.motto);
             anyhow::ensure!(!motto.is_empty(), "the answer has no motto");
             Ok(motto)
         },

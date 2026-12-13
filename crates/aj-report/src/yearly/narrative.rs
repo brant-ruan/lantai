@@ -1,10 +1,11 @@
 //! A year in review as the program holds it: its parts, how they are written as Markdown and
 //! how a stored review is read back into parts (docs/SPEC.md, "Year in review"). Pure logic.
 //!
-//! The layout is fixed: title and stats line (the program's), then `## Achievements` and
-//! `## Chronicle`, one `## <project>` per project mentioned, then `## Foundations` and
-//! `## Closing`. Fixed sections are told from project sections by their place; a key project's
-//! section starts with the program's stats line, another project's has a single item.
+//! The layout is fixed: title and stats line (the program's) and the headline, then
+//! `## Achievements` (the lead first) and `## Chapters`, one `## <project>` per project
+//! mentioned, then `## Foundations` and `## Closing`. Fixed sections are told from project
+//! sections by their place; a key project's section starts with the program's stats line and
+//! its essence, another project's has a single item.
 
 use crate::anchors::{self, MonthAnchor};
 use crate::lang::YearlyText;
@@ -26,13 +27,14 @@ pub struct Item {
     pub anchors: Vec<MonthAnchor>,
 }
 
-/// One line of the chronicle.
+/// One phase of the year: a span of months with a name and what it achieved.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ChronicleLine {
-    /// The month's short name as written (`Jan`).
-    pub month: String,
-    /// The model's line; `None` for an active month without a monthly report.
-    pub text: Option<String>,
+pub struct Chapter {
+    pub name: String,
+    /// First and last month (1 to 12).
+    pub from: u32,
+    pub to: u32,
+    pub text: String,
     pub anchors: Vec<MonthAnchor>,
 }
 
@@ -43,6 +45,8 @@ pub struct ProjectBlock {
     pub key: bool,
     /// The program's stats line of a key project, without `> `.
     pub stats: String,
+    /// What a key project became over the year, in one sentence.
+    pub essence: String,
     pub items: Vec<Item>,
 }
 
@@ -59,8 +63,11 @@ pub struct Narrative {
     pub title: String,
     /// The stats line under the title, without `> `.
     pub stats: String,
+    /// What the year was, in one plain sentence.
+    pub headline: String,
+    /// The lead first, then date order.
     pub achievements: Vec<Item>,
-    pub chronicle: Vec<ChronicleLine>,
+    pub chapters: Vec<Chapter>,
     /// Key projects first, then the others, each in the order the model gave.
     pub projects: Vec<ProjectBlock>,
     pub foundations: Vec<Foundation>,
@@ -94,7 +101,7 @@ fn item_line(item: &Item, t: &YearlyText) -> String {
 }
 
 /// Text on one line: models now and then break a sentence.
-fn one_line(text: &str) -> String {
+pub(crate) fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
@@ -104,26 +111,34 @@ pub fn render(n: &Narrative, t: &YearlyText) -> String {
     if !n.stats.is_empty() {
         out.push_str(&format!("> {}\n", n.stats));
     }
+    if !n.headline.trim().is_empty() {
+        out.push_str(&one_line(&n.headline));
+        out.push('\n');
+    }
+    let sep = t.label_separator();
     out.push_str(&format!("\n## {}\n", t.achievements));
     for item in &n.achievements {
         out.push_str(&item_line(item, t));
         out.push('\n');
     }
-    out.push_str(&format!("\n## {}\n", t.chronicle));
-    for line in &n.chronicle {
-        let text = line.text.as_deref().unwrap_or(&t.no_monthly_report);
-        let sep = t.chronicle_separator();
+    out.push_str(&format!("\n## {}\n", t.chapters));
+    for c in &n.chapters {
         out.push_str(&format!(
-            "- {}{sep}{}{}\n",
-            line.month,
-            one_line(text),
-            anchor_tail(&line.anchors)
+            "- **{}**{}{sep}{}{}\n",
+            one_line(&c.name),
+            t.when(&t.span(c.from, c.to)),
+            one_line(&c.text),
+            anchor_tail(&c.anchors)
         ));
     }
     for p in &n.projects {
         out.push_str(&format!("\n## {}\n", p.name));
         if p.key && !p.stats.is_empty() {
             out.push_str(&format!("> {}\n", p.stats));
+        }
+        if p.key && !p.essence.trim().is_empty() {
+            out.push_str(&one_line(&p.essence));
+            out.push('\n');
         }
         for item in &p.items {
             out.push_str(&item_line(item, t));
@@ -133,9 +148,8 @@ pub fn render(n: &Narrative, t: &YearlyText) -> String {
     out.push_str(&format!("\n## {}\n", t.foundations));
     for f in &n.foundations {
         out.push_str(&format!(
-            "- **{}**{}{}{}\n",
+            "- **{}**{sep}{}{}\n",
             one_line(&f.name),
-            t.chronicle_separator(),
             one_line(&f.text),
             anchor_tail(&f.anchors)
         ));
@@ -189,12 +203,32 @@ fn parse_item(line: &str, t: &YearlyText) -> Item {
     }
 }
 
-/// Split `head<sep>tail` at the first separator: the locale's, then the other script's.
-fn split_label<'a>(text: &'a str, sep: &str) -> Option<(&'a str, &'a str)> {
-    [sep, ": ", "\u{ff1a}", ":"]
+/// `**Name** tail` split into the name and the tail; `None` without a bold name.
+fn bold_label(text: &str) -> Option<(String, &str)> {
+    let (name, tail) = text.strip_prefix("**")?.split_once("**")?;
+    Some((name.trim().to_string(), tail.trim_start()))
+}
+
+/// The tail with a leading label separator removed: the locale's, then the other script's.
+fn after_separator<'a>(tail: &'a str, sep: &str) -> &'a str {
+    [sep.trim(), ":", "\u{ff1a}"]
         .into_iter()
         .filter(|s| !s.is_empty())
-        .find_map(|s| text.split_once(s))
+        .find_map(|s| tail.strip_prefix(s))
+        .unwrap_or(tail)
+        .trim()
+}
+
+/// A leading time in either script's parentheses split off: `(Feb–Apr): text`.
+fn leading_when(tail: &str) -> (&str, &str) {
+    for (open, close) in [('(', ')'), ('\u{ff08}', '\u{ff09}')] {
+        if let Some(rest) = tail.strip_prefix(open) {
+            if let Some((when, rest)) = rest.split_once(close) {
+                return (when.trim(), rest.trim_start());
+            }
+        }
+    }
+    ("", tail)
 }
 
 struct Section<'a> {
@@ -227,13 +261,17 @@ pub fn parse(markdown: &str, t: &YearlyText) -> Option<Narrative> {
             head.push(line);
         }
     }
+    let mut headline = Vec::new();
     for line in head {
         if let Some(title) = line.strip_prefix("# ") {
             n.title = title.trim().to_string();
         } else if let Some(stats) = line.trim().strip_prefix("> ") {
             n.stats = stats.trim().to_string();
+        } else if !line.trim().is_empty() {
+            headline.push(line.trim());
         }
     }
+    n.headline = headline.join(" ");
     if sections.len() < 4 {
         return None;
     }
@@ -241,25 +279,28 @@ pub fn parse(markdown: &str, t: &YearlyText) -> Option<Narrative> {
     let foundations = sections.pop()?;
     let mut rest = sections.into_iter();
     let achievements = rest.next()?;
-    let chronicle = rest.next()?;
+    let chapters = rest.next()?;
 
     n.achievements = bullets(&achievements.lines)
         .into_iter()
         .map(|l| parse_item(l, t))
         .collect();
-    let sep = t.chronicle_separator();
-    n.chronicle = bullets(&chronicle.lines)
+    let sep = t.label_separator();
+    n.chapters = bullets(&chapters.lines)
         .into_iter()
-        .map(|l| {
+        .filter_map(|l| {
             let anchors = anchors::month_references(l);
             let l = anchors::strip_months(l);
-            let (month, text) = split_label(&l, sep).unwrap_or(("", &l));
-            let text = text.trim();
-            ChronicleLine {
-                month: month.trim().to_string(),
-                text: (text != t.no_monthly_report).then(|| text.to_string()),
+            let (name, tail) = bold_label(&l)?;
+            let (when, tail) = leading_when(tail);
+            let (from, to) = t.parse_span(when).unwrap_or((1, 1));
+            Some(Chapter {
+                name,
+                from,
+                to,
+                text: after_separator(tail, sep).to_string(),
                 anchors,
-            }
+            })
         })
         .collect();
     for s in rest {
@@ -268,10 +309,18 @@ pub fn parse(markdown: &str, t: &YearlyText) -> Option<Narrative> {
             .iter()
             .find_map(|l| l.trim().strip_prefix("> "))
             .map(|l| l.trim().to_string());
+        let essence = s
+            .lines
+            .iter()
+            .map(|l| l.trim())
+            .filter(|l| !l.is_empty() && !l.starts_with("> ") && !l.starts_with("- "))
+            .collect::<Vec<_>>()
+            .join(" ");
         n.projects.push(ProjectBlock {
             name: s.heading.to_string(),
             key: stats.is_some(),
             stats: stats.unwrap_or_default(),
+            essence,
             items: bullets(&s.lines)
                 .into_iter()
                 .map(|l| parse_item(l, t))
@@ -283,16 +332,8 @@ pub fn parse(markdown: &str, t: &YearlyText) -> Option<Narrative> {
         .map(|l| {
             let anchors = anchors::month_references(l);
             let l = anchors::strip_months(l);
-            let (name, text) = match l.strip_prefix("**").and_then(|r| r.split_once("**")) {
-                Some((name, tail)) => {
-                    let tail = tail.trim_start();
-                    let tail = [sep.trim(), ":", "\u{ff1a}"]
-                        .into_iter()
-                        .filter(|s| !s.is_empty())
-                        .find_map(|s| tail.strip_prefix(s))
-                        .unwrap_or(tail);
-                    (name.trim().to_string(), tail.trim().to_string())
-                }
+            let (name, text) = match bold_label(&l) {
+                Some((name, tail)) => (name, after_separator(tail, sep).to_string()),
                 None => (String::new(), l.trim().to_string()),
             };
             Foundation {
@@ -330,21 +371,26 @@ mod tests {
         Narrative {
             title: "2026 · Year in review".into(),
             stats: "941 h · 231 active days · 4 projects".into(),
+            headline: "From settlement scripts to a core anyone can use.".into(),
             achievements: vec![Item {
                 level: Some(ItemLevel::Milestone),
                 text: "Settlement switched over".into(),
                 when: "Apr".into(),
                 anchors: vec![("2026-04".into(), 3)],
             }],
-            chronicle: vec![
-                ChronicleLine {
-                    month: "Jan".into(),
-                    text: Some("Ledger rebuilt".into()),
+            chapters: vec![
+                Chapter {
+                    name: "Tearing down".into(),
+                    from: 1,
+                    to: 2,
+                    text: "The old scripts were taken apart.".into(),
                     anchors: vec![("2026-01".into(), 3)],
                 },
-                ChronicleLine {
-                    month: "Feb".into(),
-                    text: None,
+                Chapter {
+                    name: "Settling".into(),
+                    from: 3,
+                    to: 3,
+                    text: "The site moved.".into(),
                     anchors: vec![],
                 },
             ],
@@ -353,8 +399,9 @@ mod tests {
                     name: "Ledger".into(),
                     key: true,
                     stats: "412 h · 120 active days · Jan–Oct".into(),
+                    essence: "From scripts to a settlement core.".into(),
                     items: vec![Item {
-                        level: None,
+                        level: Some(ItemLevel::Memorable),
                         text: "Core rewritten".into(),
                         when: "Jan–Feb".into(),
                         anchors: vec![("2026-01".into(), 3), ("2026-02".into(), 3)],
@@ -364,6 +411,7 @@ mod tests {
                     name: "Site".into(),
                     key: false,
                     stats: String::new(),
+                    essence: String::new(),
                     items: vec![Item {
                         level: None,
                         text: "Moved to static pages".into(),
@@ -386,12 +434,18 @@ mod tests {
     fn renders_the_fixed_layout_and_reads_it_back() {
         let n = sample();
         let md = render(&n, EN.yearly());
-        assert!(md.starts_with("# 2026 · Year in review\n> 941 h"));
+        assert!(md.starts_with(
+            "# 2026 · Year in review\n> 941 h · 231 active days · 4 projects\nFrom settlement"
+        ));
         assert!(md.contains(
             "## Achievements\n- [milestone] Settlement switched over (Apr) [#M2026-04.P3]\n"
         ));
-        assert!(md.contains("- Feb: no monthly report yet\n"));
-        assert!(md.contains("## Ledger\n> 412 h"));
+        assert!(md.contains(
+            "## Chapters\n- **Tearing down** (Jan–Feb): The old scripts were taken apart. [#M2026-01.P3]\n- **Settling** (Mar): The site moved.\n"
+        ));
+        assert!(md.contains(
+            "## Ledger\n> 412 h · 120 active days · Jan–Oct\nFrom scripts to a settlement core.\n- [memorable] Core rewritten (Jan–Feb)"
+        ));
         assert!(
             md.contains("- **Settlement core**: a new currency is configuration [#M2026-04.P3]")
         );
@@ -403,11 +457,9 @@ mod tests {
     fn chinese_layout_round_trips() {
         let mut n = sample();
         n.achievements[0].level = Some(ItemLevel::Memorable);
-        n.chronicle[0].month = "1月".into();
-        n.chronicle[1].month = "2月".into();
         let md = render(&n, ZH_HANS.yearly());
         assert!(md.contains("- [难忘] Settlement switched over（Apr） [#M2026-04.P3]"));
-        assert!(md.contains("- 2月：暂无月报"));
+        assert!(md.contains("- **Tearing down**（1月–2月）：The old scripts were taken apart."));
         assert_eq!(parse(&md, ZH_HANS.yearly()), Some(n));
     }
 

@@ -1,11 +1,11 @@
 // Pure layout for the year in review: the heat map grid, the busiest month, the cover seal's
 // sexagenary name, whether the December/January notice shows, the closing's numbers, what the
 // weight and day cards say about the numbers, the day ring's shape, sentence templates with
-// emphasised numbers, the projects a narrative item cites, and which arrow keys step between
-// cards.
+// emphasised numbers, the chapters' shades, how a key project's portrait splits its items, the
+// projects a narrative item cites, and which arrow keys step between cards.
 
 import { activityLevel, mondayOf, shiftDate } from "../../dates";
-import type { MonthAnchor, YearDay, YearMonth, YearStats } from "../../types";
+import type { MonthAnchor, YearDay, YearItem, YearMonth, YearStats } from "../../types";
 
 export interface HeatCell {
   date: string;
@@ -190,6 +190,32 @@ export function ringWedges(hours: number[], inner = 62, depth = 34): RingWedge[]
       `L${at(inner, a1)} A${inner} ${inner} 0 0 0 ${at(inner, a0)}Z`;
     return { hour, d, weight };
   });
+}
+
+/** How much of the accent chapter `i` of `n` mixes into the text colour, in percent: the first
+ *  chapter is nearest the text, the last is the accent. */
+export function chapterShade(i: number, n: number): number {
+  return n <= 1 ? 100 : Math.round(35 + (65 * i) / (n - 1));
+}
+
+/** A key project's items for its portrait: the first memorable item is quoted beside the name;
+ *  the rest are numbered, and each number is pinned under the month its first anchor cites. */
+export function portraitParts(items: YearItem[]): {
+  quote: YearItem | null;
+  milestones: { item: YearItem; number: number }[];
+  pins: Record<number, number[]>;
+} {
+  const q = items.findIndex((i) => i.level === "memorable");
+  const quote = q >= 0 ? items[q] : null;
+  const milestones = items.filter((_, i) => i !== q).map((item, i) => ({ item, number: i + 1 }));
+  const pins: Record<number, number[]> = {};
+  for (const { item, number } of milestones) {
+    const first = item.anchors[0];
+    if (!first) continue;
+    const month = Number(first.month.slice(5, 7));
+    (pins[month] ??= []).push(number);
+  }
+  return { quote, milestones, pins };
 }
 
 /** The names of the projects an item cites, each once, in the order it cites them. Projects
