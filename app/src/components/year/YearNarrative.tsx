@@ -4,17 +4,11 @@
 
 import { useLanguage } from "../../i18n";
 import type { MonthAnchor, YearFoundation, YearItem, YearNarrative, YearProjectBlock } from "../../types";
-import { BackToStart, YearCard } from "./YearCards";
+import { BackToStart, YearCard, type CardPlace } from "./YearFrame";
 import { citedProjects } from "./yearLayout";
 
 /** Opens the monthly report of an anchor at its project. */
 export type OpenAnchor = (anchor: MonthAnchor) => void;
-
-interface CardPlace {
-  index: number;
-  total: number;
-  seen: boolean;
-}
 
 /** The time after an item; a link to the first monthly section it cites. */
 function When({ item, onOpen }: { item: { when: string; anchors: MonthAnchor[] }; onOpen: OpenAnchor }) {
@@ -190,7 +184,7 @@ export function NarrativeClosingCard({
 }) {
   const ty = useLanguage().t.year;
   return (
-    <YearCard {...place} tone="lightest" className="year-closing">
+    <YearCard {...place} tone="lightest" label={ty.closing} className="year-closing">
       <div className="year-closing-mark" aria-hidden />
       {narrative.closing && <p className="year-closing-paragraph">{narrative.closing}</p>}
       {narrative.motto && (

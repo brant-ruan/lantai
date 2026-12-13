@@ -66,6 +66,7 @@ pub struct YearProjectDto {
     pub first_date: String,
     pub last_date: String,
     pub months: Vec<u32>,
+    pub month_minutes: Vec<i64>,
 }
 
 #[derive(Serialize)]
@@ -86,6 +87,10 @@ pub struct YearStatsDto {
     pub days: Vec<YearDayDto>,
     pub longest_run: Option<YearRunDto>,
     pub busiest_day: Option<YearDayDto>,
+    pub hours: Vec<i64>,
+    pub peak_hour: Option<u8>,
+    pub late_night_pct: f64,
+    pub weekdays: Vec<i64>,
     pub top_projects: Vec<YearTopProjectDto>,
     pub months: Vec<YearMonthDto>,
     pub projects: Vec<YearProjectDto>,
@@ -122,6 +127,10 @@ impl From<YearStats> for YearStatsDto {
                 end: r.end.to_string(),
             }),
             busiest_day: y.busiest_day.map(day),
+            hours: y.hours,
+            peak_hour: y.peak_hour,
+            late_night_pct: y.late_night_pct,
+            weekdays: y.weekdays,
             top_projects: y
                 .top_projects
                 .into_iter()
@@ -152,6 +161,7 @@ impl From<YearStats> for YearStatsDto {
                     first_date: p.first_date.to_string(),
                     last_date: p.last_date.to_string(),
                     months: p.months,
+                    month_minutes: p.month_minutes,
                 })
                 .collect(),
             agents: y.agents.into_iter().map(Into::into).collect(),
