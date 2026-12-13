@@ -1264,19 +1264,23 @@ button.year-when:hover {
 
 /* ---- Colophon ---- */
 
+/* The closing paragraph and the motto as one group in the middle of the page, bottom-aligned,
+   so the paragraph's last line meets the motto's last character. */
 .year-colophon-body {
   display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: space-between;
-  gap: clamp(32px, 7vw, 120px);
+  align-items: flex-end;
+  align-self: center;
+  justify-content: center;
+  gap: clamp(48px, 8vw, 128px);
   min-height: 0;
+  margin: auto 0;
+  padding-bottom: clamp(8px, 3vh, 32px);
 }
 .year-colophon-text {
   display: grid;
   justify-items: start;
-  gap: 28px;
-  max-width: 600px;
+  gap: 24px;
+  max-width: 520px;
 }
 .year-closing-mark {
   width: 40px;
@@ -1290,8 +1294,9 @@ button.year-when:hover {
 }
 .year-closing-paragraph {
   margin: 0;
+  font-family: var(--heading-font);
   font-size: 16px;
-  line-height: 1.85;
+  line-height: 1.95;
 }
 .year-closing-text {
   margin: 0;
@@ -1304,26 +1309,21 @@ button.year-when:hover {
 }
 .year-motto {
   display: flex;
+  flex: none;
   flex-direction: column;
   align-items: flex-start;
-  gap: 16px;
-  max-width: 460px;
+  gap: 18px;
+  max-width: 440px;
   margin: 0;
 }
 .year-motto blockquote {
   margin: 0;
   font-family: var(--heading-font);
-  font-size: clamp(26px, 3.2vw, 42px);
+  font-size: clamp(26px, 3.2vw, 40px);
   font-weight: 500;
   line-height: 1.45;
   text-wrap: balance;
   word-break: keep-all;
-}
-/* A Chinese motto runs down the page, right of its button. */
-.year-motto.is-vertical {
-  flex-direction: row-reverse;
-  align-items: flex-end;
-  max-width: none;
 }
 /* Each clause stays in one column (keep-all), so the size is set from the longest clause to
    fit the card's height, up to a limit. */
@@ -1331,16 +1331,17 @@ button.year-when:hover {
   /* Its height is the longest clause with its punctuation: WebKit would otherwise size a
      vertical block in a horizontal row from the viewport. */
   height: calc((var(--motto-chars) + 1) * 1.2em);
-  font-size: clamp(20px, calc(min(50vh, 440px) / ((var(--motto-chars) + 1) * 1.2)), 46px);
-  line-height: 1.7;
+  font-size: clamp(20px, calc(min(54vh, 480px) / ((var(--motto-chars) + 1) * 1.2)), 44px);
+  line-height: 1.75;
   letter-spacing: 0.2em;
   writing-mode: vertical-rl;
 }
-.year-motto-again {
-  color: var(--c-muted);
+/* The seal stands at the foot of the motto's last column. */
+.year-page .year-motto .year-seal {
+  width: 44px;
+  height: 44px;
+  font-size: 16px;
 }
-/* The colophon line, as a book's last page has: under a fine rule, the year, what the review
-   was written from and by, and the way back to the cover. */
 .year-colophon-foot {
   display: flex;
   flex-wrap: wrap;
@@ -1359,11 +1360,31 @@ button.year-when:hover {
   font-weight: 600;
   color: var(--c-fg);
 }
-.year-colophon-foot .year-back-to-start {
+/* The page's two actions, quiet text at the line's end. */
+.year-colophon-actions {
+  display: flex;
+  gap: 20px;
   margin-left: auto;
 }
-.year-back-to-start {
+.year-colophon-action,
+.year-colophon-foot .year-back-to-start {
+  height: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
   color: var(--c-muted);
+  cursor: pointer;
+}
+.year-colophon-action:hover:not(:disabled),
+.year-colophon-foot .year-back-to-start:hover {
+  color: var(--c-fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.year-colophon-action:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 @media (max-width: 860px) {

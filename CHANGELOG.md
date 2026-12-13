@@ -27,7 +27,7 @@ stored data or exported IR is affected:
   fixed levels and limits, keeps the chapters in order and checks every reference to a monthly
   report; months without one are marked on the months card. The page says how many requests a
   generation takes before it starts, and a ring in the header fills as each step finishes; Update
-  reviews only the projects whose monthly sections changed; "Another one" asks for a new motto
+  reviews only the projects whose monthly sections changed; "Another motto" asks for a new motto
   alone. Each achievement, chapter and foundation shows the projects it belongs to (in copied
   Markdown too), each item's month opens the monthly report at that project, and Copy as Markdown
   copies the whole review. The yearly prompt can be edited in Settings → Prompts. On the command

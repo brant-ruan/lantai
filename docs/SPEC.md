@@ -1348,12 +1348,14 @@ read as its chapters.
    (upright in Chinese, turned to read top to bottom in English, as books are), standing on a
    heavy rule; how many there are, large, at the shelf's end; the descriptions below in the
    same order, each with its spine's colour.
-10. **Colophon:** the closing paragraph and, beside it, the motto set large (vertically in
-    Chinese), with "Another one" (narrative); without a narrative, the year's numbers in one
-    sentence. Lantai themes add the seal; other themes an accent mark. At the foot, under a
-    fine rule, a colophon line as a book's last page has: the year, how many monthly reports
-    the review was written from, by which model, and "Back to the start", which returns to the
-    cover.
+10. **Colophon:** the closing paragraph and the motto set large (vertically in Chinese) as one
+    group in the middle of the page, bottom-aligned so the paragraph's last line meets the
+    motto's last character (narrative); without a narrative, the year's numbers in one
+    sentence. Lantai themes set the seal at the motto's foot, as on calligraphy; other themes
+    an accent mark over the paragraph. At the foot, under a fine rule, a colophon line as a
+    book's last page has: the year, how many monthly reports the review was written from, by
+    which model, and at its end two quiet actions, "Another motto" and "Back to the start"
+    (which returns to the cover).
 
 Without the narrative, cards 3, 7, 8 and 9 are placeholders that offer to generate it, the
 cover has no headline, and one card listing every project's numbers stands in place of the

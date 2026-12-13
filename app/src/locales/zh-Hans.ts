@@ -900,7 +900,7 @@ export const zhHans = {
     otherProjects: "其他项目",
     closing: "结语",
     motto: "寄语",
-    anotherMotto: "换一句",
+    anotherMotto: "换一句格言",
     openMonth: (months: string) => `打开月报（${months}）`,
     keyProject: "重点项目",
     chapters: "篇章",

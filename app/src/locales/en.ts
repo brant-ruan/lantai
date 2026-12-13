@@ -944,7 +944,7 @@ export const en = {
     otherProjects: "Other projects",
     closing: "Closing",
     motto: "Motto",
-    anotherMotto: "Another one",
+    anotherMotto: "Another motto",
     openMonth: (months: string) => `Open the monthly report (${months})`,
     keyProject: "Key project",
     chapters: "Chapters",

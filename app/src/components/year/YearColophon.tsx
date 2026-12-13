@@ -1,7 +1,8 @@
-// The year in review's last card, set like a book's colophon: the closing paragraph with the
-// motto beside it (vertical when it is Chinese), or without a narrative the year's numbers in
-// one sentence; the seal in the Lantai themes, an accent mark in others; and at the foot the
-// year, what the review was written from and by which model, and "Back to the start".
+// The year in review's last card, set like a book's colophon: the closing paragraph and the
+// motto as one group, bottom-aligned (the motto vertical when it is Chinese, the seal at its
+// foot in the Lantai themes, an accent mark over the paragraph in others), or without a
+// narrative the year's numbers in one sentence; at the foot the year, what the review was
+// written from and by which model, "Another motto" and "Back to the start".
 
 import type { CSSProperties } from "react";
 import { useLanguage } from "../../i18n";
@@ -28,13 +29,16 @@ export function ColophonCard({
 }) {
   const ty = useLanguage().t.year;
   const motto = narrative?.motto ?? "";
+  const seal = (
+    <div className="year-seal" aria-hidden>
+      {sexagenaryName(y.year, ty.stems, ty.branches)}
+    </div>
+  );
   return (
     <YearCard {...place} tone="lightest" label={ty.closing} wide className="year-colophon">
       <div className="year-colophon-body">
         <div className="year-colophon-text">
-          <div className="year-seal" aria-hidden>
-            {sexagenaryName(y.year, ty.stems, ty.branches)}
-          </div>
+          {!motto && seal}
           <div className="year-closing-mark" aria-hidden />
           {narrative?.closing ? (
             <p className="year-closing-paragraph">{narrative.closing}</p>
@@ -48,14 +52,8 @@ export function ColophonCard({
             style={{ "--motto-chars": longestClause(motto) } as CSSProperties}
           >
             <blockquote>{motto}</blockquote>
-            <button
-              type="button"
-              className="btn btn-ghost btn-xs year-motto-again"
-              onClick={onAnotherMotto}
-              disabled={busy}
-            >
-              {ty.anotherMotto}
-            </button>
+            {/* The seal at the motto's foot, as on calligraphy. */}
+            {seal}
           </figure>
         )}
       </div>
@@ -63,7 +61,14 @@ export function ColophonCard({
         <span className="year-colophon-year">{y.year}</span>
         {written && <span>{ty.colophonFrom(written.monthsRead)}</span>}
         {written?.engine && <span>{written.engine}</span>}
-        <BackToStart onClick={onBackToStart} />
+        <span className="year-colophon-actions">
+          {motto && (
+            <button type="button" className="year-colophon-action" onClick={onAnotherMotto} disabled={busy}>
+              {ty.anotherMotto}
+            </button>
+          )}
+          <BackToStart onClick={onBackToStart} />
+        </span>
       </footer>
     </YearCard>
   );
