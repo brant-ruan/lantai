@@ -221,7 +221,7 @@
     card("Foundations", "light", "dm-y-archive",
       '<div class="dm-y-shelf"><div class="dm-y-books">' + T.foundations.map(function (f, i) {
         return '<div class="dm-y-spine" style="height:' + SPINE_HEIGHTS[i % SPINE_HEIGHTS.length] + "%;background:" + colour(f.p) + '"><b>' + esc(f.name) + "</b><small>" + esc(nameOf(f.p)) + "</small></div>";
-      }).join("") + '</div><div class="dm-y-archive-count"><b>' + T.foundations.length + "</b><span>foundations carried into next year</span></div></div>" +
+      }).join("") + '</div><div class="dm-y-archive-count"><b>' + T.foundations.length + "</b><span>foundations laid this year</span></div></div>" +
       '<ol class="dm-y-notes" style="grid-template-columns:repeat(' + T.foundations.length + ',1fr)">' + T.foundations.map(function (f) {
         return "<li><div class=\"dm-y-item-head\"><span class=\"dm-y-tag\">" + swatch(f.p) + esc(f.name) + "</span></div><p>" + esc(f.t) + '</p><span class="dm-y-muted">' + esc(nameOf(f.p)) + "</span></li>";
       }).join("") + "</ol>");
