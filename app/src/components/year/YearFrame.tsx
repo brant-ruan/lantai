@@ -36,7 +36,6 @@ export function YearCard(props: CardPlace & {
   return (
     <section
       className={`year-card year-card--${props.tone} ${props.seen ? "is-seen" : ""} ${props.className ?? ""}`}
-      data-card={props.index}
     >
       <header className="year-head">
         <span className="year-head-num">{String(props.index + 1).padStart(2, "0")}</span>

@@ -132,8 +132,8 @@ Kept working after the report was written? **Update** rewrites only the projects
 </td>
 <td valign="top">
 
-### Daily to quarterly
-Weekly reports cluster each project's week into a few threads of work; monthly reports build on the weekly ones, and quarterly reports on the monthly ones. The project view rolls any project up by day, week, month or quarter, notes included.
+### Daily to a year in review
+Weekly reports cluster each project's week into a few threads of work; monthly reports build on the weekly ones, and quarterly reports on the monthly ones. At the year's end, the year in review sets the year out as one volume: the year in numbers, then its chapters and a portrait of each key project, written from the monthly reports. The project view rolls any project up by day, week, month or quarter, notes included.
 
 </td>
 </tr>
