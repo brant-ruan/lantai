@@ -60,6 +60,9 @@ describe("sexagenaryName", () => {
     expect(sexagenaryName(1984, stems, branches)).toBe("Aa");
     expect(sexagenaryName(2043, stems, branches)).toBe("Jl");
   });
+  it("has no name in a language without the cycle", () => {
+    expect(sexagenaryName(2026, "", "")).toBeNull();
+  });
 });
 
 describe("noticeYear", () => {

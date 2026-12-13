@@ -853,16 +853,17 @@ export const en = {
   year: {
     title: "Year in Review",
     close: "Close the year in review",
+    cardsNav: "Cards",
     yearLabel: "Year",
     loading: "Loading\u2026",
     empty: "No activity recorded yet. Run Scan to load sessions.",
-    folio: (i: number, n: number) => `${i} / ${n}`,
     coverTitle: "Year in review",
     dataSince: (date: string) => `Data since ${date}`,
     asOf: (date: string) => `as of ${date}`,
-    // The ten heavenly stems and twelve earthly branches, for the Lantai themes' seal.
-    stems: "甲乙丙丁戊己庚辛壬癸",
-    branches: "子丑寅卯辰巳午未申酉戌亥",
+    // The ten heavenly stems and twelve earthly branches for the seal with the year's name.
+    // Empty: an English page stamps no seal.
+    stems: "",
+    branches: "",
     activeDaysCount: (n: number) => plural(n, "active day", "active days"),
     weight: "The weight of the year",
     hoursUnit: "h",

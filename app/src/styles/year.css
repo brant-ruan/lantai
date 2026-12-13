@@ -116,6 +116,87 @@
 .year-bar > span:first-child { flex: 1; }
 .year-bar-error { color: var(--err); }
 
+/* The scroller and the dots beside it. */
+.year-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+/* One dot per card at the right edge, on a small solid capsule so it reads on deep and light
+   cards alike; the current card's dot is longer and in the accent. A dot's card name shows to
+   its left on hover. */
+.year-dots {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  transform: translateY(-50%);
+}
+.year-dot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.year-dot::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+  transition: height 300ms var(--yr-ease), background-color 300ms var(--yr-ease);
+}
+.year-dot:hover::before {
+  background: var(--text);
+}
+.year-dot.is-current::before {
+  height: 12px;
+  background: var(--accent);
+}
+.year-dot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: var(--r-pill);
+}
+.year-dot-label {
+  position: absolute;
+  right: calc(100% + 12px);
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-4);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+.year-dot:hover .year-dot-label,
+.year-dot:focus-visible .year-dot-label {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .year-dot::before {
+    transition: none;
+  }
+}
 .year-scroll {
   flex: 1;
   min-height: 0;
@@ -132,8 +213,8 @@
 
 /* ---- Cards ---- */
 
-/* Every card is one screen: a running head at the top, the content from one fixed top, and a
-   folio. Wide cards fill the editorial width and push their foot (the cover's print, the
+/* Every card is one screen: a running head at the top and the content from one fixed top. Wide
+   cards fill the editorial width and push their foot (the cover's print, the
    weight's balance) to the bottom; the others keep a reading width. */
 .year-card {
   --c-bg: var(--yr-deep);
@@ -230,15 +311,6 @@
   letter-spacing: 0.06em;
   color: var(--c-muted);
 }
-.year-folio {
-  position: absolute;
-  right: var(--pad-x);
-  bottom: clamp(18px, 4vh, 32px);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  font-variant-numeric: tabular-nums;
-  color: var(--c-muted);
-}
 .year-muted {
   color: var(--c-muted);
   font-size: 13px;
@@ -317,12 +389,8 @@
   letter-spacing: 0.06em;
   color: var(--c-muted);
 }
+/* The year's sexagenary name stamped in cinnabar, in every theme (a Chinese page only). */
 .year-seal {
-  display: none;
-}
-/* The Lantai themes stamp the year's sexagenary name in cinnabar. */
-:root[data-theme="lantai-paper"] .year-seal,
-:root[data-theme="lantai-ink"] .year-seal {
   display: flex;
   flex: none;
   align-items: center;
@@ -1297,11 +1365,6 @@ button.year-when:hover {
   width: 40px;
   height: 3px;
   background: var(--c-accent);
-}
-/* The Lantai themes have the seal instead of the mark. */
-:root[data-theme="lantai-paper"] .year-closing-mark,
-:root[data-theme="lantai-ink"] .year-closing-mark {
-  display: none;
 }
 .year-closing-paragraph {
   margin: 0;

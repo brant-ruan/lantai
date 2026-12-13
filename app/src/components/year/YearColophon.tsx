@@ -7,7 +7,7 @@
 import type { CSSProperties } from "react";
 import { useLanguage } from "../../i18n";
 import type { YearNarrative, YearStats } from "../../types";
-import { BackToStart, YearCard, type CardPlace } from "./YearFrame";
+import { BackToStart, YearCard, YearSeal, type CardPlace } from "./YearFrame";
 import { Orchid } from "./YearOrchid";
 import { closingNumbers, longestClause, setsVertically, sexagenaryName } from "./yearLayout";
 
@@ -30,18 +30,15 @@ export function ColophonCard({
 }) {
   const ty = useLanguage().t.year;
   const motto = narrative?.motto ?? "";
-  const seal = (
-    <div className="year-seal" aria-hidden>
-      {sexagenaryName(y.year, ty.stems, ty.branches)}
-    </div>
-  );
+  const hasSeal = sexagenaryName(y.year, ty.stems, ty.branches) !== null;
+  const seal = <YearSeal year={y.year} />;
   return (
     <YearCard {...place} tone="lightest" label={ty.closing} wide className="year-colophon">
       <div className="year-colophon-body">
         <div className="year-colophon-text">
           <Orchid className="year-orchid" />
           {!motto && seal}
-          <div className="year-closing-mark" aria-hidden />
+          {!hasSeal && <div className="year-closing-mark" aria-hidden />}
           {narrative?.closing ? (
             <p className="year-closing-paragraph">{narrative.closing}</p>
           ) : (

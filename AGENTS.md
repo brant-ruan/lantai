@@ -280,9 +280,9 @@ What the code does not make obvious. The design behind each is in the spec.
   theme variables chosen with `light-dark()`, so a new theme needs nothing for it. Two WebKit
   traps, both invisible in Chrome: IntersectionObserver with the scroll box as root stops firing
   after scrolling (the current card is read from `scrollTop`), and a fading card loses parts of
-  its paint when its layer is dropped (hence `will-change`). The sexagenary
-  stems and branches for the Lantai themes' seal are in the locale files (the only source files
-  allowed Chinese).
+  its paint when its layer is dropped (hence `will-change`). The seal with the
+  year's sexagenary name shows in every theme when the interface locale has stems and branches
+  (Chinese does, English leaves them empty); `YearSeal` in `YearFrame.tsx`.
   - The narrative is `aj_report::yearly` (a `yearly` report, no schema change): `inputs` reads
     the months' sections through `layered::sections`, `checks` parses both steps' JSON and holds
     the draft to levels, limits and anchors, `narrative` writes the Markdown and reads it back

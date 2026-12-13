@@ -7,4 +7,4 @@ The year in review is read at the end of the year, one card per screen: it shoul
 - **Chapters**: the year as 2 to 4 movements rather than twelve entries: each a span of months with a short name and one or two sentences on what it achieved
 - **Foundations**: 1 to 3 things built this year that the next can rely on, chosen from the candidates: a short name and one sentence on what it lets the next year do
 - **Closing**: one paragraph of 2 to 4 sentences on what the year amounted to: its shape, where the time went and what now stands that did not before
-- **Motto**: one sentence for the year
+- **Motto**: the year's epigraph, a line of verse carried by one concrete image
