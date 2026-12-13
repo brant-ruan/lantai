@@ -194,7 +194,11 @@ button.status-badge:hover { background: var(--surface-alt); }
   border: 1px solid var(--border);
   border-radius: var(--r-10);
   padding: calc(var(--pad-panel) + 2px) calc(var(--pad-panel) + 6px);
+  scroll-margin-top: 12px;
+  transition: border-color 600ms ease;
 }
+/* Opened from the year in review at this project (components/report/sectionFocus.ts). */
+.report-section-card.is-focused { border-color: var(--accent); }
 
 .report-section-head {
   display: flex;

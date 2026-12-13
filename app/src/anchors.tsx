@@ -607,7 +607,7 @@ export function MarkdownReport({
         {beforeSections}
         {sections.map((sec) =>
           sec.heading ? (
-            <section key={sec.key} className="report-section-card">
+            <section key={sec.key} className="report-section-card" data-section={sec.heading}>
               <div className="report-section-head">
                 <span
                   className={`section-accent-bar ${

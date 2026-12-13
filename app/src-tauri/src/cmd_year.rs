@@ -17,6 +17,8 @@ pub struct YearsDto {
     pub years: Vec<i32>,
     /// The year the page opens on.
     pub default_year: i32,
+    /// Each year's review status, in the order of `years`.
+    pub narratives: Vec<aj_report::yearly::ReviewStatus>,
 }
 
 #[derive(Serialize)]
@@ -167,9 +169,11 @@ pub fn list_years(state: tauri::State<'_, AppState>) -> CmdResult<YearsDto> {
     let today = local_date(Utc::now(), &Local, state.core_config()?.day_boundary_hour);
     let years = years_offered(&store.stats_active_dates(false)?);
     let default_year = default_year(today, &years);
+    let narratives = crate::cmd_yearly::statuses(&store, &years)?;
     Ok(YearsDto {
         years,
         default_year,
+        narratives,
     })
 }
 

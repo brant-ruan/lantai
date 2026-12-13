@@ -22,6 +22,7 @@ mod cmd_self_stats;
 mod cmd_stats;
 mod cmd_update;
 mod cmd_year;
+mod cmd_yearly;
 mod error;
 mod menu;
 mod pickers;
@@ -175,6 +176,9 @@ pub fn run() {
             cmd_stats::get_stats,
             cmd_year::list_years,
             cmd_year::get_year_stats,
+            cmd_yearly::get_year_narrative,
+            cmd_yearly::generate_year_narrative,
+            cmd_yearly::another_year_motto,
             menu::set_year_card_keys,
             cmd_human::human_create,
             cmd_human::human_delete,

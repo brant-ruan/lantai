@@ -44,9 +44,8 @@ What Lantai does today, what comes next, and what was set aside. The design of w
 Designed in [SPEC.md](SPEC.md#year-in-review). In two phases:
 
 1. **The year in numbers:** done (`YearStats`, the page, the entries, `aj year`).
-2. **The narrative:** `aj-report/src/yearly/` (the two steps, `yearly_project`, `yearly_rules`
-   and the yearly prompts in every report language), month anchors, staleness, Update,
-   Regenerate and Another motto, the narrative cards, `aj report yearly`, export.
+2. **The narrative:** done (`aj-report/src/yearly/`, month anchors, the narrative cards,
+   `aj report yearly`). Exporting it to a file (Copy as Markdown exists) is left for later.
 
 Then, needing the owner's decision because it adds a table (a schema change): let the user
 override a project's level (key, other, not mentioned) from its card, stored per year and project

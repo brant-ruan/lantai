@@ -1,12 +1,22 @@
-// The year in review page: a header with the year selector, then one card per screen with
-// scroll snapping. It fills the workspace without the sidebar. While it is open, View > Next
-// Card / Previous Card are enabled and arrive through `cardStepRef`.
+// The year in review page: a header with the year selector and the narrative's actions, then
+// one card per screen with scroll snapping. It fills the workspace without the sidebar. While
+// it is open, View > Next Card / Previous Card are enabled and arrive through `cardStepRef`.
 
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MutableRefObject,
+  type ReactNode,
+} from "react";
 import { api } from "../../api";
+import { DropdownMenu } from "../DropdownMenu";
 import { prefersReducedMotion } from "../../hooks/useCountUp";
-import { useLanguage } from "../../i18n";
-import type { YearStats, YearsResponse } from "../../types";
+import type { YearJob } from "../../hooks/useYearView";
+import { formatMonthDay, useLanguage } from "../../i18n";
+import type { YearNarrativeState, YearStats, YearsResponse } from "../../types";
 import {
   AgentsCard,
   ClosingCard,
@@ -15,38 +25,113 @@ import {
   PlaceholderCard,
   ProjectsCard,
 } from "./YearCards";
+import {
+  AchievementsCard,
+  ChronicleCard,
+  FoundationsCard,
+  KeyProjectCard,
+  NarrativeClosingCard,
+  OtherProjectsCard,
+  type OpenAnchor,
+} from "./YearNarrative";
 import { RhythmCard } from "./YearRhythm";
 
 interface YearViewProps {
   years: YearsResponse | null;
   year: number | null;
   data: YearStats | null;
+  narrative: YearNarrativeState | null;
   loading: boolean;
+  job: YearJob | null;
+  error: string | null;
   onSelectYear: (year: number) => void;
   onOpenDay: (date: string) => void;
+  onOpenAnchor: OpenAnchor;
+  onGenerate: (update: boolean) => void;
+  onAnotherMotto: () => void;
+  onStop: () => void;
   onClose: () => void;
   /** Set by the page: moves one card forward (1) or back (-1). */
   cardStepRef: MutableRefObject<((step: 1 | -1) => void) | null>;
 }
 
-const CARD_COUNT = 9;
+type Pending = "generate" | "update" | "regenerate" | null;
 
 export function YearView(props: YearViewProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const ty = t.year;
   const scrollRef = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState<Set<number>>(() => new Set());
+  const [pending, setPending] = useState<Pending>(null);
+  const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
 
   useEffect(() => {
     void api.setYearCardKeys(true).catch(() => {});
     return () => void api.setYearCardKeys(false).catch(() => {});
   }, []);
 
+  const data = props.data;
+  const story = props.narrative?.narrative ?? null;
+  const busy = props.job !== null;
+  const running = props.job !== null && props.job.year === props.year;
+
+  // The cards, in order (docs/SPEC.md, "The page"). Key projects get a card each.
+  const cards: Array<(place: { index: number; total: number; seen: boolean }) => ReactNode> = [];
+  if (data && data.activeDays > 0) {
+    const keyProjects = story?.projects.filter((p) => p.key) ?? [];
+    const others = story?.projects.filter((p) => !p.key) ?? [];
+    cards.push((p) => <CoverCard y={data} {...p} />);
+    cards.push((p) => <OverviewCard y={data} {...p} />);
+    cards.push((p) =>
+      story && story.achievements.length > 0 ? (
+        <AchievementsCard items={story.achievements} onOpen={props.onOpenAnchor} {...p} />
+      ) : (
+        <PlaceholderCard {...p} tone="deep" label={ty.achievements} hint={ty.achievementsHint} />
+      ),
+    );
+    cards.push((p) => <RhythmCard y={data} {...p} onOpenDay={props.onOpenDay} />);
+    cards.push((p) => <AgentsCard y={data} {...p} />);
+    cards.push((p) =>
+      story && story.chronicle.length > 0 ? (
+        <ChronicleCard narrative={story} onOpen={props.onOpenAnchor} {...p} />
+      ) : (
+        <PlaceholderCard {...p} tone="light" label={ty.chronicle} hint={ty.chronicleHint} />
+      ),
+    );
+    if (keyProjects.length > 0) {
+      for (const block of keyProjects) {
+        cards.push((p) => <KeyProjectCard block={block} onOpen={props.onOpenAnchor} {...p} />);
+      }
+    } else {
+      cards.push((p) => <ProjectsCard y={data} {...p} />);
+    }
+    if (others.length > 0) {
+      cards.push((p) => <OtherProjectsCard blocks={others} onOpen={props.onOpenAnchor} {...p} />);
+    }
+    if (!story) {
+      cards.push((p) => (
+        <PlaceholderCard {...p} tone="light" label={ty.foundations} hint={ty.foundationsHint} />
+      ));
+    } else if (story.foundations.length > 0) {
+      cards.push((p) => <FoundationsCard foundations={story.foundations} {...p} />);
+    }
+    cards.push((p) =>
+      story && (story.closing || story.motto) ? (
+        <NarrativeClosingCard narrative={story} busy={busy} onAnotherMotto={props.onAnotherMotto} {...p} />
+      ) : (
+        <ClosingCard y={data} {...p} />
+      ),
+    );
+  }
+  const total = cards.length;
+  const totalRef = useRef(total);
+  totalRef.current = total;
+
   const step = useCallback((delta: 1 | -1) => {
     const el = scrollRef.current;
     if (!el) return;
     const current = Math.round(el.scrollTop / el.clientHeight);
-    const next = Math.max(0, Math.min(CARD_COUNT - 1, current + delta));
+    const next = Math.max(0, Math.min(totalRef.current - 1, current + delta));
     el.scrollTo({
       top: next * el.clientHeight,
       behavior: prefersReducedMotion() ? "auto" : "smooth",
@@ -59,7 +144,6 @@ export function YearView(props: YearViewProps) {
   // Read from the scroll position: IntersectionObserver with this root does not fire after
   // scrolling in WebKit. A refresh of the same year keeps the place; another year starts from
   // the cover.
-  const data = props.data;
   const shownYear = data && data.activeDays > 0 ? data.year : null;
   const markCurrent = useCallback(() => {
     const el = scrollRef.current;
@@ -73,10 +157,100 @@ export function YearView(props: YearViewProps) {
     root.scrollTop = 0;
     setSeen(new Set([0]));
   }, [shownYear]);
+  useEffect(() => {
+    setPending(null);
+  }, [props.year]);
 
   const offered = props.years?.years ?? [];
-  const card = (i: number) => ({ index: i, total: CARD_COUNT, seen: seen.has(i) });
+  const statusOf = (i: number) => props.years?.narratives[i] ?? "notGenerated";
+  const n = props.narrative;
+  const status = n?.status ?? "notGenerated";
 
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(n?.copyMarkdown ?? "");
+      setCopied("copied");
+    } catch {
+      setCopied("failed");
+    }
+    window.setTimeout(() => setCopied("idle"), 1500);
+  };
+
+  const requests =
+    pending === "update" ? (n?.updateRequests ?? 0) : (n?.generateRequests ?? 0);
+  const start = () => {
+    if (pending) props.onGenerate(pending === "update");
+    setPending(null);
+  };
+
+  const meta = () => {
+    if (running) return <span className="year-meta">{props.job?.progress || ty.loading}</span>;
+    if (!n || n.status === "notGenerated") return null;
+    const date = n.createdAt ? formatMonthDay(lang, n.createdAt.slice(0, 10)) : "";
+    return (
+      <span className="year-meta" title={n.status === "stale" ? ty.staleNote : undefined}>
+        {ty.writtenBy(n.engine ?? "?", date, n.monthsRead)}
+        {n.status === "stale" && <span className="year-meta-stale"> · {ty.status.stale}</span>}
+      </span>
+    );
+  };
+
+  const canGenerate = (n?.generateRequests ?? 0) > 0;
+  const actions = () => {
+    if (running) {
+      return (
+        <button type="button" className="btn btn-ghost btn-sm" onClick={props.onStop}>
+          {ty.stop}
+        </button>
+      );
+    }
+    return (
+      <>
+        {n?.copyMarkdown && (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void copy()}>
+            {copied === "copied" ? ty.copied : copied === "failed" ? ty.copyFailed : ty.copy}
+          </button>
+        )}
+        {status === "notGenerated" ? (
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={busy || !canGenerate}
+            onClick={() => setPending("generate")}
+          >
+            {ty.generate}
+          </button>
+        ) : (
+          <span className="year-split">
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={busy || status !== "stale" || n?.updateRequests == null}
+              onClick={() => setPending("update")}
+            >
+              {ty.update}
+            </button>
+            <DropdownMenu label="" tip={ty.moreActions} disabled={busy || !canGenerate}>
+              {(close) => (
+                <button
+                  type="button"
+                  className="dropdown-item"
+                  onClick={() => {
+                    close();
+                    setPending("regenerate");
+                  }}
+                >
+                  {ty.regenerate}
+                </button>
+              )}
+            </DropdownMenu>
+          </span>
+        )}
+      </>
+    );
+  };
+
+  const unreported = n?.unreportedMonths ?? [];
   return (
     <section className="year-page">
       <header className="year-header">
@@ -85,37 +259,55 @@ export function YearView(props: YearViewProps) {
         </button>
         <h1 className="year-header-title">{ty.title}</h1>
         <div className="year-selector" role="tablist" aria-label={ty.yearLabel}>
-          {offered.map((y) => (
+          {offered.map((y, i) => (
             <button
               key={y}
               type="button"
               role="tab"
               aria-selected={y === props.year}
-              className={y === props.year ? "active" : ""}
+              className={`${y === props.year ? "active" : ""} is-${statusOf(i)}`}
+              title={ty.status[statusOf(i)]}
               onClick={() => props.onSelectYear(y)}
             >
               {y}
+              <span className="year-status-dot" aria-hidden />
             </button>
           ))}
         </div>
-        {props.loading && <span className="year-loading">{ty.loading}</span>}
+        {props.loading && !running && <span className="year-loading">{ty.loading}</span>}
+        <div className="year-header-actions">
+          {meta()}
+          {data && data.activeDays > 0 && actions()}
+        </div>
       </header>
+      {(pending || props.error || (!running && n && !canGenerate && status === "notGenerated")) && (
+        <div className="year-bar" role="status">
+          {pending ? (
+            <>
+              <span>
+                {pending === "update" ? ty.confirmUpdate(requests) : ty.confirmGenerate(requests)}
+                {unreported.length > 0 && ` ${ty.unreported(unreported.join(", "))}`}
+              </span>
+              <button type="button" className="btn btn-primary btn-sm" onClick={start}>
+                {ty.start}
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPending(null)}>
+                {ty.cancel}
+              </button>
+            </>
+          ) : props.error ? (
+            <span className="year-bar-error">{props.error}</span>
+          ) : (
+            <span>{ty.noMonthly}</span>
+          )}
+        </div>
+      )}
       <div className="year-scroll" ref={scrollRef} onScroll={markCurrent}>
-        {data && data.activeDays > 0 ? (
-          <>
-            <CoverCard y={data} {...card(0)} />
-            <OverviewCard y={data} {...card(1)} />
-            <PlaceholderCard {...card(2)} tone="deep" label={ty.achievements} hint={ty.achievementsHint} />
-            <RhythmCard y={data} {...card(3)} onOpenDay={props.onOpenDay} />
-            <AgentsCard y={data} {...card(4)} />
-            <PlaceholderCard {...card(5)} tone="light" label={ty.chronicle} hint={ty.chronicleHint} />
-            <ProjectsCard y={data} {...card(6)} />
-            <PlaceholderCard {...card(7)} tone="light" label={ty.foundations} hint={ty.foundationsHint} />
-            <ClosingCard y={data} {...card(8)} />
-          </>
-        ) : (
-          !props.loading && <div className="empty-state">{ty.empty}</div>
-        )}
+        {total > 0
+          ? cards.map((render, index) => (
+              <Fragment key={index}>{render({ index, total, seen: seen.has(index) })}</Fragment>
+            ))
+          : !props.loading && <div className="empty-state">{ty.empty}</div>}
       </div>
     </section>
   );

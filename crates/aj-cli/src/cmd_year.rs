@@ -9,6 +9,14 @@ use crate::app::App;
 
 pub(crate) fn cmd_year(app: &App, year: Option<i32>) -> Result<()> {
     let today = local_date(Utc::now(), &Local, app.cfg.day_boundary_hour);
+    let year = resolve_year(app, year)?;
+    print_year(&load_year_stats(&app.store, year, today, &Local)?);
+    Ok(())
+}
+
+/// The year given, or the year the review opens on; an error names the years with activity.
+pub(crate) fn resolve_year(app: &App, year: Option<i32>) -> Result<i32> {
+    let today = local_date(Utc::now(), &Local, app.cfg.day_boundary_hour);
     let offered = years_offered(&app.store.stats_active_dates(false)?);
     let year = year.unwrap_or_else(|| default_year(today, &offered));
     if !offered.contains(&year) {
@@ -22,8 +30,7 @@ pub(crate) fn cmd_year(app: &App, year: Option<i32>) -> Result<()> {
             }
         );
     }
-    print_year(&load_year_stats(&app.store, year, today, &Local)?);
-    Ok(())
+    Ok(year)
 }
 
 fn hours(minutes: i64) -> String {

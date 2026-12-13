@@ -39,6 +39,10 @@ pub fn report_title(kind: &str, period_key: &str, lang: &Language) -> String {
             Ok(q) => q.title(),
             Err(_) => format!("# {period_key}"),
         },
+        "yearly" => match crate::period::Year::parse(period_key) {
+            Ok(y) => lang.yearly().title(y.number()),
+            Err(_) => format!("# {period_key}"),
+        },
         _ => format!("# {period_key}"),
     }
 }

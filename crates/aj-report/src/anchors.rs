@@ -1,4 +1,5 @@
-//! Source anchors: `[#S12]` (a slice) and `[#S12.T5]` (a turn inside a slice).
+//! Source anchors: `[#S12]` (a slice) and `[#S12.T5]` (a turn inside a slice), and in a year in
+//! review `[#M2026-04.P3]` (project 3's section of the April 2026 monthly report).
 //!
 //! Anchors written by the model are not trusted; they are verified against the set of IDs in this request's input.
 
@@ -108,9 +109,110 @@ pub fn strip(markdown: &str) -> String {
     canonical_re().replace_all(markdown, "").into_owned()
 }
 
+/// A project's section in a monthly report: month key (`2026-04`) and project ID.
+pub type MonthAnchor = (String, i64);
+
+/// A canonical month anchor as stored: `[#M2026-04.P3]`, with its leading space.
+fn month_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r" ?\[#M(\d{4}-\d{2})\.P(\d+)\]").expect("month anchor regex"))
+}
+
+/// The canonical form of a month anchor: `[#M2026-04.P3]`.
+pub fn month_anchor((month, project): &MonthAnchor) -> String {
+    format!("[#M{month}.P{project}]")
+}
+
+/// A month anchor as a model writes it: `M2026-04.P3`, with or without `[#` and `]`, and
+/// with a single-digit month. `None` when it is not one.
+pub fn parse_month_anchor(text: &str) -> Option<MonthAnchor> {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let re = RE.get_or_init(|| {
+        Regex::new(r"^\[?#?M(\d{4})-(\d{1,2})\.P(\d+)\]?$").expect("month anchor regex")
+    });
+    let c = re.captures(text.trim())?;
+    let month: u32 = c[2].parse().ok()?;
+    if !(1..=12).contains(&month) {
+        return None;
+    }
+    Some((format!("{}-{month:02}", &c[1]), c[3].parse().ok()?))
+}
+
+/// The month anchors a stored text cites, in order of appearance.
+pub fn month_references(text: &str) -> Vec<MonthAnchor> {
+    month_re()
+        .captures_iter(text)
+        .filter_map(|c| Some((c[1].to_string(), c[2].parse().ok()?)))
+        .collect()
+}
+
+/// The text with every month anchor removed.
+pub fn strip_months(text: &str) -> String {
+    month_re().replace_all(text, "").into_owned()
+}
+
+/// The text with month anchors turned into plain month references for reading outside
+/// Lantai: `[#M2026-04.P3] [#M2026-04.P5]` becomes `[2026-04]`.
+pub fn months_as_references(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut last = 0;
+    let mut previous: Option<(usize, String)> = None;
+    for c in month_re().captures_iter(text) {
+        let m = c.get(0).expect("whole match");
+        let between = &text[last..m.start()];
+        let month = c[1].to_string();
+        let repeat = between.trim().is_empty()
+            && previous
+                .as_ref()
+                .is_some_and(|(end, p)| *end == last && *p == month);
+        if repeat {
+            // Same month right after the previous reference: drop it with the space between.
+        } else {
+            out.push_str(between);
+            let lead = if m.as_str().starts_with(' ') { " " } else { "" };
+            out.push_str(&format!("{lead}[{month}]"));
+        }
+        last = m.end();
+        previous = Some((last, month));
+    }
+    out.push_str(&text[last..]);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn month_anchors_parse_leniently_and_render_canonically() {
+        assert_eq!(
+            parse_month_anchor("M2026-4.P3"),
+            Some(("2026-04".into(), 3))
+        );
+        assert_eq!(
+            parse_month_anchor("[#M2026-04.P12]"),
+            Some(("2026-04".into(), 12))
+        );
+        assert_eq!(parse_month_anchor("M2026-13.P3"), None);
+        assert_eq!(parse_month_anchor("S12.T5"), None);
+        assert_eq!(month_anchor(&("2026-04".into(), 3)), "[#M2026-04.P3]");
+        let md = "- a (Apr) [#M2026-04.P3] [#M2026-04.P5]\n- b [#M2026-05.P3] [#S12]";
+        assert_eq!(
+            month_references(md),
+            vec![
+                ("2026-04".into(), 3),
+                ("2026-04".into(), 5),
+                ("2026-05".into(), 3)
+            ]
+        );
+        assert_eq!(strip_months(md), "- a (Apr)\n- b [#S12]");
+        assert_eq!(
+            months_as_references(md),
+            "- a (Apr) [2026-04]\n- b [2026-05] [#S12]"
+        );
+        // Slice anchors never take month anchors for theirs.
+        assert!(references(md).iter().all(|(s, _)| *s == 12));
+    }
 
     fn valid() -> HashMap<i64, BTreeSet<i64>> {
         HashMap::from([(12, BTreeSet::from([3, 5, 7]))])

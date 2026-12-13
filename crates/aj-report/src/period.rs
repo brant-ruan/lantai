@@ -119,6 +119,11 @@ impl Month {
         format!("{:04}-{:02}", self.year, self.month)
     }
 
+    /// The month's number, 1 to 12.
+    pub fn number(&self) -> u32 {
+        self.month
+    }
+
     pub fn first_day(&self) -> NaiveDate {
         NaiveDate::from_ymd_opt(self.year, self.month, 1).expect("Month always holds a valid month")
     }
@@ -237,6 +242,50 @@ impl Quarter {
     pub fn title(&self) -> String {
         let [first, _, last] = self.months();
         format!("# {} \u{00b7} {} ~ {}", self.key(), first.key(), last.key())
+    }
+}
+
+/// A calendar year, keyed like `2026`: its twelve months by their key (a month's weeks
+/// follow [`Week::month`], as everywhere else).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Year {
+    year: i32,
+}
+
+impl Year {
+    pub fn new(year: i32) -> Self {
+        Self { year }
+    }
+
+    /// Parse `2026`.
+    pub fn parse(key: &str) -> Result<Self> {
+        let k = key.trim();
+        if k.len() != 4 || !k.bytes().all(|b| b.is_ascii_digit()) {
+            bail!("a year looks like 2026, got {key}");
+        }
+        Ok(Self {
+            year: k
+                .parse()
+                .with_context(|| format!("a year looks like 2026, got {key}"))?,
+        })
+    }
+
+    pub fn key(&self) -> String {
+        format!("{:04}", self.year)
+    }
+
+    pub fn number(&self) -> i32 {
+        self.year
+    }
+
+    /// January to December.
+    pub fn months(&self) -> Vec<Month> {
+        (1..=12)
+            .map(|month| Month {
+                year: self.year,
+                month,
+            })
+            .collect()
     }
 }
 

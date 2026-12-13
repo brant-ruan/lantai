@@ -81,6 +81,14 @@ export const en = {
         return `${p.project}: ${p.ok ? "written" : "failed"}`;
       case "repairingStructure":
         return "Fixing the report structure";
+      case "reviewingProjects":
+        return `Reviewing ${plural(p.count, "project", "projects")} of the year`;
+      case "projectReviewed":
+        return `${p.project}: ${p.ok ? "reviewed" : "failed"}`;
+      case "writingYear":
+        return "Writing the year";
+      case "writingMotto":
+        return "Writing another motto";
     }
   },
 
@@ -516,6 +524,7 @@ export const en = {
     weekly: "Weekly",
     monthly: "Monthly",
     quarterly: "Quarterly",
+    yearly: "Year in review",
   } as Record<string, string>,
 
   prompts: {
@@ -546,6 +555,8 @@ export const en = {
       digest_update: "Folds a session's new turns into its digest",
       project_brief: "Groups a busy project's day into tasks before writing",
       report_rules: "Appended to every report prompt: anchors, sticking to the material",
+      yearly_project: "Reviews one project's year from its monthly reports, for the year in review",
+      yearly_rules: "Appended to the yearly prompt: tone, levels and limits, the motto, anchors",
     } as Record<string, string>,
     otherLanguage: (promptLang: string, reportLang: string) =>
       `This prompt is tuned for ${promptLang}; reports are written in ${reportLang}. Length limits and wording may not fit. The report language is set in Settings > General.`,
@@ -891,6 +902,40 @@ export const en = {
     foundations: "Foundations",
     foundationsHint: "What was built this year that the next can rely on: systems, settled designs, tools and ways of working.",
     notGenerated: "Written by a model from the year's monthly reports; not generated yet.",
+    status: {
+      notGenerated: "Not generated",
+      current: "Generated",
+      stale: "Out of date",
+    } as Record<string, string>,
+    generate: "Generate",
+    update: "Update",
+    regenerate: "Regenerate",
+    moreActions: "More actions",
+    stop: "Stop",
+    start: "Start",
+    cancel: "Cancel",
+    copy: "Copy as Markdown",
+    copied: "Copied",
+    copyFailed: "Copy failed",
+    writtenBy: (model: string, date: string, months: number) =>
+      `Written by ${model} on ${date} from ${plural(months, "monthly report", "monthly reports")}`,
+    staleNote: "The monthly reports changed since; Update reviews the changed projects again.",
+    confirmGenerate: (n: number) =>
+      `About ${plural(n, "request", "requests")} to the model: one for each project with monthly reports, and one for the year.`,
+    confirmUpdate: (n: number) =>
+      `About ${plural(n, "request", "requests")} to the model: one for each changed project, and one for the year.`,
+    unreported: (months: string) =>
+      `No monthly report yet for ${months}. Generate them in the monthly view first for a fuller review.`,
+    noMonthly: "This year has no monthly reports yet. Generate them in the monthly view first.",
+    milestone: "Milestone",
+    memorable: "Memorable",
+    noMonthlyReport: "no monthly report yet",
+    otherProjects: "Other projects",
+    closing: "Closing",
+    motto: "Motto",
+    anotherMotto: "Another one",
+    openMonth: (months: string) => `Open the monthly report (${months})`,
+    keyProject: "Key project",
     closingSentence: (c: { year: number; hours: number; days: number; projects: number; sessions: number }) =>
       `In ${c.year}, ${plural(c.hours, "hour", "hours")} of work over ${plural(c.days, "day", "days")}, across ${plural(c.projects, "project", "projects")} and ${plural(c.sessions, "session", "sessions")}.`,
     staysHere: "Made on your computer; its content stays on this machine.",
