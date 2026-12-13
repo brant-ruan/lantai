@@ -1,6 +1,8 @@
 // The year in review page: a header with the year selector and the narrative's actions, then
 // one card per screen with scroll snapping. It fills the workspace without the sidebar. While
 // it is open, View > Next Card / Previous Card are enabled and arrive through `cardStepRef`.
+// The header's menu opens the version history in place of the cards; Save as image saves the
+// card on screen as a PNG.
 
 import {
   Fragment,
@@ -14,12 +16,15 @@ import {
 } from "react";
 import { api } from "../../api";
 import { isTextInput, modalOpen } from "../../dom";
+import { errorText } from "../../errors";
+import { readItem, storeItem } from "../../storage";
+import { VersionHistory } from "../report/VersionHistory";
 import { DropdownMenu } from "../DropdownMenu";
 import { ProgressRing } from "../ProgressRing";
 import { prefersReducedMotion } from "../../hooks/useCountUp";
 import type { YearJob } from "../../hooks/useYearView";
 import { formatMonthDay, useLanguage } from "../../i18n";
-import type { YearNarrativeState, YearStats, YearsResponse } from "../../types";
+import type { ReportVersion, YearNarrativeState, YearStats, YearsResponse } from "../../types";
 import { ColophonCard } from "./YearColophon";
 import { CoverCard } from "./YearCover";
 import { DayCard } from "./YearDay";
@@ -34,6 +39,13 @@ import {
 } from "./YearNarrative";
 import { cardKeyStep } from "./yearLayout";
 
+/** The folder the last card image was saved to. */
+const IMAGE_DIR_KEY = "lantai.year.imageDir";
+
+/** Resolves once the page has painted the current state (after two animation frames). */
+const nextPaint = () =>
+  new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
 interface YearViewProps {
   years: YearsResponse | null;
   year: number | null;
@@ -47,6 +59,11 @@ interface YearViewProps {
   onOpenAnchor: OpenAnchor;
   onGenerate: (update: boolean) => void;
   onAnotherMotto: () => void;
+  /** The year's versions while its history is open, else null. */
+  versions: ReportVersion[] | null;
+  onOpenHistory: () => void;
+  onCloseHistory: () => void;
+  onRestoreVersion: (versionId: number) => void;
   onStop: () => void;
   onClose: () => void;
   /** Set by the page: moves one card forward (1) or back (-1). */
@@ -63,6 +80,8 @@ export function YearView(props: YearViewProps) {
   const [current, setCurrent] = useState(0);
   const [pending, setPending] = useState<Pending>(null);
   const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
+  const [image, setImage] = useState<"idle" | "saving" | "saved">("idle");
+  const [imageError, setImageError] = useState<string | null>(null);
 
   useEffect(() => {
     void api.setYearCardKeys(true).catch(() => {});
@@ -228,6 +247,40 @@ export function YearView(props: YearViewProps) {
     window.setTimeout(() => setCopied("idle"), 1500);
   };
 
+  // The card on screen as a PNG: the scroller's box is the card (cards snap to fill it); the
+  // dots are hidden while the web view takes the snapshot.
+  const saveImage = async () => {
+    const el = scrollRef.current;
+    if (!el || image === "saving") return;
+    const box = el.getBoundingClientRect();
+    // lantai-2026-03-Dev-兰台-Lantai.png: no spaces or path characters, one dash between parts.
+    const label = (cards[current]?.label ?? "")
+      .replace(/[\s/\\:]+/g, "-")
+      .replace(/-{2,}/g, "-")
+      .replace(/^-|-$/g, "");
+    setImage("saving");
+    setImageError(null);
+    await nextPaint();
+    try {
+      const path = await api.saveYearCardImage({
+        rect: { x: box.left, y: box.top, width: box.width, height: box.height },
+        prompt: ty.saveImagePrompt,
+        fileName: `lantai-${props.year ?? ""}-${String(current + 1).padStart(2, "0")}-${label}.png`,
+        start: readItem(IMAGE_DIR_KEY),
+      });
+      if (path) {
+        storeItem(IMAGE_DIR_KEY, path.slice(0, path.lastIndexOf("/")) || "/");
+        setImage("saved");
+        window.setTimeout(() => setImage("idle"), 1500);
+      } else {
+        setImage("idle");
+      }
+    } catch (e) {
+      setImage("idle");
+      setImageError(errorText(e));
+    }
+  };
+
   const requests =
     pending === "update" ? (n?.updateRequests ?? 0) : (n?.generateRequests ?? 0);
   const start = () => {
@@ -271,6 +324,16 @@ export function YearView(props: YearViewProps) {
     }
     return (
       <>
+        {!props.versions && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            disabled={image === "saving" || total === 0}
+            onClick={() => void saveImage()}
+          >
+            {image === "saving" ? ty.savingImage : image === "saved" ? ty.savedImage : ty.saveImage}
+          </button>
+        )}
         {n?.copyMarkdown && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => void copy()}>
             {copied === "copied" ? ty.copied : copied === "failed" ? ty.copyFailed : ty.copy}
@@ -295,18 +358,32 @@ export function YearView(props: YearViewProps) {
             >
               {ty.update}
             </button>
-            <DropdownMenu label="" tip={ty.moreActions} disabled={busy || !canGenerate}>
+            <DropdownMenu label="" tip={ty.moreActions} disabled={busy}>
               {(close) => (
-                <button
-                  type="button"
-                  className="dropdown-item"
-                  onClick={() => {
-                    close();
-                    setPending("regenerate");
-                  }}
-                >
-                  {ty.regenerate}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="dropdown-item"
+                    disabled={!canGenerate}
+                    onClick={() => {
+                      close();
+                      setPending("regenerate");
+                    }}
+                  >
+                    {ty.regenerate}
+                  </button>
+                  <button
+                    type="button"
+                    className="dropdown-item"
+                    onClick={() => {
+                      close();
+                      if (props.versions) props.onCloseHistory();
+                      else props.onOpenHistory();
+                    }}
+                  >
+                    {ty.versionHistory}
+                  </button>
+                </>
               )}
             </DropdownMenu>
           </span>
@@ -317,7 +394,7 @@ export function YearView(props: YearViewProps) {
 
   const unreported = n?.unreportedMonths ?? [];
   return (
-    <section className="year-page">
+    <section className={`year-page ${image === "saving" ? "is-capturing" : ""}`}>
       <header className="year-header">
         <button type="button" className="btn-icon year-close" onClick={props.onClose} title={ty.close} aria-label={ty.close}>
           ←
@@ -345,7 +422,7 @@ export function YearView(props: YearViewProps) {
           {data && data.activeDays > 0 && actions()}
         </div>
       </header>
-      {(pending || props.error || (!running && n && !canGenerate && status === "notGenerated")) && (
+      {(pending || props.error || imageError || (!running && n && !canGenerate && status === "notGenerated")) && (
         <div className="year-bar" role="status">
           {pending ? (
             <>
@@ -360,14 +437,23 @@ export function YearView(props: YearViewProps) {
                 {ty.cancel}
               </button>
             </>
-          ) : props.error ? (
-            <span className="year-bar-error">{props.error}</span>
+          ) : props.error || imageError ? (
+            <span className="year-bar-error">{props.error ?? imageError}</span>
           ) : (
             <span>{ty.noMonthly}</span>
           )}
         </div>
       )}
-      <div className="year-stage">
+      {props.versions && (
+        <div className="year-history">
+          <VersionHistory
+            versions={props.versions}
+            onBack={props.onCloseHistory}
+            onRestore={props.onRestoreVersion}
+          />
+        </div>
+      )}
+      <div className="year-stage" hidden={props.versions !== null}>
         <div
           className="year-scroll"
           ref={scrollRef}

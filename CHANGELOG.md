@@ -55,7 +55,11 @@ IR 1.0.0 · Schema 15.
   asks for a new motto alone, one that differs from every earlier motto of the year in image,
   opening and (in Chinese) length. Each achievement and chapter shows the projects it
   belongs to (in copied Markdown too), each item's month opens the monthly report at that project,
-  and Copy as Markdown copies the whole review. The yearly prompt can be edited in Settings →
+  and Copy as Markdown copies the whole review. Every generation, Update and motto is kept as a
+  version: Version history (in the menu beside Update) compares two side by side and sets an
+  older one as current, as for the other reports. Save as image saves the card on screen as a
+  PNG (`lantai-2026-03-….png`), at twice the page's pixel size or more, so it stays sharp from a
+  1x display. The yearly prompt can be edited in Settings →
   Prompts. On the command line: `aj report yearly [--year 2026] [--update] [--motto]`, and `aj
   report history --year` / `show --year`.
 - **Year in review: the year in numbers.** View → Year in Review (Cmd+7) opens a page that looks

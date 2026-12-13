@@ -729,6 +729,10 @@ export function App() {
           }}
           onGenerate={year.generate}
           onAnotherMotto={year.anotherMotto}
+          versions={year.versions}
+          onOpenHistory={() => void year.openHistory()}
+          onCloseHistory={year.closeHistory}
+          onRestoreVersion={(id) => void year.restoreVersion(id)}
           onStop={year.stop}
           onClose={() => setViewMode(beforeYearRef.current)}
           cardStepRef={yearCardStepRef}

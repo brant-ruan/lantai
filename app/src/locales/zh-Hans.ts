@@ -886,6 +886,11 @@ export const zhHans = {
     copy: "复制为 Markdown",
     copied: "已复制",
     copyFailed: "复制失败",
+    versionHistory: "版本历史",
+    saveImage: "保存为图片",
+    saveImagePrompt: "把这一页保存为图片",
+    savingImage: "正在保存…",
+    savedImage: "已保存",
     writtenBy: (model: string, date: string, months: number) =>
       `由 ${model} 于 ${date} 根据 ${months} 份月报写成`,
     staleNote: "此后月报有变动；更新会重新回顾有变动的项目。",

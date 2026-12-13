@@ -21,6 +21,7 @@ import type {
   BatchPlan,
   BatchStatusResult,
   ReportState,
+  ReportVersion,
   HumanMove,
   HumanNewPlace,
   HumanScope,
@@ -319,7 +320,7 @@ export const api = {
   setReportsStatus: (reportType: PeriodMode, periodKeys: string[], status: "draft" | "final") =>
     invoke<BatchStatusResult>("set_reports_status", { reportType, periodKeys, status }),
   restoreReportVersion: (params: {
-    reportType: ReportType;
+    reportType: ReportType | "yearly";
     periodKey: string;
     projectId: number | null;
     versionId: number;
@@ -352,6 +353,16 @@ export const api = {
   getYearStats: (year: number) => invoke<YearStats>("get_year_stats", { year }),
   getYearNarrative: (year: number) =>
     invoke<YearNarrativeState>("get_year_narrative", { year }),
+  /** Every version of the year's review, oldest first, in the form Copy as Markdown gives. */
+  getYearVersions: (year: number) => invoke<ReportVersion[]>("get_year_versions", { year }),
+  /** Save the card filling `rect` (CSS pixels of the window) as a PNG through a save dialog;
+   *  the path written, or null when cancelled. */
+  saveYearCardImage: (params: {
+    rect: { x: number; y: number; width: number; height: number };
+    prompt: string;
+    fileName: string;
+    start: string | null;
+  }) => invoke<string | null>("save_year_card_image", params),
   /** Generate (or update) the year's review; the job key is the year. */
   generateYearNarrative: (year: number, update: boolean) =>
     invoke<YearGenerationResult>("generate_year_narrative", { year, update }),

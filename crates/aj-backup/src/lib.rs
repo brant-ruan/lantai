@@ -349,6 +349,61 @@ mod tests {
             .collect()
     }
 
+    /// The archive holds the whole database, so every kind of report comes back with every
+    /// version, the year in review included.
+    #[test]
+    fn every_report_kind_survives_a_round_trip() {
+        const KINDS: [(&str, &str); 5] = [
+            ("daily", "2026-11-16"),
+            ("weekly", "2026-W47"),
+            ("monthly", "2026-11"),
+            ("quarterly", "2026-Q4"),
+            ("yearly", "2026"),
+        ];
+        let root = temp_dir("report-kinds");
+        let dir = root.join("data");
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut store = Store::open(&dir.join("journal.sqlite")).unwrap();
+        for (kind, key) in KINDS {
+            for text in ["first", "second"] {
+                store
+                    .save_report_version(&aj_store::NewReportVersion {
+                        report_type: kind,
+                        period_key: key,
+                        project_id: None,
+                        origin: aj_store::ReportOrigin::Generated,
+                        markdown: &format!("# {kind} {text}"),
+                        engine: None,
+                        input_hash: None,
+                        prompt_id: None,
+                        prompt_name: None,
+                        prompt_snapshot: None,
+                        input_manifest: None,
+                        language: "en",
+                    })
+                    .unwrap();
+            }
+        }
+        drop(store);
+        let now = Utc::now();
+        let archive = root.join("backup.zip");
+        export(&data(&dir), &archive, "0.1.0", now).unwrap();
+        std::fs::remove_file(dir.join("journal.sqlite")).unwrap();
+        Store::open(&dir.join("journal.sqlite")).unwrap();
+        restore(&data(&dir), &archive, now).unwrap();
+
+        let store = Store::open(&dir.join("journal.sqlite")).unwrap();
+        for (kind, key) in KINDS {
+            let versions = store.report_versions(kind, key, None).unwrap();
+            let texts: Vec<&str> = versions.iter().map(|v| v.markdown.as_str()).collect();
+            assert_eq!(
+                texts,
+                [format!("# {kind} first"), format!("# {kind} second")]
+            );
+        }
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
     #[test]
     fn export_then_restore_brings_back_database_and_config() {
         let root = temp_dir("round-trip");

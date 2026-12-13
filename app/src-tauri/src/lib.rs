@@ -29,6 +29,7 @@ mod pickers;
 mod report_dto;
 mod report_jobs;
 mod shell_env;
+mod snapshot;
 mod state;
 
 use state::AppState;
@@ -176,7 +177,9 @@ pub fn run() {
             cmd_stats::get_stats,
             cmd_year::list_years,
             cmd_year::get_year_stats,
+            cmd_year::save_year_card_image,
             cmd_yearly::get_year_narrative,
+            cmd_yearly::get_year_versions,
             cmd_yearly::generate_year_narrative,
             cmd_yearly::another_year_motto,
             menu::set_year_card_keys,
