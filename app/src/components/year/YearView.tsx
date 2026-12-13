@@ -20,15 +20,15 @@ import { prefersReducedMotion } from "../../hooks/useCountUp";
 import type { YearJob } from "../../hooks/useYearView";
 import { formatMonthDay, useLanguage } from "../../i18n";
 import type { YearNarrativeState, YearStats, YearsResponse } from "../../types";
+import { ColophonCard } from "./YearColophon";
 import { CoverCard } from "./YearCover";
 import { DayCard } from "./YearDay";
 import { PlaceholderCard } from "./YearFrame";
 import { MonthsCard } from "./YearMonths";
-import { AgentsCard, ClosingCard, ProjectsCard, WeightCard } from "./YearNumbers";
+import { AgentsCard, ProjectsCard, WeightCard } from "./YearNumbers";
 import {
-  FoundationsCard,
+  ArchiveCard,
   FrontPageCard,
-  NarrativeClosingCard,
   OtherProjectsCard,
   PortraitCard,
   type OpenAnchor,
@@ -120,7 +120,9 @@ export function YearView(props: YearViewProps) {
       cards.push((p) => <ProjectsCard y={data} {...p} />);
     }
     if (others.length > 0) {
-      cards.push((p) => <OtherProjectsCard blocks={others} onOpen={props.onOpenAnchor} {...p} />);
+      cards.push((p) => (
+        <OtherProjectsCard blocks={others} numbers={data.projects} onOpen={props.onOpenAnchor} {...p} />
+      ));
     }
     if (!story) {
       cards.push((p) => (
@@ -128,22 +130,28 @@ export function YearView(props: YearViewProps) {
       ));
     } else if (story.foundations.length > 0) {
       cards.push((p) => (
-        <FoundationsCard foundations={story.foundations} projectNames={projectNames} {...p} />
-      ));
-    }
-    cards.push((p) =>
-      story && (story.closing || story.motto) ? (
-        <NarrativeClosingCard
-          narrative={story}
-          busy={busy}
-          onAnotherMotto={props.onAnotherMotto}
-          onBackToStart={() => toStart()}
+        <ArchiveCard
+          foundations={story.foundations}
+          projectNames={projectNames}
+          top={data.topProjects}
           {...p}
         />
-      ) : (
-        <ClosingCard y={data} onBackToStart={() => toStart()} {...p} />
-      ),
-    );
+      ));
+    }
+    const written = story && props.narrative
+      ? { monthsRead: props.narrative.monthsRead, engine: props.narrative.engine }
+      : null;
+    cards.push((p) => (
+      <ColophonCard
+        y={data}
+        narrative={story}
+        written={written}
+        busy={busy}
+        onAnotherMotto={props.onAnotherMotto}
+        onBackToStart={() => toStart()}
+        {...p}
+      />
+    ));
   }
   const total = cards.length;
   const totalRef = useRef(total);

@@ -1,20 +1,14 @@
 // The year in review's narrative cards: the front page (the lead achievement as a headline,
-// the others in columns), one portrait per key project, the other projects, foundations and
-// the closing with the motto. The chapters are drawn on the months card (`YearMonths.tsx`).
+// the others in columns), one portrait per key project, the other projects as an index and the
+// foundations as books on a shelf. The chapters are drawn on the months card (`YearMonths.tsx`),
+// the closing and motto on the colophon (`YearColophon.tsx`).
 // Each item's time opens the monthly report it cites at its project.
 
 import { monthName, useLanguage } from "../../i18n";
-import type {
-  MonthAnchor,
-  YearFoundation,
-  YearItem,
-  YearNarrative,
-  YearProject,
-  YearProjectBlock,
-} from "../../types";
+import type { MonthAnchor, YearFoundation, YearItem, YearProject, YearProjectBlock } from "../../types";
 import { formatPct } from "../stats/statsFormat";
-import { BackToStart, YearCard, type CardPlace } from "./YearFrame";
-import { citedProjects, portraitParts } from "./yearLayout";
+import { YearCard, type CardPlace } from "./YearFrame";
+import { citedProjects, portraitParts, projectColour, sentenceHours } from "./yearLayout";
 
 /** Opens the monthly report of an anchor at its project. */
 export type OpenAnchor = (anchor: MonthAnchor) => void;
@@ -165,82 +159,90 @@ export function PortraitCard({
   );
 }
 
+/** The remaining projects as an index: name, a dotted leader to hours and month, one line. */
 export function OtherProjectsCard({
   blocks,
+  numbers,
   onOpen,
   ...place
-}: CardPlace & { blocks: YearProjectBlock[]; onOpen: OpenAnchor }) {
+}: CardPlace & { blocks: YearProjectBlock[]; numbers: YearProject[]; onOpen: OpenAnchor }) {
   const ty = useLanguage().t.year;
   return (
-    <YearCard {...place} tone="light" label={ty.otherProjects}>
-      <ul className="year-other-projects">
+    <YearCard {...place} tone="light" label={ty.otherProjects} wide className="year-index">
+      <ol className="year-index-list">
         {blocks.map((b) => {
           const item = b.items[0];
+          const minutes = numbers.find((p) => p.name === b.name)?.activeMinutes;
           return (
             <li key={b.name}>
-              <span className="year-other-name">{b.name}</span>
-              <span className="year-other-text">{item?.text}</span>
-              {item && <When item={item} onOpen={onOpen} />}
+              <div className="year-index-head">
+                <span className="year-index-name">{b.name}</span>
+                <span className="year-index-leader" aria-hidden />
+                {minutes !== undefined && (
+                  <span className="year-index-hours">{ty.hoursPhrase(sentenceHours(minutes))}</span>
+                )}
+                {item && <When item={item} onOpen={onOpen} />}
+              </div>
+              {item && <p className="year-index-text">{item.text}</p>}
             </li>
           );
         })}
-      </ul>
+      </ol>
     </YearCard>
   );
 }
 
-export function FoundationsCard({
+/** How tall each spine on the shelf stands, in percent of the shelf, in turn. */
+const SPINE_HEIGHTS = [100, 86, 94, 80, 91];
+
+/** The foundations as books on a shelf, their descriptions below in the same order. */
+export function ArchiveCard({
   foundations,
   projectNames,
+  top,
   ...place
-}: CardPlace & { foundations: YearFoundation[]; projectNames: Map<number, string> }) {
+}: CardPlace & {
+  foundations: YearFoundation[];
+  projectNames: Map<number, string>;
+  top: { projectId: number }[];
+}) {
   const ty = useLanguage().t.year;
+  const colour = (f: YearFoundation) => projectColour(f.anchors[0]?.projectId, top);
   return (
-    <YearCard {...place} tone="light" label={ty.foundations}>
-      <ul className="year-foundations">
+    <YearCard {...place} tone="light" label={ty.foundations} wide className="year-archive">
+      <div className="year-shelf">
+        <div className="year-books">
+          {foundations.map((f, i) => {
+            const project = f.anchors[0] ? projectNames.get(f.anchors[0].projectId) : undefined;
+            return (
+              <div
+                key={i}
+                className="year-spine"
+                style={{ height: `${SPINE_HEIGHTS[i % SPINE_HEIGHTS.length]}%`, background: colour(f) }}
+              >
+                <b>{f.name}</b>
+                {project && <small>{project}</small>}
+              </div>
+            );
+          })}
+        </div>
+        <div className="year-archive-count">
+          <b>{foundations.length}</b>
+          <span>{ty.archiveCount(foundations.length)}</span>
+        </div>
+      </div>
+      <ol className="year-archive-notes" style={{ gridTemplateColumns: `repeat(${foundations.length}, 1fr)` }}>
         {foundations.map((f, i) => (
           <li key={i}>
-            <span className="year-foundation-name">{f.name}</span>
-            <span className="year-foundation-text">{f.text}</span>
+            <span className="year-archive-tag">
+              <i style={{ background: colour(f) }} aria-hidden />
+              {f.name}
+            </span>
+            <p>{f.text}</p>
             <Cited anchors={f.anchors} names={projectNames} />
           </li>
         ))}
-      </ul>
-    </YearCard>
-  );
-}
-
-export function NarrativeClosingCard({
-  narrative,
-  busy,
-  onAnotherMotto,
-  onBackToStart,
-  ...place
-}: CardPlace & {
-  narrative: YearNarrative;
-  busy: boolean;
-  onAnotherMotto: () => void;
-  onBackToStart: () => void;
-}) {
-  const ty = useLanguage().t.year;
-  return (
-    <YearCard {...place} tone="lightest" label={ty.closing} className="year-closing">
-      <div className="year-closing-mark" aria-hidden />
-      {narrative.closing && <p className="year-closing-paragraph">{narrative.closing}</p>}
-      {narrative.motto && (
-        <figure className="year-motto">
-          <blockquote>{narrative.motto}</blockquote>
-          <button
-            type="button"
-            className="btn btn-ghost btn-xs year-motto-again"
-            onClick={onAnotherMotto}
-            disabled={busy}
-          >
-            {ty.anotherMotto}
-          </button>
-        </figure>
-      )}
-      <BackToStart onClick={onBackToStart} />
+      </ol>
     </YearCard>
   );
 }

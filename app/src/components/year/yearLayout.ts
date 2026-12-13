@@ -2,7 +2,8 @@
 // sexagenary name, whether the December/January notice shows, the closing's numbers, what the
 // weight and day cards say about the numbers, the day ring's shape, sentence templates with
 // emphasised numbers, the chapters' shades, how a key project's portrait splits its items, the
-// projects a narrative item cites, and which arrow keys step between cards.
+// agents band and the shelf's colours, the projects a narrative item cites, and which arrow keys
+// step between cards.
 
 import { activityLevel, mondayOf, shiftDate } from "../../dates";
 import type { MonthAnchor, YearDay, YearItem, YearMonth, YearStats } from "../../types";
@@ -190,6 +191,43 @@ export function ringWedges(hours: number[], inner = 62, depth = 34): RingWedge[]
       `L${at(inner, a1)} A${inner} ${inner} 0 0 0 ${at(inner, a0)}Z`;
     return { hour, d, weight };
   });
+}
+
+/** Rows of a share band: rows under `min` percent are folded into one `other` row, put last. */
+export function foldSmall<R extends { key: string; label: string; pct: number }>(
+  rows: R[],
+  min: number,
+  otherLabel: string,
+): { key: string; label: string; pct: number }[] {
+  const kept = rows.filter((r) => r.pct >= min);
+  const folded = rows.filter((r) => r.pct < min);
+  if (folded.length < 2) return rows.map(({ key, label, pct }) => ({ key, label, pct }));
+  const pct = folded.reduce((sum, r) => sum + r.pct, 0);
+  return [...kept.map(({ key, label, pct }) => ({ key, label, pct })), { key: "other", label: otherLabel, pct }];
+}
+
+/** How much of the card's text colour band segment `i` of `n` takes, in percent: the first is
+ *  nearly the text, the last faint. */
+export function bandShade(i: number, n: number): number {
+  return n <= 1 ? 90 : Math.round(90 - (58 * i) / (n - 1));
+}
+
+/** A project's colour as the months card gives it: the top four their series colour, any other
+ *  project (or none) the "other" colour. */
+export function projectColour(projectId: number | undefined, top: { projectId: number }[]): string {
+  const i = projectId === undefined ? -1 : top.findIndex((p) => p.projectId === projectId);
+  return i >= 0 && i < 4 ? `var(--series-${i + 1})` : "var(--series-other)";
+}
+
+/** Whether a line is set vertically, as Chinese and Japanese can be: it holds a Han character. */
+export function setsVertically(text: string): boolean {
+  return /\p{Script=Han}/u.test(text);
+}
+
+/** How many characters the longest clause of a line has, a clause ending at punctuation or a
+ *  space: a vertical motto keeps each clause in one column, so its size follows this. */
+export function longestClause(text: string): number {
+  return Math.max(1, ...text.split(/[\s\p{P}]+/u).map((c) => [...c].length));
 }
 
 /** How much of the accent chapter `i` of `n` mixes into the text colour, in percent: the first

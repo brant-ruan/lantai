@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
+  bandShade,
   busiestMonth,
   cardKeyStep,
   chapterShade,
   citedProjects,
+  foldSmall,
   heatColumns,
+  longestClause,
   monthStarts,
   noticeYear,
   portraitParts,
+  projectColour,
   ringWedges,
   sentenceHours,
+  setsVertically,
   sexagenaryName,
   templateParts,
   weightFigures,
@@ -198,5 +203,54 @@ describe("portraitParts", () => {
   });
   it("has no quote without a memorable item", () => {
     expect(portraitParts([item("milestone", "a", ["2026-01"])]).quote).toBeNull();
+  });
+});
+
+describe("foldSmall", () => {
+  const rows = [
+    { key: "a", label: "A", pct: 70 },
+    { key: "b", label: "B", pct: 22 },
+    { key: "c", label: "C", pct: 5 },
+    { key: "d", label: "D", pct: 3 },
+  ];
+  it("folds two or more small rows into one, last", () => {
+    expect(foldSmall(rows, 6, "Others").map((r) => [r.key, r.pct])).toEqual([
+      ["a", 70],
+      ["b", 22],
+      ["other", 8],
+    ]);
+  });
+  it("keeps a single small row as it is", () => {
+    expect(foldSmall(rows, 4, "Others").map((r) => r.key)).toEqual(["a", "b", "c", "d"]);
+  });
+});
+
+describe("bandShade", () => {
+  it("fades from near the text", () => {
+    expect([0, 1, 2].map((i) => bandShade(i, 3))).toEqual([90, 61, 32]);
+    expect(bandShade(0, 1)).toBe(90);
+  });
+});
+
+describe("projectColour", () => {
+  const top = [{ projectId: 4 }, { projectId: 9 }];
+  it("gives the top projects their series and the rest the other colour", () => {
+    expect(projectColour(9, top)).toBe("var(--series-2)");
+    expect(projectColour(5, top)).toBe("var(--series-other)");
+    expect(projectColour(undefined, top)).toBe("var(--series-other)");
+  });
+});
+
+describe("setsVertically", () => {
+  it("is true for a line with Han characters only", () => {
+    expect(setsVertically("把方法沉淀为工具")).toBe(true);
+    expect(setsVertically("Carry the method forward")).toBe(false);
+  });
+});
+
+describe("longestClause", () => {
+  it("counts the longest run between punctuation", () => {
+    expect(longestClause("把设计磨成系统，把工作收成成品。")).toBe(7);
+    expect(longestClause("")).toBe(1);
   });
 });

@@ -1,13 +1,13 @@
 // The year in review's number cards that need no model: the weight of the year (its hours as
-// one figure, then in words, and lines written against lines deleted), agents and models, every
-// project's numbers (until the narrative gives key projects their own cards) and the closing
-// sentence without a narrative. The cover is `YearCover.tsx`, the day `YearDay.tsx`, the months
-// `YearMonths.tsx`.
+// one figure, then in words, and lines written against lines deleted), agents and models, and
+// every project's numbers (until the narrative gives key projects their own cards). The cover
+// is `YearCover.tsx`, the day `YearDay.tsx`, the months `YearMonths.tsx`, the colophon
+// `YearColophon.tsx`.
 
 import { useLanguage } from "../../i18n";
 import { formatInt, formatPct, formatTokens } from "../stats/statsFormat";
-import { BackToStart, Big, Said, YearCard, type CardProps } from "./YearFrame";
-import { bigDuration, closingNumbers, weightFigures } from "./yearLayout";
+import { Big, Said, YearCard, type CardProps } from "./YearFrame";
+import { bandShade, bigDuration, foldSmall, weightFigures } from "./yearLayout";
 
 export function WeightCard({ y, ...place }: CardProps) {
   const ty = useLanguage().t.year;
@@ -68,61 +68,83 @@ export function WeightCard({ y, ...place }: CardProps) {
   );
 }
 
+/** Agents and models: the year's tokens as one figure, the agents as one band by active time and
+ *  the ways of working as columns by share of tool calls. */
 export function AgentsCard({ y, ...place }: CardProps) {
   const { t } = useLanguage();
   const ty = t.year;
-  const tools = y.tools.filter((c) => c.calls > 0);
-  return (
-    <YearCard {...place} tone="deep" label={ty.agents}>
-      <div className="year-columns">
-        <div>
-          <h3 className="year-sub-label">{ty.agentsByTime}</h3>
-          <ShareList rows={y.agents.map((a) => ({ key: a.agent, label: a.name, pct: a.sharePct }))} />
-        </div>
-        <div>
-          <h3 className="year-sub-label">{ty.waysOfWorking}</h3>
-          <ShareList
-            rows={tools.map((c) => ({
-              key: c.key,
-              label: t.stats.tools[c.key] ?? c.label,
-              pct: c.sharePct,
-            }))}
-          />
-        </div>
-      </div>
-      <div className="year-token-row">
-        <div className="year-figure">
-          <div className="year-big">{formatTokens(y.tokens.usage.totalTokens)}</div>
-          <div className="year-figure-label">{ty.tokens}</div>
-        </div>
-        <div className="year-figure">
-          <div className="year-big">{formatPct(y.tokens.cacheHitPct)}</div>
-          <div className="year-figure-label">{ty.cacheHit}</div>
-        </div>
-        <div className="year-figure">
-          <div className="year-big">
-            <Big value={y.modelsUsed} run={place.seen} />
-          </div>
-          <div className="year-figure-label">{ty.models}</div>
-        </div>
-      </div>
-    </YearCard>
+  const agents = foldSmall(
+    y.agents.map((a) => ({ key: a.agent, label: a.name, pct: a.sharePct })),
+    5,
+    ty.otherAgents,
   );
-}
-
-function ShareList({ rows }: { rows: { key: string; label: string; pct: number }[] }) {
+  const tools = y.tools
+    .filter((c) => c.calls > 0)
+    .map((c) => ({ key: c.key, label: t.stats.tools[c.key] ?? c.label, pct: c.sharePct }));
+  const maxTool = Math.max(1, ...tools.map((r) => r.pct));
+  // A sliver has no room for its share and name; they go on one line under the band.
+  const slivers = agents.filter((r) => r.pct < 5);
+  const shade = (i: number) =>
+    `color-mix(in srgb, var(--c-fg) ${bandShade(i, agents.length)}%, var(--c-bg))`;
   return (
-    <ul className="year-share-list">
-      {rows.map((r) => (
-        <li key={r.key}>
-          <span className="year-share-name">{r.label}</span>
-          <span className="year-share-bar" aria-hidden>
-            <span style={{ width: `${Math.max(1, r.pct)}%` }} />
-          </span>
-          <span className="year-share-pct">{formatPct(r.pct)}</span>
-        </li>
-      ))}
-    </ul>
+    <YearCard {...place} tone="deep" label={ty.agents} wide className="year-agents">
+      <div className="year-weight-top">
+        <div className="year-weight-hero">
+          <b>{formatTokens(y.tokens.usage.totalTokens)}</b>
+          <span>{ty.tokensWord}</span>
+        </div>
+        <div className="year-weight-says">
+          <p>
+            <Said template={ty.agentsCache} values={[formatPct(y.tokens.cacheHitPct)]} />
+          </p>
+          <p>
+            <Said
+              template={ty.agentsModels(y.modelsUsed, y.agents.length)}
+              values={[formatInt(y.modelsUsed), formatInt(y.agents.length)]}
+            />
+          </p>
+        </div>
+      </div>
+      {agents.length > 0 && (
+        <div className="year-agent-band">
+          <h3 className="year-sub-label">{ty.agentsByTime}</h3>
+          <div className="year-agent-row">
+            {agents.map((r, i) => (
+              <div key={r.key} style={{ flexGrow: Math.max(r.pct, 0.5) }} title={`${r.label} ${formatPct(r.pct)}`}>
+                <i style={{ background: shade(i) }} />
+                {r.pct >= 5 && (
+                  <>
+                    <b>{formatPct(r.pct)}</b>
+                    <span>{r.label}</span>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+          {slivers.length > 0 && (
+            <p className="year-agent-slivers">
+              {slivers.map((r) => `${r.label} ${formatPct(r.pct)}`).join(" · ")}
+            </p>
+          )}
+        </div>
+      )}
+      {tools.length > 0 && (
+        <div className="year-ways">
+          <h3 className="year-sub-label">{ty.waysOfWorking}</h3>
+          <div className="year-ways-cols" style={{ gridTemplateColumns: `repeat(${tools.length}, 1fr)` }}>
+            {tools.map((r) => (
+              <div key={r.key}>
+                <span className="year-ways-pct">{formatPct(r.pct)}</span>
+                <span className="year-ways-bar">
+                  <i style={{ height: `${Math.max(2, (r.pct / maxTool) * 100)}%` }} />
+                </span>
+                <span className="year-ways-name">{r.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </YearCard>
   );
 }
 
@@ -161,17 +183,6 @@ export function ProjectsCard({ y, ...place }: CardProps) {
       </ol>
       {rest.length > 0 && <p className="year-muted">{ty.moreProjects(rest.length, hours(restMinutes))}</p>}
       <p className="year-placeholder-note">{ty.projectsNote}</p>
-    </YearCard>
-  );
-}
-
-export function ClosingCard({ y, onBackToStart, ...place }: CardProps & { onBackToStart: () => void }) {
-  const ty = useLanguage().t.year;
-  return (
-    <YearCard {...place} tone="lightest" label={ty.closing} className="year-closing">
-      <div className="year-closing-mark" aria-hidden />
-      <p className="year-closing-text">{ty.closingSentence(closingNumbers(y))}</p>
-      <BackToStart onClick={onBackToStart} />
     </YearCard>
   );
 }
