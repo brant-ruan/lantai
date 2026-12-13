@@ -21,18 +21,18 @@ stored data or exported IR is affected:
   one that weighed most as its headline), the year in two to four chapters drawn over its months,
   a portrait of each key project (what it became over the year, its months and its milestones), an
   index of the other projects, the foundations the next year can build on as books on a shelf, and
-  a colophon with the closing paragraph, the motto (set vertically when it is Chinese) and what
-  the review was written from. It weighs rather than summarizes: each project is first reviewed on
-  its own (one request per project), then one request writes the year, and the program holds it to
-  fixed levels and limits, keeps the chapters in order and checks every reference to a monthly
-  report; months without one are marked on the months card. The page says how many requests a
-  generation takes before it starts, and a ring in the header fills as each step finishes; Update
-  reviews only the projects whose monthly sections changed; "Another motto" asks for a new motto
-  alone. Each achievement, chapter and foundation shows the projects it belongs to (in copied
-  Markdown too), each item's month opens the monthly report at that project, and Copy as Markdown
-  copies the whole review. The yearly prompt can be edited in Settings → Prompts. On the command
-  line: `aj report yearly [--year 2026] [--update] [--motto]`, and `aj report history --year` /
-  `show --year`.
+  a colophon with an orchid drawn in a few ink strokes, the closing paragraph, the motto (set
+  vertically when it is Chinese) and what the review was written from. It weighs rather than
+  summarizes: each project is first reviewed on its own (one request per project), then one
+  request writes the year, and the program holds it to fixed levels and limits, keeps the chapters
+  in order and checks every reference to a monthly report; months without one are marked on the
+  months card. The page says how many requests a generation takes before it starts, and a ring in
+  the header fills as each step finishes; Update reviews only the projects whose monthly sections
+  changed; "Another motto" asks for a new motto alone. Each achievement, chapter and foundation
+  shows the projects it belongs to (in copied Markdown too), each item's month opens the monthly
+  report at that project, and Copy as Markdown copies the whole review. The yearly prompt can be
+  edited in Settings → Prompts. On the command line: `aj report yearly [--year 2026] [--update]
+  [--motto]`, and `aj report history --year` / `show --year`.
 - **Year in review: the year in numbers.** View → Year in Review (Cmd+7) opens a page that looks
   back on a calendar year, read like the pages of one volume: one card per screen, each with a
   running head and a folio. The cover sets the year in large numerals over a print of every day's

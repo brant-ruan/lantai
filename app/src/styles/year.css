@@ -1282,6 +1282,17 @@ button.year-when:hover {
   gap: 24px;
   max-width: 520px;
 }
+/* The colophon's drawing over the paragraph, in ink: the card's text colour, a little softened,
+   the flowers' hearts in the accent. */
+.year-orchid {
+  width: clamp(150px, min(22vw, 34vh), 290px);
+  height: auto;
+  margin-bottom: clamp(8px, 3vh, 32px);
+  color: color-mix(in srgb, var(--c-fg) 88%, var(--c-bg));
+}
+.year-orchid-heart {
+  fill: var(--c-accent);
+}
 .year-closing-mark {
   width: 40px;
   height: 3px;
