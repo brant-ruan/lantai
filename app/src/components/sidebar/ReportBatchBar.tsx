@@ -22,6 +22,9 @@ export function ReportBatchBar({ batch, kind }: { batch: ReportBatch; kind: Peri
   const missingCount = plan?.missingCount ?? 0;
   const staleCount = plan?.staleCount ?? 0;
   const regenerateCount = plan?.regenerateCount ?? 0;
+  const excluded = plan?.items.filter(
+    (item) => item.status === "final" && item.hasInputs && item.stale && item.action === "skip",
+  ).length ?? 0;
   const smartCount = missingCount + staleCount;
   const coverage = isLayered(kind)
     ? plan?.items.filter((item) => !item.hasInputs || item.missingParts.length > 0) ?? []
@@ -188,6 +191,9 @@ export function ReportBatchBar({ batch, kind }: { batch: ReportBatch; kind: Peri
         </div>
       </div>
 
+      {excluded > 0 && (
+        <div className="report-batch-summary">{t.excludedFinal(excluded)}</div>
+      )}
       {coverage.length > 0 && (
         <ul className="report-batch-coverage">
           {coverage.map(({ periodKey, hasInputs, missingParts }) => (

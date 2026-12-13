@@ -25,6 +25,10 @@ IR 1.0.0 · Schema 15.
 
 ### Added
 
+- Select out-of-date daily reports from the date list header. The batch bar counts stale
+  final reports excluded from updates. The sidebar scan result again shows only files
+  parsed, new turns and suggestions.
+
 - Claude Code follow-ups appear inside their original turn in the drawer, copy, search,
   `aj show` and report material. Scan with Claude enabled to recover them from available
   history. Existing reports and edits stay intact. Update affected reports when ready.

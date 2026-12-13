@@ -18,6 +18,11 @@
   overscroll-behavior-x: contain;
 }
 
+.section-header-row .select-stale {
+  margin-left: auto;
+  color: var(--accent);
+}
+
 .sidebar-note {
   font-size: 11px;
   color: var(--muted);

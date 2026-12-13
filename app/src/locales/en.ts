@@ -182,6 +182,8 @@ export const en = {
     thisWeek: "This week",
     thisMonth: "This month",
     allDraft: "All drafts",
+    selectStale: "Select outdated",
+    checking: "Checking…",
     allOutOfDate: "All out of date",
     allWithoutReport: "All without a report",
     selectPeriod: (key: string) => `Select ${key}`,
@@ -480,6 +482,7 @@ export const en = {
     confirmRegenerate: (n: number) => `Regenerate ${plural(n, "report", "reports")}?`,
     confirm: "Confirm",
     smartTitle: (missing: number, stale: number) => `${missing} to generate, ${stale} to update`,
+    excludedFinal: (n: number) => `${plural(n, "final report", "final reports")} excluded · Include via ▾`,
     nothingToDo: "No selected reports can be generated or updated",
     generateUpdate: "Generate / Update",
     options: "Batch generation options",
@@ -1345,8 +1348,6 @@ export const en = {
   },
 
   scan: {
-    recovery: (checked: number, changed: number, added: number, missing: number, partial: number, failed: number) =>
-      `History · ${checked} checked · ${changed} changed · ${added} follow-ups recovered · ${missing} unavailable · ${partial} partial · ${failed} failed`,
     result: (files: number, turns: number, suggestions: number) =>
       `${files} parsed \u00b7 +${turns} turns \u00b7 ${suggestions} suggestions`,
   },

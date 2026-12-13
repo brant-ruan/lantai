@@ -164,6 +164,8 @@ export const zhHans = {
     thisWeek: "本周",
     thisMonth: "本月",
     allDraft: "全部草稿",
+    selectStale: "选中已过期",
+    checking: "检查中…",
     allOutOfDate: "全部已过期",
     allWithoutReport: "全部没有报告的",
     selectPeriod: (key: string) => `选择 ${key}`,
@@ -444,6 +446,7 @@ export const zhHans = {
     confirmRegenerate: (n: number) => `重新生成 ${n} 份报告？`,
     confirm: "确认",
     smartTitle: (missing: number, stale: number) => `${missing} 份待生成，${stale} 份待更新`,
+    excludedFinal: (n: number) => `将跳过 ${n} 份定稿。点 ▾ 可将其纳入更新。`,
     nothingToDo: "所选周期没有可生成或更新的报告",
     generateUpdate: "生成 / 更新",
     options: "批量生成选项",
@@ -1294,8 +1297,6 @@ export const zhHans = {
   },
 
   scan: {
-    recovery: (checked: number, changed: number, added: number, missing: number, partial: number, failed: number) =>
-      `历史补采 · 检查 ${checked} 个文件 · 更新 ${changed} 个 · 补录 ${added} 条追加消息 · 缺失 ${missing} 个 · 部分完成 ${partial} 个 · 失败 ${failed} 个`,
     result: (files: number, turns: number, suggestions: number) =>
       `解析 ${files} 个文件 · 新增 ${turns} 轮 · ${suggestions} 条建议`,
   },

@@ -480,7 +480,10 @@ Markdown lists. Project sections are displayed in sidebar order without changing
   view; they stop at the ends. Keys typed in a text field or the report editor are never taken.
 - **Batch report operations:** select dates, weeks, months or quarters in their sidebar lists with
   checkboxes, Cmd-click or Shift-click. Each list offers quick picks for drafts, stale reports and
-  periods without a report. The date list also offers this week and this month. Generate / Update
+  periods without a report. The date list also offers this week and this month. Its header
+  exposes the stale quick pick directly. It selects eligible dates for review without running
+  generation. The batch bar indicates how many stale final reports the current plan skips.
+  The sidebar scan result shows only parsed files, new turns and suggestions. Generate / Update
   creates missing reports and updates stale ones, skipping up-to-date and, by default, final
   reports. The menu also offers only missing, only stale, and regenerate all with confirmation.
   Draft and final actions apply to selected periods with an existing report. Progress and cancel

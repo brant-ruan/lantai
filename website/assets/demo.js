@@ -858,7 +858,11 @@
 
   function batchListHeader(kind, label) {
     var open = state.menu === "batch-list";
-    var html = '<div class="dm-label-row"><span class="dm-label">' + label + '</span><div class="dm-menu-wrap">';
+    var html = '<div class="dm-label-row"><span class="dm-label">' + label + '</span>';
+    if (kind === "daily" && !(state.batches[kind] && state.batches[kind].running)) {
+      html += '<button type="button" class="dm-btn dm-btn-ghost dm-btn-xs dm-select-stale" data-act="batch-select" data-pick="stale">Select outdated</button>';
+    }
+    html += '<div class="dm-menu-wrap">';
     html += '<button type="button" class="dm-btn dm-btn-ghost dm-btn-xs" data-act="menu" data-menu="batch-list" aria-label="' + label + ' list options" aria-expanded="' + open + '">⋯</button>';
     if (open) {
       var options = [
@@ -918,6 +922,12 @@
         button("Generate missing (" + missing + ")", "batch-run", "missing", !missing) +
         button("Regenerate all (" + eligible + ")", "batch-run", "regenerate", !eligible) +
         button((batch.includeFinal ? "✓ " : "") + "Include final", "batch-final", "", false, "ghost") + '</div>';
+    }
+    if (!batch.includeFinal) {
+      var excluded = plan.filter(function (p) {
+        return p.available && !p.eligible && staleness(kind, p.key);
+      }).length;
+      if (excluded) html += "<p>" + excluded + (excluded === 1 ? " final report" : " final reports") + " excluded · Include via ▾</p>";
     }
     if (batch.confirm) html += '<div>Regenerate ' + eligible + ' reports?' +
       button("Confirm", "batch-run", "confirmed", !eligible) + button("Cancel", "batch-dismiss", "", false) + '</div>';
@@ -1673,7 +1683,7 @@
         state.scanning = true;
         state.scanNote = null;
         render();
-        setTimeout(function () { state.scanning = false; state.scanNote = "Up to date · 0 new sessions · 0.4 s"; render(); }, 900);
+        setTimeout(function () { state.scanning = false; state.scanNote = "0 parsed · +0 turns · 0 suggestions"; render(); }, 900);
         return;
       case "unavailable":
         // Not part of the demo: no effect beyond closing an open menu.
