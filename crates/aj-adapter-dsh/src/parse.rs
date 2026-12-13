@@ -3,6 +3,7 @@
 //! The first line is a `session` header; every other line is `{"type","seq","time","data"}`.
 //! Only human input, assistant messages (text and usage), tool calls and results, and titles
 //! carry anything for a journal; everything else is skipped by type without deserializing it.
+//! `turn/start` … `turn/end` bound one execution: later human inputs in it are follow-ups.
 
 use aj_adapter::json::{line_count, str_of};
 use aj_adapter::limits::{MAX_OUTPUT_SUMMARY_CHARS, MAX_PROMPT_CHARS, MAX_TARGET_CHARS};
@@ -12,19 +13,20 @@ use aj_ir::{DiffStat, IrEvent, ToolKind, Usage};
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::Value;
+use std::collections::HashSet;
 
 /// The only session format this adapter understands.
 const FORMAT_VERSION: u64 = 4;
 
 const HEADER: &str = "session";
 const END_SEED: &str = "session/end-seed";
+const TURN_START: &str = "turn/start";
+const TURN_END: &str = "turn/end";
 
 /// Record types that carry nothing for a journal (2026-11, format v4).
-const KNOWN_SKIPPED_RECORDS: [&str; 22] = [
+const KNOWN_SKIPPED_RECORDS: [&str; 20] = [
     "step/start",
     "step/end",
-    "turn/start",
-    "turn/end",
     "job/registered",
     "job/settled",
     "request/header",
@@ -62,6 +64,11 @@ pub(crate) struct Parser {
     created_at: i64,
     /// Priority of the title emitted so far.
     title_rank: Option<usize>,
+    /// The execution in progress (`turn/start` seen, no `turn/end` yet): whether a human
+    /// input has already opened a turn in it.
+    interval: Option<bool>,
+    /// Human message IDs already emitted.
+    inputs: HashSet<String>,
 }
 
 #[derive(Deserialize)]
@@ -137,6 +144,21 @@ impl Parser {
             }
             self.inheriting = false;
         }
+        match rec.ty.as_str() {
+            // A new start resets the interval even if its number repeats; one without a number
+            // is not trusted. Any end closes the interval, matching or not.
+            TURN_START => {
+                out.skipped_lines += 1;
+                self.interval = rec.data.get("turn").and_then(Value::as_u64).map(|_| false);
+                return;
+            }
+            TURN_END => {
+                out.skipped_lines += 1;
+                self.interval = None;
+                return;
+            }
+            _ => {}
+        }
         let Some(timestamp) = rec.time.and_then(DateTime::<Utc>::from_timestamp_millis) else {
             out.error_count += 1;
             out.last_error = Some(format!("{} record without a valid time", rec.ty));
@@ -144,7 +166,7 @@ impl Parser {
         };
         let d = &rec.data;
         match rec.ty.as_str() {
-            "user/message" => user_message(d, timestamp, out),
+            "user/message" => self.user_message(d, timestamp, out),
             "assistant/message" => assistant_message(d, rec.seq, timestamp, out),
             "tool/call" => tool_call(d, timestamp, out),
             "tool/result" => tool_result(d, out),
@@ -197,6 +219,49 @@ impl Parser {
         });
     }
 
+    /// The first human input of an interval opens a turn; later ones in it are follow-ups.
+    /// Input outside an interval opens a turn.
+    fn user_message(&mut self, d: &Value, timestamp: DateTime<Utc>, out: &mut ParseOutput) {
+        if d.pointer("/source/kind").and_then(Value::as_str) != Some(HUMAN_SOURCE) {
+            out.skipped_lines += 1;
+            return;
+        }
+        let (text, images) = content_text(d.get("content"));
+        let mut prompt = truncate_middle(&text, MAX_PROMPT_CHARS);
+        if images > 0 {
+            if !prompt.is_empty() {
+                prompt.push('\n');
+            }
+            prompt.push_str(&format!("[image x{images}]"));
+        }
+        let Some(id) = str_of(d, "id").filter(|_| !prompt.is_empty()) else {
+            out.skipped_lines += 1;
+            return;
+        };
+        if !self.inputs.insert(id.to_string()) {
+            out.skipped_lines += 1;
+            return;
+        }
+        let source_event_id = id.to_string();
+        match self.interval.as_mut() {
+            Some(true) => {
+                out.events.push(IrEvent::UserMessage {
+                    source_event_id,
+                    timestamp,
+                    text: prompt,
+                });
+                return;
+            }
+            Some(opened) => *opened = true,
+            None => {}
+        }
+        out.events.push(IrEvent::TurnStart {
+            source_event_id,
+            timestamp,
+            user_prompt: prompt,
+        });
+    }
+
     fn title(&mut self, d: &Value, out: &mut ParseOutput) {
         let source = d.pointer("/source/kind").and_then(Value::as_str);
         let rank = TITLE_SOURCES
@@ -224,6 +289,8 @@ fn is_handled(ty: &str) -> bool {
             | "tool/result"
             | "session/title"
             | END_SEED
+            | TURN_START
+            | TURN_END
     )
 }
 
@@ -246,30 +313,6 @@ fn content_text(content: Option<&Value>) -> (String, usize) {
         }
     }
     (texts.join("\n\n"), images)
-}
-
-fn user_message(d: &Value, timestamp: DateTime<Utc>, out: &mut ParseOutput) {
-    if d.pointer("/source/kind").and_then(Value::as_str) != Some(HUMAN_SOURCE) {
-        out.skipped_lines += 1;
-        return;
-    }
-    let (text, images) = content_text(d.get("content"));
-    let mut prompt = truncate_middle(&text, MAX_PROMPT_CHARS);
-    if images > 0 {
-        if !prompt.is_empty() {
-            prompt.push('\n');
-        }
-        prompt.push_str(&format!("[image x{images}]"));
-    }
-    let Some(id) = str_of(d, "id").filter(|_| !prompt.is_empty()) else {
-        out.skipped_lines += 1;
-        return;
-    };
-    out.events.push(IrEvent::TurnStart {
-        source_event_id: id.to_string(),
-        timestamp,
-        user_prompt: prompt,
-    });
 }
 
 fn assistant_message(d: &Value, seq: Option<u64>, timestamp: DateTime<Utc>, out: &mut ParseOutput) {

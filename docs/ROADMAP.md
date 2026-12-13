@@ -41,9 +41,10 @@ What Lantai does today, what comes next, and what was set aside. The design of w
 
 ### Follow-ups in native turns
 
-Claude Code follow-ups are part of their original turn. Phase two will examine Codex and
-DeepSeek Harness grouping, including replies to questions. Decide how to preserve historical
-anchors before changing any existing turn boundaries. See [User messages within a turn](TURN-FOLLOWUPS.md).
+[Claude Code follow-ups](TURN-FOLLOWUPS.md) are part of their original turn. New Codex and
+DeepSeek Harness inputs follow native execution boundaries; turns stored before that stay as
+they are. Merging them needs a schema change with aliases for old citations and cross-day
+exceptions ([proposal](TURN-GROUPING.md)); it waits for owner approval and user demand.
 
 ### Year in review
 

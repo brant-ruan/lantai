@@ -137,6 +137,13 @@ fn ingest_tx(
                 text,
             } => {
                 let user = matches!(event, IrEvent::UserMessage { .. });
+                // History stored before native grouping keeps this input as a turn opening.
+                if user {
+                    if let Some(turn) = opening(tx, session_id, source_event_id)? {
+                        current_turn = Some(turn);
+                        continue;
+                    }
+                }
                 let turn_id = match current_turn {
                     Some(id) => id,
                     None if user => {
@@ -280,6 +287,17 @@ pub(super) fn insert_message(
     Ok(inserted)
 }
 
+/// The stored turn opened by this source event, if any.
+fn opening(tx: &Connection, session_id: i64, source_event_id: &str) -> Result<Option<i64>> {
+    Ok(tx
+        .query_row(
+            "SELECT id FROM turns WHERE session_id = ?1 AND source_event_id = ?2",
+            params![session_id, source_event_id],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
 fn insert_turn(
     tx: &Connection,
     session_id: i64,
@@ -355,7 +373,7 @@ fn touch(tx: &Connection, session_id: i64, turn_id: i64, timestamp: DateTime<Utc
 mod tests {
     use crate::test_events::{sample_events, t};
     use crate::{Store, TurnItem};
-    use aj_ir::AgentId;
+    use aj_ir::{AgentId, IrEvent};
 
     #[test]
     fn ingest_is_idempotent() {
@@ -400,6 +418,53 @@ mod tests {
         let stats = store.ingest(&AgentId::CLAUDE, "s1", &events[2..]).unwrap();
         assert_eq!((stats.new_turns, stats.new_items), (0, 2));
         assert_eq!(store.all_turns(stats.session_id).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn stored_openings_win_over_follow_ups() {
+        let store = Store::open_in_memory().unwrap();
+        let prompt = |id: &str, at: &str| IrEvent::TurnStart {
+            source_event_id: id.into(),
+            timestamp: t(at),
+            user_prompt: id.into(),
+        };
+        let reply = |id: &str, at: &str| IrEvent::AgentMessage {
+            source_event_id: id.into(),
+            timestamp: t(at),
+            text: id.into(),
+        };
+        let legacy = [
+            prompt("u1", "2026-11-16T01:00:00Z"),
+            reply("a1", "2026-11-16T01:00:10Z"),
+            prompt("u2", "2026-11-16T01:00:20Z"),
+            reply("a2", "2026-11-16T01:00:30Z"),
+        ];
+        let agent = AgentId::CODEX;
+        let session = store.ingest(&agent, "s1", &legacy).unwrap().session_id;
+
+        // The same source, now grouped natively, with a new follow-up and reply appended.
+        let mut grouped = legacy.to_vec();
+        grouped[2] = IrEvent::UserMessage {
+            source_event_id: "u2".into(),
+            timestamp: t("2026-11-16T01:00:20Z"),
+            text: "u2".into(),
+        };
+        grouped.push(IrEvent::UserMessage {
+            source_event_id: "u3".into(),
+            timestamp: t("2026-11-16T01:00:40Z"),
+            text: "u3".into(),
+        });
+        grouped.push(reply("a3", "2026-11-16T01:00:50Z"));
+        let stats = store.ingest(&agent, "s1", &grouped).unwrap();
+        assert_eq!((stats.new_turns, stats.new_items), (0, 2));
+
+        let turns = store.all_turns(session).unwrap();
+        assert_eq!(turns.len(), 2);
+        assert_eq!(turns[1].user_prompt, "u2");
+        let items = store.turn_items(turns[1].id).unwrap();
+        assert_eq!(items.len(), 3);
+        assert!(matches!(items[1], TurnItem::UserMessage { .. }));
+        assert_eq!(store.turn_items(turns[0].id).unwrap().len(), 1);
     }
 
     #[test]

@@ -131,6 +131,7 @@ to the current format itself).
 | Session metadata | first line `session_meta`: `cwd`, `git.branch`, `cli_version`, `forked_from_id`, `thread_source`, `source` |
 | Content | **only `event_msg` lines of type `item_completed`**, whose `item` is an already structured thread item. `response_item` (raw model I/O including injected developer context), `token_usage_record`, `world_state`, `compacted` and the rest are skipped. `turn_context.model` and `event_msg` `token_count` are read for usage only |
 | Turn start | `UserMessage` items. `<heartbeat>` automation pings are not human input; `<in-app-browser-context>` blocks are stripped; `<send_user_message_question_reply>` keeps its content without the tag |
+| Follow-ups | `event_msg` `task_started` opens a native run keyed by `payload.turn_id`; `task_complete` or `turn_aborted` with the same `turn_id` closes it. The first accepted `UserMessage` whose `payload.turn_id` matches the open run is the turn start; later ones in that run are `UserMessage` follow-ups (steering, question replies). Any other input, a mismatched close or a missing `turn_id` falls back to a turn start and ends continuity. An item ID seen before is skipped |
 | Output and tools | `AgentMessage` → agent message; `CommandExecution` → `bash_cmd` (failed or non-zero exit is an error, output tail kept); `FileChange` → one `file_edit` / `file_write` per file with line counts from `unified_diff` or content; `McpToolCall` → `mcp`; `WebSearch` and the `web.search` extension → `web_search`; `ImageView` → `file_read`; `SubAgentActivity` (`started`) → `subagent`; `Reasoning`, `ContextCompaction`, `CollabAgentToolCall`, `clock.sleep` skipped |
 | Token usage | `token_count.info.last_token_usage` is the call's usage (it equals the difference of consecutive `total_token_usage`); snapshots repeat, so the event ID is `usage:<cumulative total_tokens>`; empty `info` is skipped. `input = input_tokens - cached_input_tokens - cache_write_input_tokens`, `cache_read = cached_input_tokens`, `output = output_tokens` (already includes reasoning). The model is the latest `turn_context.model` |
 | Excluded sessions | `thread_source` of `guardian_review` (automatic approval review) or `subagent`, or any `source.subagent`: no events |
@@ -147,8 +148,15 @@ Details:
 - **Prefiltering:** each line starts with `{"timestamp":…,"ordinal":…,"type":"…"`; the record
   type and `payload.type` are read from that window and anything other than `item_completed`
   (and the usage records) is not deserialized.
-- **Resuming an uncompressed file** still reads its first line to apply the exclusion rules. A
-  file that yields no events only gets a cursor; no empty session is created.
+- **Resuming an uncompressed file** first runs the parser over the already scanned prefix and
+  discards its events, so exclusion rules, the model and the open native run are known at the
+  cursor. Live files are a few megabytes at most. A file that yields no events only gets a
+  cursor; no empty session is created.
+- **Native runs** (measured 2026-12): `task_started` carries `turn_id`, sometimes
+  `root_turn_id` and `turn_attribution.turn_trigger` (`composer`, `queue`,
+  `send_user_message_async_question`, …). A message queued until the run ends gets its own
+  run (`queue`), so it opens a turn. Only `turn_id` is used; `thread_id` always equals the
+  session. A `task_started` before the previous run closed starts a new run.
 - **Forks and segments:** cumulative counters include the parent thread, but per-call deltas are
   stored, so a fork counts only the calls in its own file. Stored totals match each file's final
   cumulative count.
@@ -201,13 +209,14 @@ Measured on the DeepSeek Harness desktop app, session format version 4.
 | First line | `{"type":"session","version":4,"id","createdAt","cwd","isSeeded","delegationDepth","agentPreset","parentSession"?,"origin"?}`; other versions are not parsed and one error is recorded |
 | Line format | `{"type":"…","seq":N,"time":<ms>,"data":{…}}`, `type` always first; `time` is UTC |
 | Turn start | `user/message` with `data.source.kind == "user"`; text blocks joined, `image` blocks counted. Injected `agent-instructions`, `runtime-context`, `skill-catalog` and `time-context` messages are skipped; `agent/inbox/spliced` is the queued copy of a user message and is skipped |
+| Follow-ups | `turn/start` … `turn/end` with the same `data.turn` is one execution. Its first human `user/message` is the turn start, later ones are `UserMessage` follow-ups. A new `turn/start` resets the interval even if the number repeats; a mismatched `turn/end` ends continuity; a message outside an interval opens a turn. A message ID seen before is skipped |
 | Output | `text` blocks of `assistant/message` → agent message; `reasoning` skipped; model in `message.source.model` |
 | Token usage | `data.usage` of each `assistant/message` (`usage:<seq>`); `inputTokens` excludes cache; the four counts map directly |
 | Tools | `tool/call` (`callId`, `name`, JSON-string `arguments`): `bash` → `bash_cmd`; `read`, `read_image` → `file_read`; `grep` → `other`; `skill` → `other`; `write` → `file_write`; `edit` → `file_edit` (lines from `old_string` / `new_string`); `web_search`; `web_fetch`; `subagent` → `subagent`; everything else (`present`, `job_*`, `ask_user_question`…) → `other` |
 | Tool results | `tool/result` paired by `message.toolCallId`; `message.isError` marks failure |
 | Title | `session/title`, preferring source `user` over `provider` over `fallback`, last one within a level |
 | Metadata | `cwd` from the first line; `parentSession` → `parent_session_id`; no Git branch or agent version |
-| Skipped | `step/*`, `turn/*`, `job/*`, `request/*`, `system/message`, `web/deepseek-search-llm-request` (large), `session-log-deepseek/*`, `session/title-llm-request`, `session/end-seed`, `sandbox/mode`, `approval/policy`, `permission/preset`, `model/selection`, `workspace/changes`, `deliverables/presented`, `subagent/*`, `team/mode` |
+| Skipped | `step/*`, `job/*`, `request/*`, `system/message`, `web/deepseek-search-llm-request` (large), `session-log-deepseek/*`, `session/title-llm-request`, `session/end-seed`, `sandbox/mode`, `approval/policy`, `permission/preset`, `model/selection`, `workspace/changes`, `deliverables/presented`, `subagent/*`, `team/mode` |
 
 Details:
 

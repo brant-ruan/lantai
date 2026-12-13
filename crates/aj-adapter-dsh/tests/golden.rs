@@ -59,6 +59,20 @@ fn events_text(out: &ParseOutput) -> String {
 }
 
 #[test]
+fn follow_ups_within_an_interval_match_golden() {
+    let out = parse_fixture("followups.jsonl", "followups");
+    assert_eq!(out.error_count, 0);
+    let actual = events_text(&out);
+    let golden_path = fixtures().join("followups.events.jsonl");
+    if std::env::var_os("UPDATE_GOLDEN").is_some() {
+        std::fs::write(&golden_path, &actual).unwrap();
+    }
+    let expected = std::fs::read_to_string(&golden_path)
+        .expect("missing expected output; generate it with UPDATE_GOLDEN=1");
+    assert_eq!(actual, expected);
+}
+
+#[test]
 fn basic_session_matches_golden() {
     let out = parse_fixture("basic.jsonl", "basic");
 

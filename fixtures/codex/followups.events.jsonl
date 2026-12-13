@@ -1,0 +1,17 @@
+{"event":"session_meta","cwd":"/Users/dev/pjts/demo","git_branch":"main","agent_version":"0.169.0","parent_session_id":null}
+{"event":"turn_start","source_event_id":"u1","timestamp":"2026-11-18T01:00:02Z","user_prompt":"Inspect the build."}
+{"event":"agent_message","source_event_id":"a1","timestamp":"2026-11-18T01:00:03Z","text":"I found a failing test."}
+{"event":"user_message","source_event_id":"u2","timestamp":"2026-11-18T01:00:04Z","text":"Also check the release build."}
+{"event":"agent_message","source_event_id":"a2","timestamp":"2026-11-18T01:00:06Z","text":"Should I update the snapshot?"}
+{"event":"user_message","source_event_id":"u3","timestamp":"2026-11-18T01:00:07Z","text":"Yes"}
+{"event":"agent_message","source_event_id":"a3","timestamp":"2026-11-18T01:00:08Z","text":"Both builds now pass."}
+{"event":"turn_start","source_event_id":"u4","timestamp":"2026-11-18T01:00:12Z","user_prompt":"Prepare the release notes."}
+{"event":"turn_start","source_event_id":"u5","timestamp":"2026-11-18T01:00:14Z","user_prompt":"Use the short format."}
+{"event":"turn_start","source_event_id":"u6","timestamp":"2026-11-18T01:00:16Z","user_prompt":"Tag the release."}
+{"event":"turn_start","source_event_id":"u7","timestamp":"2026-11-18T01:00:17Z","user_prompt":"And push the tag."}
+{"event":"turn_start","source_event_id":"u8","timestamp":"2026-11-18T01:00:19Z","user_prompt":"Draft the announcement."}
+{"event":"turn_start","source_event_id":"u9","timestamp":"2026-11-18T01:00:21Z","user_prompt":"Keep it short."}
+{"event":"turn_start","source_event_id":"u10","timestamp":"2026-11-18T01:00:23Z","user_prompt":"Check the website."}
+{"event":"turn_start","source_event_id":"u11","timestamp":"2026-11-18T01:00:25Z","user_prompt":"Then the changelog."}
+{"event":"turn_start","source_event_id":"u12","timestamp":"2026-11-18T01:00:26Z","user_prompt":"Then the changelog, really."}
+{"event":"turn_start","source_event_id":"u13","timestamp":"2026-11-18T01:00:27Z","user_prompt":"And the README."}

@@ -71,6 +71,47 @@ fn basic_session_matches_golden() {
     assert_eq!(actual, expected);
 }
 
+/// Session ID of `followups.jsonl`.
+const FOLLOWUPS_ID: &str = "019a0000-0000-7000-8000-000000000002";
+
+#[test]
+fn follow_ups_within_a_native_run_match_golden() {
+    let file = source(fixtures().join("followups.jsonl"), FOLLOWUPS_ID);
+    let out = parse(&file, 0);
+    assert_eq!(out.error_count, 0);
+    let actual = events_text(&out);
+    let golden_path = fixtures().join("followups.events.jsonl");
+    if std::env::var_os("UPDATE_GOLDEN").is_some() {
+        std::fs::write(&golden_path, &actual).unwrap();
+    }
+    let expected = std::fs::read_to_string(&golden_path)
+        .expect("missing expected output; generate it with UPDATE_GOLDEN=1");
+    assert_eq!(actual, expected);
+}
+
+#[test]
+fn resuming_at_any_line_keeps_the_native_run() {
+    let path = fixtures().join("followups.jsonl");
+    let file = source(path.clone(), FOLLOWUPS_ID);
+    let full = events_text(&parse(&file, 0));
+    let bytes = std::fs::read(&path).unwrap();
+    let dir = temp_dir("split");
+    let cut = dir.join("rollout-2026-11-18T01-00-00-x.jsonl");
+    for (i, _) in bytes.iter().enumerate().filter(|(_, b)| **b == b'\n') {
+        // A cursor after this line: the prefix was ingested earlier, the rest is parsed now.
+        let split = i + 1;
+        std::fs::write(&cut, &bytes[..split]).unwrap();
+        let head = parse(&source(cut.clone(), FOLLOWUPS_ID), 0);
+        let tail = parse(&file, split as u64);
+        assert_eq!(
+            events_text(&head) + &events_text(&tail),
+            full,
+            "split after byte {split}"
+        );
+    }
+    std::fs::remove_dir_all(&dir).ok();
+}
+
 #[test]
 fn parsing_from_offset_yields_only_new_events() {
     let file = source(fixtures().join("basic.jsonl"), BASIC_ID);

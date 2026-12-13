@@ -227,6 +227,10 @@ What the code does not make obvious. The design behind each is in the spec.
   source order even if its timestamp is earlier than a preceding tool. Historical replay uses
   `source_files.followup_revision` (negative for partial coverage), existing opening IDs and
   `aj-store/src/followups.rs`. Never reset cursors to backfill, as ordinary ingestion appends.
+  Codex and DeepSeek Harness emit follow-ups by native boundaries; ingestion lets a
+  `UserMessage` whose ID is a stored turn opening continue that turn (`ingest.rs`, `opening`),
+  so turns stored before grouping are never split or merged. The Codex adapter replays the
+  scanned prefix when resuming plain JSONL to restore the open run; keep that adapter-internal.
 - **Day boundary:** changing `[slicing] day_boundary_hour` calls `aj_core::slice::reslice_all`;
   slices moving to another date inherit ignore state and project override. The front end's
   `hooks/useDateRollover.ts` refreshes "today" on the hour (the app lives in the Dock and would

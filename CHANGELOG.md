@@ -22,6 +22,10 @@ IR 1.0.0 · Schema 15.
   cannot open schema 15. Keep the backup for rollback, which excludes subsequent edits.
 - Update JSONL readers for IR 1.0.0 and its new `user_message` event before importing new
   `aj export` output. Existing exports are unchanged.
+- Codex and DeepSeek Harness now emit one `turn_start` per native execution and
+  `user_message` for later inputs in it, so new `aj export` output has fewer turns for the
+  same sources. Count both events when counting human inputs. Turns already in the database
+  keep their boundaries and numbers; a database built from scratch groups them natively.
 
 ### Added
 
@@ -32,6 +36,10 @@ IR 1.0.0 · Schema 15.
 - Claude Code follow-ups appear inside their original turn in the drawer, copy, search,
   `aj show` and report material. Scan with Claude enabled to recover them from available
   history. Existing reports and edits stay intact. Update affected reports when ready.
+
+- New Codex and DeepSeek Harness inputs sent while the agent is working, including answers
+  to its questions, appear inside the running turn instead of starting a new one. Turns
+  already scanned stay as they are.
 
 - **Year in review: the narrative.** The year in review can now be written by a model from the
   year's monthly reports: a headline on the cover, the year's achievements as a front page (the

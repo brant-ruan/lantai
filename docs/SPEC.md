@@ -212,6 +212,17 @@ The drawer shows follow-ups even when collapsed and interleaves all items when e
 Copy, search, dehydration and digest hashes include these inputs. IR 1.0.0 introduces the
 new event tag, which earlier strict readers cannot deserialize.
 
+- **Native boundaries.** Where the source marks its own executions (Codex `turn_id`, DeepSeek
+  Harness `turn/start` … `turn/end`), the first accepted human input of an execution opens the
+  turn and later inputs in the same execution are `UserMessage`s, including replies to the
+  agent's questions. A missing or broken boundary falls back to one turn per input; proximity
+  or text never links inputs. An execution without human input adds its output to the current
+  turn.
+- **Stored openings win.** Ingestion never splits or merges stored turns. A `UserMessage`
+  whose source ID is already a stored turn opening (history scanned before native grouping)
+  continues that turn, so its anchor and slice stay. Only new inputs are grouped natively, and
+  a fresh database can therefore have fewer turns than an upgraded one. Merging the old turns
+  is a separate, unapproved proposal ([TURN-GROUPING.md](TURN-GROUPING.md)).
 - Tool results, injected system text, metadata and sub-agent conversations never start a turn.
 - A sub-agent appears as one `Subagent` tool action in the parent turn, holding the task and the
   returned summary. Its internal activity is not read yet (see the roadmap).

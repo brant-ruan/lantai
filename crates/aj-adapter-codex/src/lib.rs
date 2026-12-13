@@ -7,19 +7,21 @@
 //! Content is read only from `event_msg` / `item_completed` records, whose `item` is an already
 //! structured thread item (user message, agent message, command, file change, ...). The raw model
 //! traffic in `response_item` records also carries injected context, so it is skipped.
+//! `task_started` / `task_complete` / `turn_aborted` mark native runs: later human inputs in the
+//! same run are follow-ups of its first one.
 
 use aj_adapter::json::{line_count, str_of};
 use aj_adapter::limits::{MAX_OUTPUT_SUMMARY_CHARS, MAX_PROMPT_CHARS, MAX_TARGET_CHARS};
-use std::collections::HashMap;
-use std::fs::File;
-use std::io::{BufRead, BufReader};
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use aj_adapter::text::{strip_tag_blocks, truncate_middle, truncate_tail, unwrap_tag};
-use aj_adapter::{read_complete_lines, read_zstd_lines, ParseOutput, SourceAdapter, SourceFile};
+use aj_adapter::{
+    read_complete_lines, read_line_range, read_zstd_lines, ParseOutput, SourceAdapter, SourceFile,
+};
 use aj_ir::{AgentId, DiffStat, IrEvent, ToolKind, Usage};
-use anyhow::{Context, Result};
+use anyhow::Result;
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::Value;
@@ -101,10 +103,13 @@ impl SourceAdapter for CodexAdapter {
         }
 
         if from_offset > 0 {
-            // Resuming mid-file: the session metadata (and whether the session is excluded) is on the first line.
-            if let Some(first) = first_line(&file.path)? {
-                parser.line(&first, &mut ParseOutput::default());
-            }
+            // Resuming mid-file: replay the scanned prefix without keeping its events, so the
+            // exclusion rules, the model and the open native run are known at the cursor.
+            let mut discarded = ParseOutput::default();
+            read_line_range(&file.path, 0, from_offset, |line| {
+                parser.line(line, &mut discarded);
+                discarded.events.clear();
+            })?;
         }
         out.new_offset = read_complete_lines(&file.path, from_offset, |line| {
             parser.line(line, &mut out);
@@ -172,17 +177,6 @@ fn walk(dir: &Path, out: &mut Vec<SourceFile>) {
             path,
         });
     }
-}
-
-fn first_line(path: &Path) -> Result<Option<Vec<u8>>> {
-    let f = File::open(path).with_context(|| format!("failed to open {}", path.display()))?;
-    let mut reader = BufReader::new(f);
-    let mut line = Vec::new();
-    reader.read_until(b'\n', &mut line)?;
-    if line.last() != Some(&b'\n') {
-        return Ok(None);
-    }
-    Ok(Some(line.trim_ascii_end().to_vec()))
 }
 
 // ---------------------------------------------------------------------------
@@ -255,6 +249,16 @@ struct Parser<'a> {
     excluded: bool,
     /// Model of the latest `turn_context`, attached to token usage.
     model: Option<String>,
+    /// The native run in progress, if its boundaries are intact.
+    run: Option<Run>,
+    /// Human input item IDs already emitted.
+    inputs: HashSet<String>,
+}
+
+struct Run {
+    turn_id: String,
+    /// A human input has already opened a turn in this run.
+    opened: bool,
 }
 
 impl<'a> Parser<'a> {
@@ -264,6 +268,8 @@ impl<'a> Parser<'a> {
             meta_seen: false,
             excluded: false,
             model: None,
+            run: None,
+            inputs: HashSet::new(),
         }
     }
 
@@ -274,7 +280,13 @@ impl<'a> Parser<'a> {
         }
         let wanted = match peek_types(line) {
             Some(("session_meta", _)) => !self.meta_seen,
-            Some(("event_msg", Some("item_completed" | "token_count"))) => true,
+            Some((
+                "event_msg",
+                Some(
+                    "item_completed" | "token_count" | "task_started" | "task_complete"
+                    | "turn_aborted",
+                ),
+            )) => true,
             Some(("turn_context", _)) => true,
             Some((ty, _)) => {
                 self.skip_type(ty, out);
@@ -305,10 +317,26 @@ impl<'a> Parser<'a> {
                     out.last_error = Some("item without a timestamp".into());
                     return;
                 };
+                let turn_id = str_of(&env.payload, "turn_id");
                 match env.payload.get("item") {
+                    Some(item) if str_of(item, "type") == Some("UserMessage") => {
+                        self.user_input(item, turn_id, timestamp, out)
+                    }
                     Some(item) => item_events(item, timestamp, out),
                     None => out.skipped_lines += 1,
                 }
+            }
+            (Some("event_msg"), Some("task_started")) => {
+                out.skipped_lines += 1;
+                self.run = str_of(&env.payload, "turn_id").map(|id| Run {
+                    turn_id: id.to_string(),
+                    opened: false,
+                });
+            }
+            // A matching close ends the run; any other close breaks continuity just the same.
+            (Some("event_msg"), Some("task_complete" | "turn_aborted")) => {
+                out.skipped_lines += 1;
+                self.run = None;
             }
             (Some("event_msg"), Some("token_count")) => match env.timestamp {
                 Some(timestamp) => token_count(&env.payload, timestamp, self.model.clone(), out),
@@ -325,6 +353,43 @@ impl<'a> Parser<'a> {
                 raw_type: "<missing type field>".into(),
             }),
         }
+    }
+
+    /// The first accepted input of a native run opens a turn; later ones in the same run are
+    /// follow-ups. Anything outside an intact run opens a turn and ends continuity.
+    fn user_input(
+        &mut self,
+        item: &Value,
+        turn_id: Option<&str>,
+        timestamp: DateTime<Utc>,
+        out: &mut ParseOutput,
+    ) {
+        let (Some(id), Some(text)) = (str_of(item, "id"), user_prompt(item)) else {
+            out.skipped_lines += 1;
+            return;
+        };
+        if !self.inputs.insert(id.to_string()) {
+            out.skipped_lines += 1;
+            return;
+        }
+        let source_event_id = id.to_string();
+        match self.run.as_mut() {
+            Some(run) if Some(run.turn_id.as_str()) == turn_id && run.opened => {
+                out.events.push(IrEvent::UserMessage {
+                    source_event_id,
+                    timestamp,
+                    text,
+                });
+                return;
+            }
+            Some(run) if Some(run.turn_id.as_str()) == turn_id => run.opened = true,
+            _ => self.run = None,
+        }
+        out.events.push(IrEvent::TurnStart {
+            source_event_id,
+            timestamp,
+            user_prompt: text,
+        });
     }
 
     fn skip_type(&self, ty: &str, out: &mut ParseOutput) {
@@ -433,14 +498,6 @@ fn item_events(item: &Value, timestamp: DateTime<Utc>, out: &mut ParseOutput) {
     };
 
     match ty {
-        "UserMessage" => match user_prompt(item) {
-            Some(user_prompt) => out.events.push(IrEvent::TurnStart {
-                source_event_id: id,
-                timestamp,
-                user_prompt,
-            }),
-            None => out.skipped_lines += 1,
-        },
         "AgentMessage" => {
             let text = block_texts(item.get("content"));
             if text.trim().is_empty() {

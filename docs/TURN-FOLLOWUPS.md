@@ -55,5 +55,6 @@ Replaying replaces the source's error counts so a persistent bad line counts onc
   final reply. [Dehydration tests](../crates/aj-core/src/dehydrate.rs) cover unanswered
   follow-ups and the per-turn command budget.
 
-[Phase two](ROADMAP.md#follow-ups-in-native-turns) covers Codex and DeepSeek Harness. Changing
-their existing turn boundaries needs a separate decision on historical report anchors.
+Codex and DeepSeek Harness group new inputs by native boundaries without changing stored
+turns ([Native turn grouping](TURN-GROUPING.md)). Merging their stored turns needs a separate
+decision on historical report anchors.

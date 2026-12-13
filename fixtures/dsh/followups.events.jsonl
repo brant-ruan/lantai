@@ -1,0 +1,11 @@
+{"event":"session_meta","cwd":"/work/app","git_branch":null,"agent_version":null,"parent_session_id":null}
+{"event":"turn_start","source_event_id":"u1","timestamp":"2026-11-17T01:00:01.001Z","user_prompt":"Inspect the build."}
+{"event":"agent_message","source_event_id":"a1","timestamp":"2026-11-17T01:00:02Z","text":"I found a failing test."}
+{"event":"user_message","source_event_id":"u2","timestamp":"2026-11-17T01:00:02.501Z","text":"Also check the release build."}
+{"event":"user_message","source_event_id":"u3","timestamp":"2026-11-17T01:00:02.600Z","text":"[image x1]"}
+{"event":"agent_message","source_event_id":"a2","timestamp":"2026-11-17T01:00:03Z","text":"Both builds now pass."}
+{"event":"agent_message","source_event_id":"a3","timestamp":"2026-11-17T01:00:04.001Z","text":"Background job finished."}
+{"event":"turn_start","source_event_id":"u4","timestamp":"2026-11-17T01:00:05.001Z","user_prompt":"Prepare the release notes."}
+{"event":"turn_start","source_event_id":"u5","timestamp":"2026-11-17T01:00:06.001Z","user_prompt":"Use the short format."}
+{"event":"turn_start","source_event_id":"u6","timestamp":"2026-11-17T01:00:06.501Z","user_prompt":"Tag the release."}
+{"event":"turn_start","source_event_id":"u7","timestamp":"2026-11-17T01:00:07Z","user_prompt":"And push the tag."}
