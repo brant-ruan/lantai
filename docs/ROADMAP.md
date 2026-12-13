@@ -52,14 +52,6 @@ override a project's level (key, other, not mentioned) from its card, stored per
 and passed to the next generation as fixed. Also: an interface for restoring older narrative
 versions.
 
-**Website demo of the year in review.** The demo's Year in Review button is inactive today.
-Make it open a year in review inside the demo, styled like the app's page (the same cards, card
-tones, running heads, dots at the right edge and the seal on Chinese pages), filled with made-up
-content for a made-up year (numbers, chapters, key projects, foundations, closing and motto, in
-both languages). It moves between cards up and down by scrolling, the arrow keys and the dots.
-Like the rest of the demo it shares no code with `app/` (docs/WEBSITE.md, "The interactive
-demo").
-
 ### Human journal, phase 3: notes as report material
 
 The rule: **notes on a period become material for the report one level up.** Annotations and day

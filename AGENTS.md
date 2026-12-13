@@ -358,7 +358,7 @@ What the code does not make obvious. The design behind each is in the spec.
   made-up data (headless Chrome rendering only `#lantai-demo`, 2× resolution, transparent
   background), never from real sessions. Retake them when the demo changes noticeably.
 - **Website demo:** after any change to the app's interface (layout, labels, controls, flows),
-  check whether the website's interactive demo (`website/assets/demo*.js`, `demo.css`, both
+  check whether the website's interactive demo (`website/assets/demo*.js`, `demo*.css`, both
   pages) still matches, and update it by hand if not; it shares no code with `app/` (see
   [docs/WEBSITE.md](docs/WEBSITE.md), "The interactive demo").
 - **Website deployment:** keep the Pages upload and publish steps in separate jobs. The publish

@@ -275,4 +275,97 @@ window.LANTAI_DEMO_DATA = {
       { q: "Any trade-offs I should know about?", a: "Listed three trade-offs with a recommendation.", t: [] },
     ],
   },
+  // The year in review for the made-up year (demo-year.js draws it). Numbers are shared; the
+  // narrative text is English here and replaced on the Chinese page. Months run from 1 to 12.
+  year: {
+    year: 2026,
+    since: "2026-01-05",
+    busiest: "2026-11-16",
+    hours: 1294,
+    activeDays: 212,
+    longestRun: 19,
+    sessions: 1680,
+    turns: 21400,
+    projectCount: 8,
+    lines: [182400, 61300],
+    files: 2140,
+    // The four projects with the most time take series colours 1 to 4, in this order.
+    top: ["B", "F", "D", "C"],
+    // Hours per month: [B, F, D, C, everything else].
+    months: [
+      [70, 20, 10, 8, 6], [80, 22, 12, 6, 8], [96, 18, 8, 4, 6], [88, 30, 10, 6, 4],
+      [40, 52, 30, 6, 6], [30, 70, 24, 4, 6], [26, 40, 34, 10, 8], [22, 28, 18, 20, 10],
+      [30, 20, 10, 46, 8], [44, 22, 12, 30, 6], [36, 12, 10, 8, 4], [0, 0, 0, 0, 0],
+    ],
+    // Relative active time in each hour of the day, and on each weekday (Monday first).
+    hourly: [1, 0, 0, 0, 0, 0, 1, 3, 9, 30, 44, 41, 22, 30, 38, 40, 36, 28, 14, 8, 10, 9, 5, 2],
+    weekdays: [100, 96, 92, 88, 70, 18, 10],
+    peakHour: 10,
+    window: [9, 18, 78],
+    lateNight: 6,
+    tokens: "3.42B",
+    cacheHit: 91,
+    models: 4,
+    // Agents by share of active time, ways of working by share of tool calls.
+    agents: [["claude", 46], ["codex", 24], ["antigravity", 15], ["dsh", 9], ["workbuddy", 6]],
+    ways: [["Read", 34], ["Edit", 27], ["Run", 22], ["Search", 11], ["Web", 6]],
+    monthsRead: 11,
+    engine: "demo-model",
+    keyHours: { B: 562, F: 334 },
+    text: {
+      headline: "Billing Service grew from an incident into a steady platform, and Field App went out to the field.",
+      achievements: [
+        { lead: true, p: "B", m: [3, 4], t: "Every invoice retry and refund now runs through one idempotent job queue" },
+        { p: "F", m: [6, 6], t: "Field App 2.0 shipped to the field team, with offline sync" },
+        { p: "B", m: [2, 2], t: "The invoice list went from 4.1 s to 180 ms for the largest accounts" },
+        { p: "D", m: [5, 7], t: "The developer docs moved to one content model, every link checked in CI" },
+        { p: "C", m: [9, 9], t: "tidy 1.0 released with JSON output and signed binaries" },
+        { p: "B", m: [11, 11], memorable: true, t: "The double-charge incident closed in four days, with a postmortem the team still cites" },
+      ],
+      chapters: [
+        { name: "Steadying", from: 1, to: 4, t: "Billing stopped breaking under retries: one queue for every charge, and a fast invoice list." },
+        { name: "Shipping", from: 5, to: 8, t: "Field App learned to work offline and went out; the docs were rebuilt around it." },
+        { name: "Opening up", from: 9, to: 11, t: "tidy reached 1.0 and billing took on proration, then weathered its one bad week." },
+      ],
+      keys: [
+        {
+          p: "B",
+          essence: "From a payments backend that broke under retries to one that every charge and refund passes through safely.",
+          milestones: [
+            { m: [2, 2], t: "Cut the invoice list from 4.1 s to 180 ms with one composite index" },
+            { m: [3, 4], t: "Moved retries, then refunds, onto one idempotent job queue" },
+            { m: [10, 10], t: "Added proration for mid-cycle plan upgrades" },
+            { m: [11, 11], memorable: true, t: "Closed the double-charge incident in four days and wrote the postmortem" },
+          ],
+        },
+        {
+          p: "F",
+          essence: "From a prototype for site visits to an app the field team works in offline every day.",
+          milestones: [
+            { m: [2, 2], t: "Note drafts survive app restarts" },
+            { m: [4, 4], t: "The sync queue resumes on its own after a lost connection" },
+            { m: [6, 6], t: "Shipped Field App 2.0 to the whole field team" },
+            { m: [9, 9], t: "The map loads every site pin in under a second" },
+          ],
+        },
+      ],
+      others: [
+        { p: "D", hours: 188, m: [5, 7], t: "Rebuilt the developer docs on one content model, every link checked in CI" },
+        { p: "C", hours: 148, m: [8, 10], t: "Released tidy 1.0 with JSON output and signed binaries" },
+        { name: "Status Page", hours: 38, m: [3, 3], t: "Put a public status page in front of the payments API" },
+        { name: "Design Notes", hours: 24, m: [7, 8], t: "Gathered the year's design decisions into short, searchable notes" },
+      ],
+      foundations: [
+        { p: "B", name: "One job queue", t: "Every action that moves money runs through it; a new flow plugs in without new locking." },
+        { p: "F", name: "Offline-first sync", t: "Any new screen in Field App works without a connection from the start." },
+        { p: "D", name: "Checked docs", t: "Docs changes ship with the code, and a broken link fails the build." },
+      ],
+      closing: "This year, billing went from the thing that broke to the thing everything else rests on, and Field App went from a prototype to daily use. Most of the time went to those two; the rest built the docs and a 1.0 for tidy around them. What stands now is a queue, an offline app and docs that check themselves.",
+      mottos: [
+        "Stone set on stone through the long wet spring; by winter the wall stands, and the field beyond it opens.",
+        "A river finds its bed in the hard months; now the water runs clear and knows its way.",
+        "Lay the beam true while the timber is green; the house will keep its shape through every season.",
+      ],
+    },
+  },
 };

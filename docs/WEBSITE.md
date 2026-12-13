@@ -79,16 +79,23 @@ The hero demo imitates the desktop app's layout with made-up data and can be cli
 
 - Files: `assets/demo-data.js` (data), `assets/demo-data.zh.js` (loaded by the Chinese page to
   replace text), `assets/demo.js` (derivation and rendering), `assets/demo.css` (layout sizes copied
-  from `app/src/styles/`, colors from the GitHub themes).
+  from `app/src/styles/`, colors from the GitHub themes), and the year in review in
+  `assets/demo-year.js` (its cards, rendered from the data's `year`) and `assets/demo-year.css`.
 - Four fictional projects and five agents; a `schedule` says what happened each day, and sessions,
   turns, daily and weekly reports are derived from it; the monthly and quarterly reports are
   hand-written (in quarterly points, `{B5}` stands for the anchor of item B5's session). Human
-  notes are in `notes`. The calendar is fixed to one month.
+  notes are in `notes`. The calendar is fixed to one month. The year in review is hand-written
+  too (`year`: the numbers in `demo-data.js`, its narrative in `year.text` of each language; the
+  Chinese file adds `year.seal`, so only the Chinese page stamps the seal, as in the app); its
+  monthly hours add up to `hours`, so keep them in step when changing either.
 - It supports the views, tabs, toolbar and source filter, folding, anchors opening the drawer
   (with its Preview / Raw switch for agent replies; Preview renders inline code only),
   reassigning and ignoring followed by Update, generation progress, draft / final, editing, the
-  project page (by day, week, month or quarter), statistics, and sidebar report batches in all
-  four period lists. Version history, export and settings do nothing.
+  project page (by day, week, month or quarter), statistics, sidebar report batches in all four
+  period lists, and the year in review (its eleven cards, moved between by scrolling, the dots,
+  and the arrow keys while the cards have focus; Another motto cycles the hand-written mottos;
+  Esc closes it). Version history, export, settings, and the year's Update and Copy as Markdown
+  do nothing.
 - Interface text is English on both pages, as in the app; report and session content is Chinese
   on the Chinese page.
 - **It does not share code with `app/`.** When the desktop interface changes noticeably, update
