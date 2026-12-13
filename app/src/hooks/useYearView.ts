@@ -7,11 +7,14 @@ import { api } from "../api";
 import { errorText } from "../errors";
 import { useT } from "../i18n";
 import type { YearNarrativeState, YearStats, YearsResponse } from "../types";
+import { advanceSteps, type Steps } from "../components/year/yearProgress";
 
 /** A generation or motto request in flight for a year, with its latest step. */
 export interface YearJob {
   year: number;
   progress: string;
+  /** Steps finished and in all, once a count has arrived (not for a motto). */
+  steps: Steps | null;
 }
 
 const YEAR_KEY = /^\d{4}$/;
@@ -65,7 +68,12 @@ export function useYearView() {
       void p.then((fn) => (disposed ? fn() : unlisteners.push(fn)));
     keep(
       api.onReportProgress(({ key, progress }) => {
-        if (YEAR_KEY.test(key)) setJob({ year: Number(key), progress: progressText(progress) });
+        if (!YEAR_KEY.test(key)) return;
+        setJob((j) => ({
+          year: Number(key),
+          progress: progressText(progress),
+          steps: advanceSteps(j?.year === Number(key) ? j.steps : null, progress),
+        }));
       }),
     );
     keep(
@@ -77,7 +85,7 @@ export function useYearView() {
     );
     void api.runningReportJobs().then((keys) => {
       const running = keys.find((k) => YEAR_KEY.test(k));
-      if (running && !disposed) setJob((j) => j ?? { year: Number(running), progress: "" });
+      if (running && !disposed) setJob((j) => j ?? { year: Number(running), progress: "", steps: null });
     });
     return () => {
       disposed = true;
@@ -88,7 +96,7 @@ export function useYearView() {
   const run = useCallback(
     async (target: number, work: () => Promise<unknown>) => {
       setError(null);
-      setJob({ year: target, progress: "" });
+      setJob({ year: target, progress: "", steps: null });
       try {
         await work();
       } catch (e) {

@@ -8,11 +8,14 @@ import {
   useEffect,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type MutableRefObject,
   type ReactNode,
 } from "react";
 import { api } from "../../api";
+import { isTextInput, modalOpen } from "../../dom";
 import { DropdownMenu } from "../DropdownMenu";
+import { ProgressRing } from "../ProgressRing";
 import { prefersReducedMotion } from "../../hooks/useCountUp";
 import type { YearJob } from "../../hooks/useYearView";
 import { formatMonthDay, useLanguage } from "../../i18n";
@@ -35,6 +38,7 @@ import {
   type OpenAnchor,
 } from "./YearNarrative";
 import { RhythmCard } from "./YearRhythm";
+import { cardKeyStep } from "./yearLayout";
 
 interface YearViewProps {
   years: YearsResponse | null;
@@ -79,12 +83,19 @@ export function YearView(props: YearViewProps) {
   const cards: Array<(place: { index: number; total: number; seen: boolean }) => ReactNode> = [];
   if (data && data.activeDays > 0) {
     const keyProjects = story?.projects.filter((p) => p.key) ?? [];
+    // Narrative items cite projects by ID; their names come from the year's numbers.
+    const projectNames = new Map(data.projects.map((pr) => [pr.projectId, pr.name]));
     const others = story?.projects.filter((p) => !p.key) ?? [];
     cards.push((p) => <CoverCard y={data} {...p} />);
     cards.push((p) => <OverviewCard y={data} {...p} />);
     cards.push((p) =>
       story && story.achievements.length > 0 ? (
-        <AchievementsCard items={story.achievements} onOpen={props.onOpenAnchor} {...p} />
+        <AchievementsCard
+          items={story.achievements}
+          projectNames={projectNames}
+          onOpen={props.onOpenAnchor}
+          {...p}
+        />
       ) : (
         <PlaceholderCard {...p} tone="deep" label={ty.achievements} hint={ty.achievementsHint} />
       ),
@@ -93,7 +104,12 @@ export function YearView(props: YearViewProps) {
     cards.push((p) => <AgentsCard y={data} {...p} />);
     cards.push((p) =>
       story && story.chronicle.length > 0 ? (
-        <ChronicleCard narrative={story} onOpen={props.onOpenAnchor} {...p} />
+        <ChronicleCard
+          narrative={story}
+          projectNames={projectNames}
+          onOpen={props.onOpenAnchor}
+          {...p}
+        />
       ) : (
         <PlaceholderCard {...p} tone="light" label={ty.chronicle} hint={ty.chronicleHint} />
       ),
@@ -113,13 +129,21 @@ export function YearView(props: YearViewProps) {
         <PlaceholderCard {...p} tone="light" label={ty.foundations} hint={ty.foundationsHint} />
       ));
     } else if (story.foundations.length > 0) {
-      cards.push((p) => <FoundationsCard foundations={story.foundations} {...p} />);
+      cards.push((p) => (
+        <FoundationsCard foundations={story.foundations} projectNames={projectNames} {...p} />
+      ));
     }
     cards.push((p) =>
       story && (story.closing || story.motto) ? (
-        <NarrativeClosingCard narrative={story} busy={busy} onAnotherMotto={props.onAnotherMotto} {...p} />
+        <NarrativeClosingCard
+          narrative={story}
+          busy={busy}
+          onAnotherMotto={props.onAnotherMotto}
+          onBackToStart={() => toStart()}
+          {...p}
+        />
       ) : (
-        <ClosingCard y={data} {...p} />
+        <ClosingCard y={data} onBackToStart={() => toStart()} {...p} />
       ),
     );
   }
@@ -136,6 +160,14 @@ export function YearView(props: YearViewProps) {
       top: next * el.clientHeight,
       behavior: prefersReducedMotion() ? "auto" : "smooth",
     });
+  }, []);
+  // Back to the cover in one jump: a smooth scroll across every card replays each one on the
+  // way, and in WebKit a long smooth scroll in a snapping box can stall before it arrives.
+  const toStart = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: 0, behavior: "auto" });
+    el.focus({ preventScroll: true });
   }, []);
   props.cardStepRef.current = step;
   useEffect(() => () => void (props.cardStepRef.current = null), [props.cardStepRef]);
@@ -156,7 +188,19 @@ export function YearView(props: YearViewProps) {
     if (!root || shownYear === null) return;
     root.scrollTop = 0;
     setSeen(new Set([0]));
+    // The arrow keys act on the focused card scroller (see onCardKeyDown).
+    root.focus({ preventScroll: true });
   }, [shownYear]);
+
+  // The arrow keys step one card: Up and Left back, Down and Right on. One of the exceptions
+  // to "shortcuts live only on the menu" (AGENTS.md, "Native menu"): plain arrows cannot be
+  // accelerators. WebKit does not focus a clicked div, so a click on the cards focuses it.
+  const onCardKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const delta = cardKeyStep(e);
+    if (delta === null || isTextInput(e.target) || modalOpen()) return;
+    e.preventDefault();
+    step(delta);
+  };
   useEffect(() => {
     setPending(null);
   }, [props.year]);
@@ -184,7 +228,20 @@ export function YearView(props: YearViewProps) {
   };
 
   const meta = () => {
-    if (running) return <span className="year-meta">{props.job?.progress || ty.loading}</span>;
+    if (running) {
+      const steps = props.job?.steps;
+      return (
+        <span className="year-meta year-meta-progress">
+          {steps && <ProgressRing done={steps.done} total={steps.total} />}
+          {props.job?.progress || ty.loading}
+          {steps && (
+            <span className="year-meta-steps">
+              {steps.done}/{steps.total}
+            </span>
+          )}
+        </span>
+      );
+    }
     if (!n || n.status === "notGenerated") return null;
     const date = n.createdAt ? formatMonthDay(lang, n.createdAt.slice(0, 10)) : "";
     return (
@@ -302,7 +359,14 @@ export function YearView(props: YearViewProps) {
           )}
         </div>
       )}
-      <div className="year-scroll" ref={scrollRef} onScroll={markCurrent}>
+      <div
+        className="year-scroll"
+        ref={scrollRef}
+        tabIndex={-1}
+        onScroll={markCurrent}
+        onKeyDown={onCardKeyDown}
+        onMouseDown={() => scrollRef.current?.focus({ preventScroll: true })}
+      >
         {total > 0
           ? cards.map((render, index) => (
               <Fragment key={index}>{render({ index, total, seen: seen.has(index) })}</Fragment>

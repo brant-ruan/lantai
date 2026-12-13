@@ -938,7 +938,7 @@ export const en = {
     keyProject: "Key project",
     closingSentence: (c: { year: number; hours: number; days: number; projects: number; sessions: number }) =>
       `In ${c.year}, ${plural(c.hours, "hour", "hours")} of work over ${plural(c.days, "day", "days")}, across ${plural(c.projects, "project", "projects")} and ${plural(c.sessions, "session", "sessions")}.`,
-    staysHere: "Made on your computer; its content stays on this machine.",
+    backToStart: "Back to the start",
     notice: (year: number) => `Your ${year} in review is ready.`,
     noticeOpen: "Open",
     noticeDismiss: "Dismiss",

@@ -1,8 +1,9 @@
 // Pure layout for the year in review: the heat map grid, the busiest month, the cover seal's
-// sexagenary name, whether the December/January notice shows, and the closing's numbers.
+// sexagenary name, whether the December/January notice shows, the closing's numbers, the
+// projects a narrative item cites, and which arrow keys step between cards.
 
 import { activityLevel, mondayOf, shiftDate } from "../../dates";
-import type { YearDay, YearMonth, YearStats } from "../../types";
+import type { MonthAnchor, YearDay, YearMonth, YearStats } from "../../types";
 
 export interface HeatCell {
   date: string;
@@ -110,4 +111,32 @@ export function closingNumbers(y: YearStats): ClosingNumbers {
 /** Active minutes as whole hours for the big numerals; under an hour, minutes. */
 export function bigDuration(minutes: number): { value: number; unit: "h" | "m" } {
   return minutes < 60 ? { value: minutes, unit: "m" } : { value: Math.round(minutes / 60), unit: "h" };
+}
+
+/** The names of the projects an item cites, each once, in the order it cites them. Projects
+ *  missing from `names` (renamed away or deleted since) are left out. */
+export function citedProjects(anchors: MonthAnchor[], names: Map<number, string>): string[] {
+  const seen = new Set<number>();
+  const out: string[] = [];
+  for (const a of anchors) {
+    if (seen.has(a.projectId)) continue;
+    seen.add(a.projectId);
+    const name = names.get(a.projectId);
+    if (name) out.push(name);
+  }
+  return out;
+}
+
+/** The card step for an arrow key without modifiers: Up and Left go back, Down and Right go on. */
+export function cardKeyStep(e: {
+  key: string;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+}): 1 | -1 | null {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return null;
+  if (e.key === "ArrowDown" || e.key === "ArrowRight") return 1;
+  if (e.key === "ArrowUp" || e.key === "ArrowLeft") return -1;
+  return null;
 }

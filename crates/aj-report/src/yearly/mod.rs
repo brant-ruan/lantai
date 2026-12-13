@@ -18,7 +18,7 @@ pub use checks::{ProjectLevel, ProjectReview};
 pub use motto::{another_motto, MottoResult};
 pub use narrative::{ChronicleLine, Foundation, Item, ItemLevel, Narrative, ProjectBlock};
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
@@ -572,9 +572,25 @@ pub fn read(markdown: &str, language: &str) -> Option<Narrative> {
     narrative::parse(markdown, report_io::version_language(language).yearly())
 }
 
-/// The review as Markdown for reading outside Lantai: month anchors become month references.
-pub fn copy_text(markdown: &str) -> String {
-    anchors::months_as_references(markdown)
+/// The review as Markdown for reading outside Lantai: month anchors become month references
+/// that name their project (`[2026-04 · app]`), except inside that project's own section,
+/// whose heading already does (`[2026-04]`). `names` maps project IDs to names.
+pub fn copy_text(markdown: &str, names: &HashMap<i64, String>) -> String {
+    let mut heading: Option<&str> = None;
+    let mut lines = Vec::new();
+    for line in markdown.split('\n') {
+        if let Some(h) = line.strip_prefix("## ") {
+            heading = Some(h.trim());
+        }
+        lines.push(anchors::months_as_references(
+            line,
+            |month, project| match names.get(&project) {
+                Some(name) if heading != Some(name.as_str()) => format!("{month} · {name}"),
+                _ => month.to_string(),
+            },
+        ));
+    }
+    lines.join("\n")
 }
 
 #[cfg(test)]

@@ -4,7 +4,8 @@
 
 import { useLanguage } from "../../i18n";
 import type { MonthAnchor, YearFoundation, YearItem, YearNarrative, YearProjectBlock } from "../../types";
-import { YearCard } from "./YearCards";
+import { BackToStart, YearCard } from "./YearCards";
+import { citedProjects } from "./yearLayout";
 
 /** Opens the monthly report of an anchor at its project. */
 export type OpenAnchor = (anchor: MonthAnchor) => void;
@@ -34,11 +35,18 @@ function When({ item, onOpen }: { item: { when: string; anchors: MonthAnchor[] }
   );
 }
 
+/** The projects an item cites, on a quiet line under it; nothing when it cites none. */
+function Cited({ anchors, names }: { anchors: MonthAnchor[]; names: Map<number, string> }) {
+  const cited = citedProjects(anchors, names);
+  return cited.length > 0 ? <span className="year-cited">{cited.join(" · ")}</span> : null;
+}
+
 export function AchievementsCard({
   items,
+  projectNames,
   onOpen,
   ...place
-}: CardPlace & { items: YearItem[]; onOpen: OpenAnchor }) {
+}: CardPlace & { items: YearItem[]; projectNames: Map<number, string>; onOpen: OpenAnchor }) {
   const ty = useLanguage().t.year;
   return (
     <YearCard {...place} tone="deep" label={ty.achievements}>
@@ -48,7 +56,10 @@ export function AchievementsCard({
             <span className="year-achievement-mark">
               {item.level === "memorable" ? ty.memorable : ty.milestone}
             </span>
-            <span className="year-achievement-text">{item.text}</span>
+            <span className="year-achievement-body">
+              <span className="year-achievement-text">{item.text}</span>
+              <Cited anchors={item.anchors} names={projectNames} />
+            </span>
             <When item={item} onOpen={onOpen} />
           </li>
         ))}
@@ -59,9 +70,14 @@ export function AchievementsCard({
 
 export function ChronicleCard({
   narrative,
+  projectNames,
   onOpen,
   ...place
-}: CardPlace & { narrative: YearNarrative; onOpen: OpenAnchor }) {
+}: CardPlace & {
+  narrative: YearNarrative;
+  projectNames: Map<number, string>;
+  onOpen: OpenAnchor;
+}) {
   const ty = useLanguage().t.year;
   return (
     <YearCard {...place} tone="light" label={ty.chronicle}>
@@ -81,7 +97,10 @@ export function ChronicleCard({
               ) : (
                 <span className="year-chronicle-month">{line.month}</span>
               )}
-              <span className="year-chronicle-text">{line.text ?? ty.noMonthlyReport}</span>
+              <span className="year-chronicle-body">
+                <span className="year-chronicle-text">{line.text ?? ty.noMonthlyReport}</span>
+                <Cited anchors={line.anchors} names={projectNames} />
+              </span>
             </li>
           );
         })}
@@ -138,8 +157,9 @@ export function OtherProjectsCard({
 
 export function FoundationsCard({
   foundations,
+  projectNames,
   ...place
-}: CardPlace & { foundations: YearFoundation[] }) {
+}: CardPlace & { foundations: YearFoundation[]; projectNames: Map<number, string> }) {
   const ty = useLanguage().t.year;
   return (
     <YearCard {...place} tone="light" label={ty.foundations}>
@@ -148,6 +168,7 @@ export function FoundationsCard({
           <li key={i}>
             <span className="year-foundation-name">{f.name}</span>
             <span className="year-foundation-text">{f.text}</span>
+            <Cited anchors={f.anchors} names={projectNames} />
           </li>
         ))}
       </ul>
@@ -159,8 +180,14 @@ export function NarrativeClosingCard({
   narrative,
   busy,
   onAnotherMotto,
+  onBackToStart,
   ...place
-}: CardPlace & { narrative: YearNarrative; busy: boolean; onAnotherMotto: () => void }) {
+}: CardPlace & {
+  narrative: YearNarrative;
+  busy: boolean;
+  onAnotherMotto: () => void;
+  onBackToStart: () => void;
+}) {
   const ty = useLanguage().t.year;
   return (
     <YearCard {...place} tone="lightest" className="year-closing">
@@ -179,7 +206,7 @@ export function NarrativeClosingCard({
           </button>
         </figure>
       )}
-      <p className="year-closing-stays">{ty.staysHere}</p>
+      <BackToStart onClick={onBackToStart} />
     </YearCard>
   );
 }

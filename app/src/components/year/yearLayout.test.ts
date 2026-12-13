@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { busiestMonth, heatColumns, monthStarts, noticeYear, sexagenaryName } from "./yearLayout";
+import {
+  busiestMonth,
+  cardKeyStep,
+  citedProjects,
+  heatColumns,
+  monthStarts,
+  noticeYear,
+  sexagenaryName,
+} from "./yearLayout";
 
 describe("heatColumns", () => {
   const cols = heatColumns(2026, [
@@ -65,5 +73,40 @@ describe("noticeYear", () => {
     expect(noticeYear("2026-12-12", "2026", years)).toBeNull();
     expect(noticeYear("2026-12-12", "2025", years)).toBe(2026);
     expect(noticeYear("2027-12-12", null, years)).toBeNull();
+  });
+});
+
+describe("citedProjects", () => {
+  const names = new Map([
+    [3, "app"],
+    [5, "lib"],
+  ]);
+  it("names each cited project once, in citation order", () => {
+    const anchors = [
+      { month: "2026-04", projectId: 5 },
+      { month: "2026-05", projectId: 3 },
+      { month: "2026-06", projectId: 5 },
+    ];
+    expect(citedProjects(anchors, names)).toEqual(["lib", "app"]);
+  });
+  it("skips projects it cannot name", () => {
+    expect(citedProjects([{ month: "2026-04", projectId: 9 }], names)).toEqual([]);
+  });
+});
+
+describe("cardKeyStep", () => {
+  const key = (k: string, mods: Partial<Record<"metaKey" | "shiftKey", boolean>> = {}) => ({
+    key: k, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods,
+  });
+  it("treats Left like Up and Right like Down", () => {
+    expect(cardKeyStep(key("ArrowUp"))).toBe(-1);
+    expect(cardKeyStep(key("ArrowLeft"))).toBe(-1);
+    expect(cardKeyStep(key("ArrowDown"))).toBe(1);
+    expect(cardKeyStep(key("ArrowRight"))).toBe(1);
+  });
+  it("leaves other keys and modified arrows alone", () => {
+    expect(cardKeyStep(key("Enter"))).toBeNull();
+    expect(cardKeyStep(key("ArrowRight", { metaKey: true }))).toBeNull();
+    expect(cardKeyStep(key("ArrowDown", { shiftKey: true }))).toBeNull();
   });
 });
