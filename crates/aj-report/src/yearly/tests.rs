@@ -281,3 +281,19 @@ fn dry_run_shows_the_requests_and_saves_nothing() {
         .unwrap()
         .is_none());
 }
+
+#[test]
+fn a_month_without_a_week_of_its_own_is_not_missing_a_report() {
+    // 30 June 2026 is in 2026-W27, whose Thursday is 2 July: that work goes into July's
+    // monthly report, and June has nothing a report could be written from.
+    let (mut store, tz, app, _) = fixture();
+    add_session(
+        &mut store,
+        &tz,
+        "e",
+        app,
+        &[turn("u1", "2026-06-30T02:00:00Z", "late June")],
+    );
+    let est = estimate_yearly(&store, &tz, Year::new(2026), opts().now).unwrap();
+    assert_eq!(est.unreported_months, ["2026-07", "2026-12"]);
+}

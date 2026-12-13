@@ -1140,7 +1140,10 @@ version, without the stats line), together with its numbers from `YearStats` as 
 notes are not sent, and neither is unassigned work: it is not a project, so it has no card and
 no anchor. Months with activity but no monthly report are listed as
 `unreported_months`, and the page suggests generating them first (through the monthly batch),
-as monthly reports do for weeks.
+as monthly reports do for weeks. A month counts only if the monthly view lists it, that is if it
+has an active week of its own (`month_overviews`; a week belongs to the month of its Thursday):
+a month whose only work falls in the next month's first week has nothing a report could be
+written from, so it is neither listed nor given a chronicle line.
 
 **Weighing.** The narrative must not summarize everything evenly. Two levels are judged, from
 the signals and from what the material says:
@@ -1256,8 +1259,9 @@ them beside slice anchors.
 
 ### The page
 
-**Entry:** View → Year in Review (Cmd+7), a button beside the year heat map in the monthly view,
-and a link on the statistics page. From 1 December to 31 January a small dismissible notice says
+**Entry:** View → Year in Review (Cmd+7), a book icon in the sidebar's footer beside Statistics
+(always there, so the page can be found after the notice is dismissed), and a link on the
+statistics page. From 1 December to 31 January a small dismissible notice says
 the review of the current year (in January, the year just ended) is ready, once per year (stored
 in `localStorage`). The page fills the workspace
 without the sidebar.

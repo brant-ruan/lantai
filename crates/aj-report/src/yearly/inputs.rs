@@ -14,6 +14,7 @@ use super::material::ProjectInput;
 use crate::lang::Language;
 use crate::layered::{self, Layer};
 use crate::manifest::{project_id_of, CurrentInputs};
+use crate::monthly::month_overviews;
 use crate::period::Year;
 use crate::prompt_library::{KIND_MONTHLY, KIND_YEARLY};
 use crate::warning::Warning;
@@ -61,7 +62,8 @@ pub(super) fn read_sections(store: &Store, year: Year) -> Result<Sections> {
     })
 }
 
-/// The sections with each project's numbers, and the year's active months.
+/// The sections with each project's numbers, and the year's months that can have a monthly
+/// report (the months with an active week of their own).
 pub(super) struct Inputs {
     pub(super) sections: Sections,
     pub(super) stats: YearStats,
@@ -88,11 +90,13 @@ pub(super) fn gather<Tz: TimeZone>(
     sections
         .projects
         .sort_by_key(|p| std::cmp::Reverse(p.numbers.as_ref().map_or(0, |n| n.active_minutes)));
-    let active = stats
-        .months
-        .iter()
-        .filter(|m| m.active_minutes > 0)
-        .map(|m| format!("{}-{:02}", year.key(), m.month))
+    // The months the monthly view lists: a week belongs to the month of its Thursday, so a
+    // month whose only activity falls in the next month's first week has no report of its own.
+    let months = year.months();
+    let active = month_overviews(store)?
+        .into_iter()
+        .filter(|m| months.contains(&m.month))
+        .map(|m| m.month.key())
         .collect();
     Ok(Inputs {
         sections,

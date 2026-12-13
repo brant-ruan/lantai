@@ -157,8 +157,8 @@ export const ProjectsIcon = () => (
 );
 
 /** An open book: the year in review. */
-export const YearIcon = () => (
-  <Svg size={13}>
+export const YearIcon = ({ size = 15 }: { size?: number }) => (
+  <Svg size={size}>
     <path d="M8 4.5C6.7 3.7 5 3.5 3 3.7v8.6c2-.2 3.7 0 5 .8 1.3-.8 3-1 5-.8V3.7c-2-.2-3.7 0-5 .8z" />
     <path d="M8 4.5v8.6" />
   </Svg>

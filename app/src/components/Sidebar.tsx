@@ -70,7 +70,6 @@ interface SidebarProps {
   scanStatus: string | null;
   onScan: () => void;
   onOpenSettings: () => void;
-  onOpenYear: (year: number) => void;
 }
 
 export function Sidebar(props: SidebarProps) {
@@ -201,7 +200,6 @@ export function Sidebar(props: SidebarProps) {
           currentQuarter={currentQuarter}
           selectedQuarter={selectedQuarter}
           onSelectQuarter={props.onSelectQuarter}
-          onOpenYear={props.onOpenYear}
         />
       )}
 
@@ -278,6 +276,7 @@ export function Sidebar(props: SidebarProps) {
         onScan={props.onScan}
         statsActive={viewMode === "stats"}
         onToggleStats={() => onViewModeChange(viewMode === "stats" ? lastBrowseMode : "stats")}
+        onOpenYear={() => onViewModeChange("year")}
         searchActive={viewMode === "search"}
         onToggleSearch={() => onViewModeChange(viewMode === "search" ? lastBrowseMode : "search")}
         onOpenSettings={props.onOpenSettings}

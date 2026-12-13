@@ -900,7 +900,6 @@ export const zhHans = {
     notice: (year) => `${year} 年的年度回顾已经可以查看了。`,
     noticeOpen: "打开",
     noticeDismiss: "不再提示",
-    open: (year) => `${year} 年度回顾`,
     openPage: "年度回顾",
   },
 

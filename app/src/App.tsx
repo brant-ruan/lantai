@@ -823,10 +823,6 @@ export function App() {
         scanStatus={scanStatus}
         onScan={() => void handleScan()}
         onOpenSettings={() => setSettingsOpen(true)}
-        onOpenYear={(y) => {
-          setViewMode("year");
-          void runAction(() => year.refresh(y));
-        }}
       />
       )}
 

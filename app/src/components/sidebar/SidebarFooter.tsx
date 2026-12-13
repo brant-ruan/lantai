@@ -1,6 +1,8 @@
-// Sidebar footer: scan status, the Scan button, and the Search, Stats and Settings icon buttons.
+// Sidebar footer: scan status, the Scan button, and the Search, Stats, Year in Review and
+// Settings icon buttons.
 
 import { useT } from "../../i18n";
+import { YearIcon } from "../icons";
 
 const ICON_PROPS = {
   width: 15,
@@ -20,6 +22,7 @@ export function SidebarFooter({
   onScan,
   statsActive,
   onToggleStats,
+  onOpenYear,
   searchActive,
   onToggleSearch,
   onOpenSettings,
@@ -29,6 +32,7 @@ export function SidebarFooter({
   onScan: () => void;
   statsActive: boolean;
   onToggleStats: () => void;
+  onOpenYear: () => void;
   searchActive: boolean;
   onToggleSearch: () => void;
   onOpenSettings: () => void;
@@ -72,6 +76,15 @@ export function SidebarFooter({
             <line x1="12" y1="20" x2="12" y2="4" />
             <line x1="6" y1="20" x2="6" y2="14" />
           </svg>
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm btn-icon-sq"
+          onClick={onOpenYear}
+          title={t.year.openPage}
+          aria-label={t.year.openPage}
+        >
+          <YearIcon />
         </button>
         <button
           type="button"
