@@ -27,6 +27,7 @@ export function DayList(props: DayListProps) {
     const ignored = d.slices === 0 && d.ignoredSlices > 0;
     return {
       key: d.localDate,
+      notes: d.notes,
       slices: d.slices,
       reportStatus: d.reportStatus,
       ignored,
@@ -44,9 +45,6 @@ export function DayList(props: DayListProps) {
             <span className="badge badge-warn" title={t.sidebar.unassigned(d.unassignedSlices)}>
               {td.unassignedBadge(d.unassignedSlices)}
             </span>
-          )}
-          {d.notes > 0 && (
-            <span className="day-row-notes" title={td.notesTitle(d.notes)}>{d.notes}</span>
           )}
           {(d.slices > 0 || d.ignoredSlices > 0) && (
             <span

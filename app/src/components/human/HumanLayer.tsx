@@ -1,8 +1,8 @@
 // Places the human journal around a generated report: day notes above it, annotations under
 // the points they were written on, project notes at the top or the end of each project
 // section (the header's "+ Note" asks which), cards for
-// projects only people wrote about, and an "only human" view that shows nothing else. New notes
-// start from one menu in the report header; nothing is shown in the body until there is a note.
+// projects only people wrote about, and an "only human" view that shows nothing else. An empty
+// journal offers a first note directly under its heading.
 import React, { useEffect, useMemo } from "react";
 import { readItem, storeItem } from "../../storage";
 import { NoteAddIcon } from "../icons";
@@ -54,7 +54,7 @@ export function useHumanLayer({
   journal: HumanJournal;
   /** All projects, in the user's order. */
   projects: ProjectRef[];
-  /** The report version on screen, as displayed ("" when there is none). */
+  /** The displayed report version or just the period heading. */
   markdown: string;
   links: JournalLinkHandlers;
 }): HumanLayer {
@@ -224,7 +224,7 @@ export function useHumanLayer({
       .filter(Boolean);
     return (
       <div className="report-sections">
-        {dayNotes}
+        {dayNotes || (!hasNotes && addDayNote)}
         {cards}
         {humanOnlyCards}
       </div>

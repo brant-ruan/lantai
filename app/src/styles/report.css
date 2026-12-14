@@ -146,6 +146,13 @@
   padding: 2px 2px 4px;
   margin-bottom: 12px;
 }
+.journal-header,
+.journal-header .report-doc-action-row {
+  flex-wrap: wrap;
+}
+.journal-header .report-doc-actions {
+  max-width: 100%;
+}
 .report-doc-actions {
   flex-shrink: 0;
 }

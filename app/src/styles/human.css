@@ -181,6 +181,7 @@
   margin: 2px 0 0 2px;
   transition: opacity 0.12s, color 0.12s;
 }
+.report-sections > .human-add { align-self: flex-start; }
 .human-add:hover,
 .human-add:focus-visible { color: var(--human); }
 /* A card's "+ Note" sits in its header and only shows while the pointer is on the card, so a

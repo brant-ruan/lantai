@@ -555,16 +555,8 @@ button.dm-status:hover { background: var(--dm-alt); }
 .dm-chip { border: 1px solid var(--dm-accent-border); border-radius: 99px; background: var(--dm-surface); color: var(--dm-accent); font-size: 11px; padding: 2px 8px; }
 .dm-chip:hover { background: var(--dm-accent-hover); }
 
-.dm-empty { margin-top: 24px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 28px 24px; border: 1px solid var(--dm-border); border-radius: 10px; }
-.dm-empty-title { font-size: 15px; font-weight: 600; }
 .dm-empty-line { color: var(--dm-muted); padding: 16px 4px; }
 .dm-actions { display: flex; gap: 8px; justify-content: center; }
-.dm-progress { width: 200px; height: 4px; border-radius: 99px; background: var(--dm-alt); overflow: hidden; }
-.dm-progress i { display: block; height: 100%; background: var(--dm-accent); border-radius: 99px; animation: dm-progress 2.6s ease-out forwards; }
-.dm-progress i.stage1 { width: 45%; animation-duration: 1.1s; }
-.dm-progress i.stage2 { width: 100%; animation: dm-progress2 1.5s ease-out forwards; }
-@keyframes dm-progress { from { width: 0; } }
-@keyframes dm-progress2 { from { width: 45%; } }
 
 .dm-editor { display: flex; flex-direction: column; gap: 8px; }
 .dm-editor .dm-actions { justify-content: flex-start; }

@@ -592,7 +592,7 @@
 
   function statusDot(status, job) {
     if (job) return '<span class="dm-dot generating ' + job + '" title="Generating"></span>';
-    return '<span class="dm-dot ' + (status || "none") + '" title="' + (status ? "Report: " + status : "No report yet") + '"></span>';
+    return '<span class="dm-dot ' + (status || "none") + '" title="' + (status ? "Report: " + status : "No Agent report yet") + '"></span>';
   }
   // Both labels share one grid cell, so the badge keeps the width of the longer one when toggled.
   function statusLabel(status) {
@@ -845,9 +845,9 @@
     return '<button type="button" class="dm-row' + (active ? " active" : "") + '" data-act="' + act + '" ' + attrs + '><span class="dm-row-date">' + dateHtml + '</span><span class="dm-row-meta">' + metaHtml + "</span></button>";
   }
 
-  // Top-level notes on a day: day notes, project notes and annotations; children don't count.
-  function noteCount(date) {
-    var n = periodNotes("daily", date), c = (n.day || []).length;
+  // Top-level notes and annotations for the selected period.
+  function noteCount(kind, key) {
+    var n = periodNotes(kind, key), c = (n.day || []).length;
     Object.keys(n.projects || {}).forEach(function (k) {
       var pn = n.projects[k];
       c += (pn.top || []).length + (pn.bottom || []).length;
@@ -877,7 +877,8 @@
 
   function batchRow(kind, key, active, dateHtml, metaHtml, act, attrs) {
     var batch = state.batches[kind];
-    var row = rowShell(active, dateHtml, metaHtml, act, attrs + ' data-list-key="' + key + '"');
+    var nn = noteCount(kind, key);
+    var row = rowShell(active, dateHtml, (nn ? '<span class="dm-row-notes" title="' + nn + (nn === 1 ? " note" : " notes") + '">' + nn + "</span>" : "") + metaHtml, act, attrs + ' data-list-key="' + key + '"');
     if (!batch || batch.running) return row;
     var checked = batch.keys.indexOf(key) >= 0;
     return '<div class="dm-batch-row' + (checked ? ' selected' : '') + '"><input type="checkbox" aria-label="Select ' + key +
@@ -942,8 +943,7 @@
     days.forEach(function (o) {
       // As in the app: how many notes the person wrote, then time. (The narrow demo sidebar
       // leaves unassigned sessions to the Sessions tab.)
-      var nn = noteCount(o.date);
-      var meta = (nn ? '<span class="dm-row-notes" title="' + nn + (nn === 1 ? " note" : " notes") + '">' + nn + "</span>" : "") + '<span class="dm-stats" title="' + o.slices + (o.slices === 1 ? " session" : " sessions") + '">' + fmtMinutes(o.minutes) + "</span>" + statusDot(o.status, state.jobs["daily|" + o.date]);
+      var meta = '<span class="dm-stats" title="' + o.slices + (o.slices === 1 ? " session" : " sessions") + '">' + fmtMinutes(o.minutes) + "</span>" + statusDot(o.status, state.jobs["daily|" + o.date]);
       html += batchRow("daily", o.date, o.date === state.date, o.date.slice(5) + '<span class="dm-row-wd">' + (o.date === TODAY ? "Today" : WD_SHORT[weekday(o.date)]) + "</span>", meta, "day", 'data-date="' + o.date + '"');
     });
     return html + "</div></div>";
@@ -1015,7 +1015,7 @@
 
   function renderPeriod(kind) {
     var key = periodKey(kind);
-    var tabsHtml = tabs(kind, [["report", "Report"], ["sessions", "Sessions"]]);
+    var tabsHtml = !periodSlices(kind, key).length && !reports[kind][key] ? "" : tabs(kind, [["report", "Report"], ["sessions", "Sessions"]]);
     if (state.tab[kind] === "sessions") return renderSessions(kind, key, tabsHtml);
     return renderReport(kind, key, tabsHtml);
   }
@@ -1026,28 +1026,32 @@
     var stale = !job && staleness(kind, key);
     var list = periodSlices(kind, key);
     var html = '<section class="dm-panel"><header class="dm-panel-head"><div class="dm-head-left">' + tabsHtml + '</div><div class="dm-head-right">';
-    // The same controls in the same places whatever the state; unavailable ones are disabled.
+    var available = batchItem(kind, key, false).available;
     html += sourceFilter(state.editing);
-    var noDoc = !rep || !!job;
-    html += '<div class="dm-pills dm-icon-pills" role="radiogroup" aria-label="Reading or editing">';
-    html += '<button type="button" role="radio" aria-checked="' + !state.editing + '" class="dm-pill' + (!state.editing ? " active" : "") + '" data-act="edit" data-on="0"' + tip("Preview") + (noDoc ? " disabled" : "") + ">" + IC.eye + "</button>";
-    html += '<button type="button" role="radio" aria-checked="' + state.editing + '" class="dm-pill' + (state.editing ? " active" : "") + '" data-act="edit" data-on="1"' + tip("Edit") + (noDoc ? " disabled" : "") + ">" + IC.pencil + "</button></div>";
+    if (rep) {
+      html += '<div class="dm-pills dm-icon-pills" role="radiogroup" aria-label="Reading or editing">';
+      html += '<button type="button" role="radio" aria-checked="' + !state.editing + '" class="dm-pill' + (!state.editing ? " active" : "") + '" data-act="edit" data-on="0"' + tip("Preview") + (job ? " disabled" : "") + ">" + IC.eye + "</button>";
+      html += '<button type="button" role="radio" aria-checked="' + state.editing + '" class="dm-pill' + (state.editing ? " active" : "") + '" data-act="edit" data-on="1"' + tip("Edit") + (job ? " disabled" : "") + ">" + IC.pencil + "</button></div>";
+    }
     var labels = ["Generate", "Regenerate", "Update", "Cancel"];
     if (job) html += '<button type="button" class="dm-btn dm-btn-danger dm-btn-sm" data-act="cancel">' + swap(labels, "Cancel") + "</button>";
     else if (stale) html += '<button type="button" class="dm-btn dm-btn-primary dm-btn-sm" data-act="generate" data-update="1" title="Rewrite only ' + esc(stale.projects.join(", ")) + '">' + swap(labels, "Update") + "</button>";
-    else html += '<button type="button" class="dm-btn dm-btn-primary dm-btn-sm" data-act="generate"' + (reportable(list).length ? "" : " disabled") + ">" + swap(labels, rep ? "Regenerate" : "Generate") + "</button>";
-    html += moreMenu([["Version history" + (rep ? " (" + rep.v + ")" : ""), "unavailable"], ["Export Markdown…", "unavailable"], ["Prompt: standard", "unavailable"]]);
+    else if (rep) html += '<button type="button" class="dm-btn dm-btn-primary dm-btn-sm" data-act="generate"' + (available ? "" : " disabled") + ">" + swap(labels, "Regenerate") + "</button>";
+    if (rep || job || available) html += moreMenu([["Version history" + (rep ? " (" + rep.v + ")" : ""), "unavailable"], ["Export Markdown…", "unavailable"], ["Prompt: standard", "unavailable"]]);
     html += "</div></header>";
 
     html += '<div class="dm-scroll" data-scroll="report-' + kind + '"><div class="dm-doc">';
-    if (job) {
-      html += '<div class="dm-empty"><div class="dm-empty-title">' + (job === "stage2" ? "Writing the report…" : "Digesting " + reportable(list).length + " sessions…") + '</div><div class="dm-muted">' + (job === "stage2" ? "Grouping digests by project into an outline with anchors." : "Each session is condensed into a cached digest first.") + '</div><div class="dm-progress"><i class="' + job + '"></i></div></div>';
-    } else if (!rep) {
-      var n = reportable(list).length;
-      var np = byProject(list).length;
-      html += '<div class="dm-empty"><div class="dm-empty-title">No report for ' + esc(titleOf(kind, key).split(" · ")[0]) + ' yet</div><div class="dm-muted">' + n + (n === 1 ? " session" : " sessions") + " in " + np + (np === 1 ? " project" : " projects") + ' are ready. Sort them in the Sessions tab, or generate now.</div><div class="dm-actions"><button type="button" class="dm-btn dm-btn-primary dm-btn-sm" data-act="generate">Generate</button><button type="button" class="dm-btn dm-btn-secondary dm-btn-sm" data-act="tab" data-kind="' + kind + '" data-tab="sessions">Review sessions</button></div></div>';
-      // Notes can be written before there is a report; they wait here and merge in once it exists.
-      html += periodBody(kind, key, [], false, state.source);
+    if (job && rep) html += '<div class="dm-muted">' + (job === "stage2" ? "Writing…" : "Digesting…") + '</div>';
+    if (!rep) {
+      html += '<header class="dm-doc-head"><h3 class="dm-doc-title">' + esc(titleOf(kind, key)) + '</h3><div class="dm-doc-actions">';
+      if (job) html += '<span class="dm-muted">' + (job === "stage2" ? "Writing…" : "Digesting…") + '</span>';
+      else if (available) html += '<button type="button" class="dm-btn dm-btn-primary dm-btn-xs" data-act="generate">Generate</button>';
+      if (list.length) html += '<button type="button" class="dm-btn dm-btn-secondary dm-btn-xs" data-act="tab" data-kind="' + kind + '" data-tab="sessions">Review sessions</button>';
+      if (state.source !== "agent") html += '<button type="button" class="dm-btn dm-btn-ghost dm-btn-xs" data-act="unavailable" title="Add note">+</button>';
+      html += '</div></header>';
+      var body = periodBody(kind, key, [], false, state.source);
+      if (!body && state.source !== "agent") body = '<div><button type="button" class="dm-btn dm-btn-ghost dm-btn-xs" data-act="unavailable">+ Write a note</button></div>';
+      html += body;
     } else if (state.editing) {
       html += '<div class="dm-editor"><textarea class="dm-textarea" spellcheck="false" aria-label="Report Markdown">' + esc(rep.md) + '</textarea><div class="dm-actions"><button type="button" class="dm-btn dm-btn-primary dm-btn-sm" data-act="save">Save as v' + (rep.v + 1) + '</button><button type="button" class="dm-btn dm-btn-ghost dm-btn-sm" data-act="edit" data-on="0">Cancel</button></div></div>';
     } else {

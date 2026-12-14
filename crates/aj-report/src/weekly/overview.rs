@@ -21,6 +21,19 @@ pub struct WeekOverview {
     pub report_status: Option<ReportStatus>,
 }
 
+impl WeekOverview {
+    pub(crate) fn empty(week: Week) -> Self {
+        Self {
+            week,
+            active_days: 0,
+            slices: 0,
+            active_minutes: 0,
+            unassigned_slices: 0,
+            report_status: None,
+        }
+    }
+}
+
 /// Group day overviews into weeks, newest week first. Days whose date does not parse are
 /// skipped. Pure logic; the report status is left empty.
 pub fn group_days(days: &[DayOverview]) -> Vec<WeekOverview> {
@@ -30,14 +43,9 @@ pub fn group_days(days: &[DayOverview]) -> Vec<WeekOverview> {
             continue;
         };
         let week = Week::containing(date);
-        let w = weeks.entry(week).or_insert_with(|| WeekOverview {
-            week,
-            active_days: 0,
-            slices: 0,
-            active_minutes: 0,
-            unassigned_slices: 0,
-            report_status: None,
-        });
+        let w = weeks
+            .entry(week)
+            .or_insert_with(|| WeekOverview::empty(week));
         w.active_days += 1;
         w.slices += d.slices;
         w.active_minutes += d.active_minutes;

@@ -164,7 +164,7 @@ export function App() {
     health,
     revision: batchRevision,
     refresh: refreshMetadata,
-    refreshDays,
+    refreshNotes,
     refreshHealth,
     dayPeriods,
     weekPeriods,
@@ -530,7 +530,8 @@ export function App() {
     const wb = view.workbench;
     if (!wb) return null;
     const period = view.selected;
-    const switcher = (
+    const hasSessions = wb.slices.length > 0;
+    const switcher = hasSessions && (
       <WorkspaceTabs
         label={tr.workspace.viewLabel(mode)}
         tabs={[
@@ -541,7 +542,7 @@ export function App() {
         onChange={view.setPane}
       />
     );
-    if (view.pane === "sessions") return renderSliceList(wb, switcher, mode !== "daily");
+    if (hasSessions && view.pane === "sessions") return renderSliceList(wb, switcher, mode !== "daily");
     const report = { reportType: mode, periodKey: period, projectId: null };
     return (
       <ReportPanel
@@ -578,11 +579,11 @@ export function App() {
           api.exportReport({ reportType: mode, periodKey: period, projectName: null, ...params })
         }
         onSelectAnchor={(sliceId, turnIndex) => void drawer.open(sliceId, turnIndex)}
-        onOpenSessions={() => view.setPane("sessions")}
+        onOpenSessions={hasSessions ? () => view.setPane("sessions") : undefined}
         projects={projectsOverview?.projects.map((p) => ({ id: p.id, name: p.name, archived: p.archived })) ?? []}
         onOpenPeriod={(key) => openPeriodKey(key)}
         onError={setErrorMsg}
-        onNotesChanged={refreshDays}
+        onNotesChanged={() => refreshNotes(mode)}
       />
     );
   };
@@ -649,7 +650,7 @@ export function App() {
           onSelectAnchor={(sliceId, turnIndex) => void drawer.open(sliceId, turnIndex)}
           menu={menu}
           onError={setErrorMsg}
-          onNotesChanged={refreshDays}
+          onNotesChanged={() => refreshNotes(rollup.granularity)}
         />
       );
     }

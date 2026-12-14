@@ -165,6 +165,9 @@ What the code does not make obvious. The design behind each is in the spec.
 - **Human journal:** storage, sibling groups, positions, scopes, the project page, dragging and
   undo are designed in `docs/SPEC.md`, "Human journal". Human content is not sent to models, not
   counted in statistics and not exported yet. What the code adds:
+  - `aj_report::sidebar` joins activity, saved reports and nonblank note trees after grouping.
+    Never feed sidebar rows into the next period's activity counts. The report state supplies
+    the canonical heading for display and copy before a version exists.
   - Dragging (`hooks/useNoteDrag.ts`) measures row positions and a 30 px indent step, matching
     `.human-children`; `components/human/noteDrop.ts` turns them into the drop. The drag handle's mousedown must `stopPropagation`, or
     marquee selection takes it. While a drag or a marquee lasts, `hooks/pointerDrag.ts` adds

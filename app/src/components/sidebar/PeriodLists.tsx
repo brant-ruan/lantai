@@ -26,6 +26,7 @@ export function WeekList({ weeks, current, selected, ...props }: ListProps & { w
   const t = useT();
   const rows = weeks.map((w) => ({
     key: w.week,
+    notes: w.notes,
     slices: w.slices,
     reportStatus: w.reportStatus,
     label: (
@@ -64,6 +65,7 @@ export function MonthList({ months, current, selected, ...props }: ListProps & {
   const t = useT();
   const rows = months.map((m) => ({
     key: m.month,
+    notes: m.notes,
     slices: m.slices,
     reportStatus: m.reportStatus,
     label: (
@@ -108,6 +110,7 @@ export function QuarterList({
     const span = `${q.months[0]} ~ ${q.months[2]}`;
     return {
       key: q.quarter,
+      notes: q.notes,
       slices: q.slices,
       reportStatus: q.reportStatus,
       label: (

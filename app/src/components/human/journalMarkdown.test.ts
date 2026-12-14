@@ -109,8 +109,8 @@ describe("periodMarkdown", () => {
 
   it("copies the notes of a day without a report", () => {
     expect(
-      periodMarkdown({ markdown: "", journal, projects, filter: "human", labels }),
-    ).toContain("## Day notes\n\n- day note");
+      periodMarkdown({ markdown: "# 2026-12-11 · Friday", journal, projects, filter: "human", labels }),
+    ).toContain("# 2026-12-11 · Friday\n\n## Day notes\n\n- day note");
   });
 });
 

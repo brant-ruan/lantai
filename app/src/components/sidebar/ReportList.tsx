@@ -15,6 +15,7 @@ import { StatusDot } from "./StatusDot";
 interface ReportListRow {
   key: string;
   slices: number;
+  notes: number;
   reportStatus: "draft" | "final" | null;
   ignored?: boolean;
   label: ReactNode;
@@ -176,7 +177,7 @@ export function ReportList({
         </div>
         <div className="days-list" ref={listRef} tabIndex={-1} onKeyDown={onListKeyDown}>
           {rows.length === 0 && emptyText && <div className="sidebar-note">{emptyText}</div>}
-          {rows.map(({ key, ignored, label, meta, reportStatus }) => {
+          {rows.map(({ key, ignored, label, meta, reportStatus, slices, notes }) => {
             const checked = selected.has(key);
             const classes = [
               "day-row-wrap",
@@ -214,8 +215,13 @@ export function ReportList({
                 >
                   {label}
                   <span className="day-row-meta">
-                    {meta}
-                    <StatusDot generating={generating[key]} reportStatus={reportStatus} />
+                    {notes > 0 && (
+                      <span className="day-row-notes" title={t.notesTitle(notes)}>{notes}</span>
+                    )}
+                    {(slices > 0 || ignored) && meta}
+                    {(slices > 0 || reportStatus || generating[key]) && (
+                      <StatusDot generating={generating[key]} reportStatus={reportStatus} />
+                    )}
                   </span>
                 </button>
               </div>

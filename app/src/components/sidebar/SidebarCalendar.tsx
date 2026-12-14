@@ -98,7 +98,7 @@ export function SidebarCalendar(props: SidebarCalendarProps) {
             type="button"
             className={classes.join(" ")}
             title={
-              info
+              info && info.slices > 0
                 ? tc.daySummary(
                     cell.date,
                     info.slices,
@@ -140,7 +140,7 @@ export function SidebarCalendar(props: SidebarCalendarProps) {
               key === props.currentWeek ? "current" : ""
             }`}
             title={
-              info
+              info && info.slices > 0
                 ? tc.weekSummary(
                     key,
                     info.activeDays,
@@ -184,7 +184,7 @@ export function SidebarCalendar(props: SidebarCalendarProps) {
               key === props.selectedMonth ? "selected" : ""
             } ${key === props.currentMonth ? "today" : ""}`}
             title={
-              info
+              info && info.slices > 0
                 ? tc.monthSummary(
                     key,
                     info.reportedWeeks,
@@ -219,7 +219,7 @@ export function SidebarCalendar(props: SidebarCalendarProps) {
               key === props.selectedQuarter ? "selected" : ""
             } ${key === props.currentQuarter ? "current" : ""}`}
             title={
-              info
+              info && info.slices > 0
                 ? tc.quarterSummary(
                     key,
                     info.reportedMonths,

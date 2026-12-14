@@ -71,6 +71,7 @@ pub fn get_daily_report_state(
             cfg,
             KIND_DAILY,
             &date,
+            ctx.language,
             est.into(),
             &default_export_path(&state.export_dir, ExportTarget::Report(KIND_DAILY), &date),
         )
@@ -112,6 +113,7 @@ pub fn get_weekly_report_state(
             cfg,
             KIND_WEEKLY,
             &key,
+            ctx.language,
             ReportEstimateDto {
                 slices_used: est.slices_used,
                 slices_ignored: est.slices_ignored,
@@ -144,6 +146,7 @@ pub fn get_monthly_report_state(
             cfg,
             KIND_MONTHLY,
             &key,
+            ctx.language,
             layered_estimate(est),
             &default_export_path(&state.export_dir, ExportTarget::Report(KIND_MONTHLY), &key),
         )
@@ -166,6 +169,7 @@ pub fn get_quarterly_report_state(
             cfg,
             KIND_QUARTERLY,
             &key,
+            ctx.language,
             layered_estimate(est),
             &default_export_path(
                 &state.export_dir,

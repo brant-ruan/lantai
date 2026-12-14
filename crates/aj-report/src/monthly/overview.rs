@@ -22,13 +22,9 @@ pub struct MonthOverview {
     pub report_status: Option<ReportStatus>,
 }
 
-/// Group week overviews into calendar months, newest month first. Pure logic; the
-/// report status is left empty.
-pub fn group_weeks(weeks: &[WeekOverview]) -> Vec<MonthOverview> {
-    let mut months: BTreeMap<Month, MonthOverview> = BTreeMap::new();
-    for w in weeks {
-        let month = w.week.month();
-        let m = months.entry(month).or_insert_with(|| MonthOverview {
+impl MonthOverview {
+    pub(crate) fn empty(month: Month) -> Self {
+        Self {
             month,
             active_weeks: 0,
             reported_weeks: 0,
@@ -37,7 +33,19 @@ pub fn group_weeks(weeks: &[WeekOverview]) -> Vec<MonthOverview> {
             active_minutes: 0,
             unassigned_slices: 0,
             report_status: None,
-        });
+        }
+    }
+}
+
+/// Group week overviews into calendar months, newest month first. Pure logic; the
+/// report status is left empty.
+pub fn group_weeks(weeks: &[WeekOverview]) -> Vec<MonthOverview> {
+    let mut months: BTreeMap<Month, MonthOverview> = BTreeMap::new();
+    for w in weeks {
+        let month = w.week.month();
+        let m = months
+            .entry(month)
+            .or_insert_with(|| MonthOverview::empty(month));
         m.active_weeks += 1;
         if w.report_status.is_some() {
             m.reported_weeks += 1;

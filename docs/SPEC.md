@@ -1705,7 +1705,14 @@ so search and copy need no conversion.
   annotations among those on the same point. The back end moves several blocks in one transaction
   (`move_to`). During drags and marquee selection, report content takes no pointer events (WebKit
   would leave hover styles behind), so hit tests compare rectangles.
-- The sidebar shows each day's count of top-level human nodes; days with only notes are listed.
+- Every day, week, month and quarter opens with its canonical report title, even before
+  generation. The title also accompanies copied notes. Offer a first note directly below it.
+  Show compact generation and session actions only when applicable. Keep links to missing
+  lower-level reports when generation depends on them.
+- The sidebar lists a period with visible activity, a saved report or written notes of its own.
+  Count top-level note trees with content, excluding blank drafts. Removing the last item drops
+  the row without navigating away. Undo restores it. Notes alone show a count without activity
+  stats or an agent status. They never create activity in a longer period.
 - **Project page:** every period's project notes and annotations can be edited in place, exactly as
   in the period's report. Project-page notes sit at the top; they belong to no period, are never
   sent to a model, and are not counted or searched.

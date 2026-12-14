@@ -124,11 +124,18 @@ impl Store {
     }
 
     /// Top-level notes and annotations per period key of one kind (for the sidebar); the
-    /// blocks under them are part of the same note.
+    /// blocks under them are part of the same note. Follow written blocks up to their roots
+    /// so an empty editor never adds a period, but a blank parent with text below it does.
     pub fn human_counts(&self, period_kind: &str) -> Result<Vec<HumanCountRow>> {
         let mut stmt = self.conn.prepare(
-            "SELECT period_key, COUNT(*) FROM human_nodes
-             WHERE period_kind = ?1 AND parent_id IS NULL
+            "WITH RECURSIVE written(id, parent_id, period_key) AS (
+                 SELECT id, parent_id, period_key FROM human_nodes
+                 WHERE period_kind = ?1 AND trim(body, char(9, 10, 13, 32, 160, 12288)) <> ''
+                 UNION
+                 SELECT p.id, p.parent_id, p.period_key FROM human_nodes p
+                 JOIN written w ON p.id = w.parent_id
+             )
+             SELECT period_key, COUNT(*) FROM written WHERE parent_id IS NULL
              GROUP BY period_key ORDER BY period_key",
         )?;
         let rows = stmt

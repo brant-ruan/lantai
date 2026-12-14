@@ -35,6 +35,7 @@ export interface DaysResponse {
 }
 
 export interface WeekOverview {
+  notes: number;
   /** ISO week key, e.g. "2026-W47". */
   week: string;
   monday: string;
@@ -52,6 +53,7 @@ export interface WeeksResponse {
 }
 
 export interface MonthOverview {
+  notes: number;
   /** Calendar month key, e.g. "2026-11". */
   month: string;
   firstWeek: string;
@@ -71,6 +73,7 @@ export interface MonthsResponse {
 }
 
 export interface QuarterOverview {
+  notes: number;
   /** Quarter key, e.g. "2026-Q4". */
   quarter: string;
   /** Its three month keys, in order. */
@@ -416,6 +419,7 @@ export interface RemovedLines {
 }
 
 export interface ReportState {
+  title: string;
   estimate: DailyEstimate;
   meta: ReportMeta | null;
   versions: ReportVersion[];

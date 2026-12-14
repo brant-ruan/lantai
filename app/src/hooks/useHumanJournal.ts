@@ -59,8 +59,6 @@ export function useHumanJournal(
   onError: (message: string) => void,
   onCountChanged?: () => void
 ): HumanJournal {
-  const countChanged = useRef(onCountChanged);
-  countChanged.current = onCountChanged;
   const [view, setView] = useState<HumanView>(EMPTY);
   const [focusId, setFocusId] = useState<number | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<number>>(NONE);
@@ -74,11 +72,14 @@ export function useHumanJournal(
   const target = useMemo(() => JSON.parse(scopeKey) as HumanScope, [scopeKey]);
 
   const run = useCallback(
-    <T,>(task: () => Promise<T>): Promise<T | null> => {
+    <T,>(task: () => Promise<T>, changed = true): Promise<T | null> => {
       const started = scopeKey;
       const next = queue.current.then(async () => {
         try {
-          return await task();
+          const result = await task();
+          // A save can finish after navigation. Refresh its original list even then.
+          if (changed) onCountChanged?.();
+          return result;
         } catch (e) {
           onError(errorText(e));
           return null;
@@ -87,7 +88,7 @@ export function useHumanJournal(
       queue.current = next;
       return next.then((r) => (scopeRef.current === started ? r : null));
     },
-    [scopeKey, onError],
+    [scopeKey, onError, onCountChanged],
   );
 
   // Reload when the scope or the report version changes. A reload of the same scope keeps the
@@ -100,17 +101,16 @@ export function useHumanJournal(
       setView(EMPTY);
       setSelected(NONE);
     }
-    void run(() => api.humanLoad(target)).then((v) => v && setView(v));
+    void run(() => api.humanLoad(target), false).then((v) => v && setView(v));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target, reloadKey]);
 
   const create = useCallback(
     async (place: HumanNewPlace, body = "") => {
-      const r = await run(() => api.humanCreate(target, place, body));
+      const r = await run(() => api.humanCreate(target, place, body), !!body.trim());
       if (!r) return null;
       setView(r.view);
       setFocusId(r.id);
-      countChanged.current?.();
       return r.id;
     },
     [run, target],
@@ -130,7 +130,6 @@ export function useHumanJournal(
       if (v) {
         setView(v);
         setFocusId(id);
-        if (direction === "indent" || direction === "outdent") countChanged.current?.();
       }
     },
     [run, target],
@@ -142,7 +141,6 @@ export function useHumanJournal(
       if (!v) return;
       setView(v);
       setSelected(new Set());
-      countChanged.current?.();
     },
     [run, target],
   );
@@ -163,7 +161,6 @@ export function useHumanJournal(
       if (r.removed.length > 0) {
         undoStack.current = [...undoStack.current.slice(1 - UNDO_DEPTH), r.removed];
       }
-      countChanged.current?.();
     },
     [run, target],
   );
@@ -177,7 +174,6 @@ export function useHumanJournal(
       // Select what came back, so it is easy to see (and to delete again).
       const restored = new Set(v.nodes.map((n) => n.id));
       setSelected(new Set(rows.map((r) => r.id).filter((id) => restored.has(id))));
-      countChanged.current?.();
     });
     return true;
   }, [run, target]);

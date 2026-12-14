@@ -32,6 +32,7 @@ pub mod report_io;
 pub mod rollup;
 pub mod search;
 pub mod self_stats;
+pub mod sidebar;
 pub mod stage1;
 pub mod structure;
 pub mod summarize;

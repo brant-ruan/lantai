@@ -22,13 +22,9 @@ pub struct QuarterOverview {
     pub report_status: Option<ReportStatus>,
 }
 
-/// Group month overviews into quarters, newest quarter first. Pure logic; the report status
-/// is left empty.
-pub fn group_months(months: &[MonthOverview]) -> Vec<QuarterOverview> {
-    let mut quarters: BTreeMap<Quarter, QuarterOverview> = BTreeMap::new();
-    for m in months {
-        let quarter = m.month.quarter();
-        let q = quarters.entry(quarter).or_insert_with(|| QuarterOverview {
+impl QuarterOverview {
+    pub(crate) fn empty(quarter: Quarter) -> Self {
+        Self {
             quarter,
             active_months: 0,
             reported_months: 0,
@@ -37,7 +33,19 @@ pub fn group_months(months: &[MonthOverview]) -> Vec<QuarterOverview> {
             active_minutes: 0,
             unassigned_slices: 0,
             report_status: None,
-        });
+        }
+    }
+}
+
+/// Group month overviews into quarters, newest quarter first. Pure logic; the report status
+/// is left empty.
+pub fn group_months(months: &[MonthOverview]) -> Vec<QuarterOverview> {
+    let mut quarters: BTreeMap<Quarter, QuarterOverview> = BTreeMap::new();
+    for m in months {
+        let quarter = m.month.quarter();
+        let q = quarters
+            .entry(quarter)
+            .or_insert_with(|| QuarterOverview::empty(quarter));
         q.active_months += 1;
         if m.report_status.is_some() {
             q.reported_months += 1;

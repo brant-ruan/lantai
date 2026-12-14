@@ -109,6 +109,7 @@ pub struct RemovedLinesDto {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportStateDto {
+    pub title: String,
     pub estimate: ReportEstimateDto,
     pub meta: Option<ReportMetaDto>,
     pub versions: Vec<ReportVersionDto>,
@@ -349,6 +350,7 @@ pub fn report_state(
     cfg: &AppConfig,
     report_type: &str,
     period_key: &str,
+    language: &aj_report::lang::Language,
     estimate: ReportEstimateDto,
     default_export_path: &Path,
 ) -> CmdResult<ReportStateDto> {
@@ -359,6 +361,7 @@ pub fn report_state(
             current_version_id: m.current_version_id,
         });
     Ok(ReportStateDto {
+        title: aj_report::structure::report_title(report_type, period_key, language),
         estimate,
         meta,
         versions: version_dtos(store, cfg, report_type, period_key)?,

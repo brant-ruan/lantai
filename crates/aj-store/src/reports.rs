@@ -87,6 +87,16 @@ pub struct BatchStatusResult {
 }
 
 impl Store {
+    /// Global reports remain browsable when their source activity disappears.
+    pub fn report_statuses(&self, kind: &str) -> Result<Vec<(String, ReportStatus)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT period_key, status FROM reports
+             WHERE report_type = ?1 AND project_id IS NULL AND current_version_id IS NOT NULL",
+        )?;
+        let rows = stmt.query_map([kind], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Save a new version and make it the current one. A version the model wrote sets the report
     /// back to draft; a user's edit keeps its status.
     pub fn save_report_version(&mut self, v: &NewReportVersion) -> Result<i64> {

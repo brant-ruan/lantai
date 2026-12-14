@@ -97,7 +97,7 @@ export const zhHans = {
     loading: "加载中…",
     optional: "（可选）",
     reportStatus: (status: string | null) =>
-      status === "final" ? "已定稿" : status === "draft" ? "草稿" : "还没有报告",
+      status === "final" ? "已定稿" : status === "draft" ? "草稿" : "尚未生成 Agent 报告",
     generating: (stage: "stage1" | "stage2") =>
       stage === "stage2" ? "正在撰写报告…" : "正在摘要会话…",
   },
@@ -1032,7 +1032,6 @@ export const zhHans = {
     updateTitle: (projects: string) => `只重写 ${projects}；其他小节（包括你的手改）保持不变`,
     update: "更新",
     regenerate: "重新生成",
-    generate: "生成",
     options: "选项",
     prompt: "提示词",
     model: "模型",
@@ -1041,11 +1040,6 @@ export const zhHans = {
     versionHistory: (n: number) => `版本历史（${n}）`,
     exportMarkdown: "导出 Markdown…",
     exportTitle: (kind: string) => `导出${zhReport(kind)}`,
-    noReport: (kind: string, period: string) => `${period} 还没有${zhReport(kind)}`,
-    partsFirst: (kind: string) =>
-      `请先生成本${kind === "quarterly" ? "季" : "月"}的${zhPartReport(kind)}，再生成${zhReport(kind)}。`,
-    reviewThen: (kind: string) => `先查看${zhUnit(kind)}的会话，再生成。`,
-    generating: "生成中…",
     generateKind: (kind: string) => `生成${zhReport(kind)}`,
     reviewSessions: "查看会话",
     outOfDate: (summary: string, projects: string) =>

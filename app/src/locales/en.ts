@@ -105,7 +105,7 @@ export const en = {
     loading: "Loading...",
     optional: "(optional)",
     reportStatus: (status: string | null): string =>
-      status === "final" ? "Final" : status === "draft" ? "Draft" : "No report yet",
+      status === "final" ? "Final" : status === "draft" ? "Draft" : "No Agent report yet",
     generating: (stage: "stage1" | "stage2"): string =>
       stage === "stage2" ? "Writing report..." : "Summarizing sessions...",
   },
@@ -1083,7 +1083,6 @@ export const en = {
       `Rewrite only ${projects}; other sections, including your edits, stay as they are`,
     update: "Update",
     regenerate: "Regenerate",
-    generate: "Generate",
     options: "Options",
     prompt: "Prompt",
     model: "Model",
@@ -1092,11 +1091,6 @@ export const en = {
     versionHistory: (n: number) => `Version history (${n})`,
     exportMarkdown: "Export Markdown\u2026",
     exportTitle: (kind: string): string => `Export ${reportOf(kind)}`,
-    noReport: (kind: string, period: string): string => `No ${reportOf(kind)} for ${period} yet`,
-    partsFirst: (kind: string): string =>
-      `Generate the ${unitOf(kind)}'s ${partOf(kind)}ly reports first, then generate the ${reportOf(kind)}.`,
-    reviewThen: (kind: string): string => `Review the ${unitOf(kind)}'s sessions, then generate.`,
-    generating: "Generating\u2026",
     generateKind: (kind: string): string => `Generate ${reportOf(kind)}`,
     reviewSessions: "Review sessions",
     outOfDate: (summary: string, projects: string) =>

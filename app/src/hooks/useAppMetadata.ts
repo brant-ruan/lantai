@@ -10,6 +10,7 @@ import type {
   DayOverview,
   Diagnostics,
   MonthOverview,
+  PeriodMode,
   ProjectsOverview,
   PromptItem,
   QuarterOverview,
@@ -55,9 +56,11 @@ export function useAppMetadata(
   // Bumped on every refresh, so report batches re-plan from the new lists.
   const [revision, setRevision] = useState(0);
 
+  const listRequests = useRef({ daily: 0, weekly: 0, monthly: 0, quarterly: 0 });
   const request = useRef(0);
   const refresh = useCallback(async () => {
     const current = ++request.current;
+    const lists = { ...listRequests.current };
     const [daysRes, weeksRes, monthsRes, quartersRes, p, po, h] = await Promise.all([
       api.listDays(showIgnoredDaysRef.current),
       api.listWeeks(),
@@ -70,13 +73,13 @@ export function useAppMetadata(
     if (current !== request.current) return;
     setRevision((r) => r + 1);
     setToday(daysRes.today);
-    setDays(daysRes.days);
+    if (lists.daily === listRequests.current.daily) setDays(daysRes.days);
     setCurrentWeek(weeksRes.currentWeek);
-    setWeeks(weeksRes.weeks);
+    if (lists.weekly === listRequests.current.weekly) setWeeks(weeksRes.weeks);
     setCurrentMonth(monthsRes.currentMonth);
-    setMonths(monthsRes.months);
+    if (lists.monthly === listRequests.current.monthly) setMonths(monthsRes.months);
     setCurrentQuarter(quartersRes.currentQuarter);
-    setQuarters(quartersRes.quarters);
+    if (lists.quarterly === listRequests.current.quarterly) setQuarters(quartersRes.quarters);
     setPrompts(p);
     setProjectsOverview(po);
     setHealth(h);
@@ -101,12 +104,37 @@ export function useAppMetadata(
     );
   }, [selections]);
 
-  /** Reload only the day list (note counts changed). */
-  const refreshDays = useCallback(() => {
-    api
-      .listDays(showIgnoredDaysRef.current)
-      .then((r) => setDays(r.days))
-      .catch((e) => onError(errorText(e)));
+  /** A note edit affects only its own period list. Ignore out-of-order responses. */
+  const refreshNotes = useCallback(async (mode: PeriodMode) => {
+    const id = ++listRequests.current[mode];
+    const full = request.current;
+    const latest = () => id === listRequests.current[mode] && full === request.current;
+    try {
+      switch (mode) {
+        case "daily": {
+          const result = await api.listDays(showIgnoredDaysRef.current);
+          if (latest()) setDays(result.days);
+          break;
+        }
+        case "weekly": {
+          const result = await api.listWeeks();
+          if (latest()) setWeeks(result.weeks);
+          break;
+        }
+        case "monthly": {
+          const result = await api.listMonths();
+          if (latest()) setMonths(result.months);
+          break;
+        }
+        case "quarterly": {
+          const result = await api.listQuarters();
+          if (latest()) setQuarters(result.quarters);
+          break;
+        }
+      }
+    } catch (e) {
+      onError(errorText(e));
+    }
   }, [onError]);
 
   /** Reload only the sources' parsing health. */
@@ -155,7 +183,7 @@ export function useAppMetadata(
     health,
     revision,
     refresh,
-    refreshDays,
+    refreshNotes,
     refreshHealth,
     dayPeriods,
     weekPeriods,

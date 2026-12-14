@@ -14,6 +14,11 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+### Changed
+
+- Days, weeks, months and quarters open with their usual title and a place to write, even
+  without sessions. The sidebar also lists periods with only notes or a saved report.
+
 ## [0.10.0] - 2026-12-13
 
 IR 1.0.0 · Schema 15.

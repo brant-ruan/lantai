@@ -194,17 +194,18 @@ export function ReportPanel({
     onError,
     onNotesChanged,
   );
+  const markdown = currentVersion?.markdown ?? reportState?.title ?? `# ${date}`;
   const human = useHumanLayer({
     journal,
     projects,
-    markdown: currentVersion?.markdown ?? "",
+    markdown,
     links: { onSelectAnchor, onOpenPeriod },
   });
   const showHuman = sourceFilter !== "agent";
   // What the copy button copies: the text on screen under the current source filter.
   const copyText = () =>
     periodMarkdown({
-      markdown: currentVersion?.markdown ?? "",
+      markdown,
       journal,
       projects,
       filter: sourceFilter,
@@ -215,7 +216,7 @@ export function ReportPanel({
   const noteFolds = useNoteFolds(journal, showHuman);
   const details = detailsToggle([
     {
-      present: sourceFilter !== "human" && outlineState.hasNested,
+      present: !!currentVersion && sourceFilter !== "human" && outlineState.hasNested,
       expanded: outlineState.allExpanded,
       setExpanded: (value) =>
         setExpandCmd((prev) => ({ expandAll: value, seq: prev.seq + 1 })),
@@ -258,6 +259,7 @@ export function ReportPanel({
   const canGenerate =
     !!estimate &&
     (layered ? estimate.digestsCached > 0 : estimate.slicesUsed > 0);
+  const showAgentControls = !!currentVersion || generating || canGenerate;
   const unreportedParts = layered ? (estimate?.unreportedParts ?? []) : [];
 
   const unreportedBanner =
@@ -332,136 +334,140 @@ export function ReportPanel({
             disabled={mode !== "preview"}
           />
 
-          <div className="pill-group icon-pills" role="radiogroup" aria-label={t.mode}>
-            <button
-              type="button"
-              role="radio"
-              className={`pill ${mode === "preview" ? "active" : ""}`}
-              aria-checked={mode === "preview"}
-              aria-label={t.preview}
-              data-tip={t.preview}
-              disabled={!currentVersion}
-              onClick={() => setMode("preview")}
-            >
-              <EyeIcon />
-            </button>
-            <button
-              type="button"
-              role="radio"
-              className={`pill ${mode === "edit" ? "active" : ""}`}
-              aria-checked={mode === "edit"}
-              aria-label={t.edit}
-              data-tip={t.edit}
-              disabled={!currentVersion}
-              onClick={() => setMode("edit")}
-            >
-              <PencilIcon />
-            </button>
-          </div>
-
-          {/* One button whose width fits its longest label, so nothing moves when it changes. */}
-          <button
-            type="button"
-            className={`btn btn-sm ${generating ? "btn-danger" : "btn-primary"}`}
-            disabled={!generating && !staleness && !canGenerate}
-            title={
-              staleness && !generating
-                ? t.updateTitle(staleness.projects.join(tr.meta.listSeparator))
-                : undefined
-            }
-            onClick={() =>
-              generating
-                ? void onCancel()
-                : staleness
-                  ? void onGenerate(true)
-                  : void onGenerate()
-            }
-          >
-            <LabelSwap
-              current={generating ? "cancel" : staleness ? "update" : currentVersion ? "regenerate" : "generate"}
-              labels={{
-                generate: t.generate,
-                regenerate: t.regenerate,
-                update: t.update,
-                cancel: tr.common.cancel,
-              }}
-            />
-          </button>
-
-          <MoreMenu tip={t.options}>
-            {(close) => (
-              <div className="dropdown-form">
-                {estimateSummary && (
-                  <div className="dropdown-meta">{estimateSummary}</div>
-                )}
-                <label className="dropdown-field">
-                  <span>{t.prompt}</span>
-                  <select
-                    value={selectedPrompt}
-                    onChange={(e) => onSelectPrompt(e.target.value)}
+          {showAgentControls && (
+            <>
+              {currentVersion && (
+                <div className="pill-group icon-pills" role="radiogroup" aria-label={t.mode}>
+                  <button
+                    type="button"
+                    role="radio"
+                    className={`pill ${mode === "preview" ? "active" : ""}`}
+                    aria-checked={mode === "preview"}
+                    aria-label={t.preview}
+                    data-tip={t.preview}
+                    onClick={() => setMode("preview")}
                   >
-                    {prompts.map((p) => (
-                      <option key={p.id} value={p.name}>
-                        {p.name}
-                        {p.isDefault ? t.defaultSuffix : ""}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="dropdown-field">
-                  <span>{t.model}</span>
-                  <select
-                    value={selectedEngine || defaultEngine || ""}
-                    onChange={(e) => onSelectEngine(e.target.value)}
+                    <EyeIcon />
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    className={`pill ${mode === "edit" ? "active" : ""}`}
+                    aria-checked={mode === "edit"}
+                    aria-label={t.edit}
+                    data-tip={t.edit}
+                    onClick={() => setMode("edit")}
                   >
-                    {engines.map((name) => (
-                      <option key={name} value={name}>
-                        {name}
-                        {name === defaultEngine ? t.defaultSuffix : ""}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {currentVersion && (
-                  <>
-                    <div className="dropdown-sep" />
-                    {staleness && !generating && (
-                      <button
-                        type="button"
-                        className="dropdown-item"
-                        onClick={() => {
-                          void onGenerate();
-                          close();
-                        }}
-                      >
-                        {t.regenerateWhole}
-                      </button>
+                    <PencilIcon />
+                  </button>
+                </div>
+              )}
+
+              {(currentVersion || generating) && (
+                <button
+                  type="button"
+                  className={`btn btn-sm ${generating ? "btn-danger" : "btn-primary"}`}
+                  disabled={!generating && !staleness && !canGenerate}
+                  title={
+                    staleness && !generating
+                      ? t.updateTitle(staleness.projects.join(tr.meta.listSeparator))
+                      : undefined
+                  }
+                  onClick={() =>
+                    generating
+                      ? void onCancel()
+                      : staleness
+                        ? void onGenerate(true)
+                        : void onGenerate()
+                  }
+                >
+                  <LabelSwap
+                    current={generating ? "cancel" : staleness ? "update" : "regenerate"}
+                    labels={{
+                      regenerate: t.regenerate,
+                      update: t.update,
+                      cancel: tr.common.cancel,
+                    }}
+                  />
+                </button>
+              )}
+
+              <MoreMenu tip={t.options}>
+                {(close) => (
+                  <div className="dropdown-form">
+                    {estimateSummary && (
+                      <div className="dropdown-meta">{estimateSummary}</div>
                     )}
-                    <button
-                      type="button"
-                      className="dropdown-item"
-                      onClick={() => {
-                        setMode("compare");
-                        close();
-                      }}
-                    >
-                      {t.versionHistory(versions.length)}
-                    </button>
-                    <button
-                      type="button"
-                      className="dropdown-item"
-                      onClick={() => {
-                        setExportOpen(true);
-                        close();
-                      }}
-                    >
-                      {t.exportMarkdown}
-                    </button>
-                  </>
+                    <label className="dropdown-field">
+                      <span>{t.prompt}</span>
+                      <select
+                        value={selectedPrompt}
+                        onChange={(e) => onSelectPrompt(e.target.value)}
+                      >
+                        {prompts.map((p) => (
+                          <option key={p.id} value={p.name}>
+                            {p.name}
+                            {p.isDefault ? t.defaultSuffix : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="dropdown-field">
+                      <span>{t.model}</span>
+                      <select
+                        value={selectedEngine || defaultEngine || ""}
+                        onChange={(e) => onSelectEngine(e.target.value)}
+                      >
+                        {engines.map((name) => (
+                          <option key={name} value={name}>
+                            {name}
+                            {name === defaultEngine ? t.defaultSuffix : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {currentVersion && (
+                      <>
+                        <div className="dropdown-sep" />
+                        {staleness && !generating && (
+                          <button
+                            type="button"
+                            className="dropdown-item"
+                            onClick={() => {
+                              void onGenerate();
+                              close();
+                            }}
+                          >
+                            {t.regenerateWhole}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="dropdown-item"
+                          onClick={() => {
+                            setMode("compare");
+                            close();
+                          }}
+                        >
+                          {t.versionHistory(versions.length)}
+                        </button>
+                        <button
+                          type="button"
+                          className="dropdown-item"
+                          onClick={() => {
+                            setExportOpen(true);
+                            close();
+                          }}
+                        >
+                          {t.exportMarkdown}
+                        </button>
+                      </>
+                    )}
+                  </div>
                 )}
-              </div>
-            )}
-          </MoreMenu>
+              </MoreMenu>
+            </>
+          )}
         </div>
       </header>
 
@@ -477,94 +483,69 @@ export function ReportPanel({
         onImportConflictAsVersion={onSaveEdit}
       />
 
-      {!currentVersion ? (
-        <ReportCanvas>
+      <ReportCanvas>
+        {mode === "preview" && (
           <div className="report-document">
             {unreportedBanner}
-            <div className="empty-card">
-              <div className="empty-card-title">
-                {t.noReport(kind, date)}
-              </div>
-              <div className="muted-line">
-                {layered && estimate?.digestsCached === 0
-                  ? t.partsFirst(kind)
-                  : estimateSummary || t.reviewThen(kind)}
-              </div>
-              <div className="toolbar-actions">
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  disabled={generating || !canGenerate}
-                  onClick={() => void onGenerate()}
-                >
-                  {generating ? t.generating : t.generateKind(kind)}
-                </button>
-                {onOpenSessions && (
+            {!generating && generationWarnings && (
+              generationWarnings.versionId === null ||
+              generationWarnings.versionId === currentVersion?.id
+            ) && (
+              <GenerationNotice
+                warnings={generationWarnings.warnings}
+                onOpenSlice={(id) => onSelectAnchor(id)}
+                onDismiss={() => onDismissWarnings?.()}
+              />
+            )}
+            {staleness && !generating && (
+              <div className="banner banner-warn">
+                <span>
+                  {t.outOfDate(stalenessSummary, staleness.projects.join(tr.meta.listSeparator))}
+                </span>
+                <div className="banner-actions">
                   <button
                     type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={onOpenSessions}
+                    className="btn btn-secondary btn-xs"
+                    onClick={() => void onGenerate(true)}
                   >
-                    {t.reviewSessions}
-                    {estimate ? ` (${estimate.slicesUsed})` : ""}
+                    {t.updateSections(staleness.projects.length)}
                   </button>
-                )}
-                {showHuman && human.addMenu}
-                {showHuman && human.hasNotes && copyButton}
+                </div>
               </div>
-            </div>
-            {showHuman && human.humanOnly}
-          </div>
-        </ReportCanvas>
-      ) : (
-        <ReportCanvas>
-          {mode === "preview" && (
-            <div className="report-document">
-              {unreportedBanner}
-              {!generating && generationWarnings && (
-                generationWarnings.versionId === null ||
-                generationWarnings.versionId === currentVersion?.id
-              ) && (
-                <GenerationNotice
-                  warnings={generationWarnings.warnings}
-                  onOpenSlice={(id) => onSelectAnchor(id)}
-                  onDismiss={() => onDismissWarnings?.()}
-                />
-              )}
-              {staleness && !generating && (
-                <div className="banner banner-warn">
-                  <span>
-                    {t.outOfDate(stalenessSummary, staleness.projects.join(tr.meta.listSeparator))}
-                  </span>
-                  <div className="banner-actions">
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-xs"
-                      onClick={() => void onGenerate(true)}
-                    >
-                      {t.updateSections(staleness.projects.length)}
-                    </button>
-                  </div>
-                </div>
-              )}
-              {sourceFilter === "human" ? (
-                <div className="markdown-body">
-                  <header className="report-doc-header">
-                    <h1 className="report-doc-title">
-                      {currentVersion.markdown.split("\n")[0].replace(/^#\s+/, "")}
-                    </h1>
-                    <div className="report-doc-actions">
-                      <div className="report-doc-action-row">
-                        {human.addMenu}
-                        {statusBadge}
-                        {copyButton}
-                        {detailsButton}
-                      </div>
+            )}
+            {!currentVersion || sourceFilter === "human" ? (
+              <div className="markdown-body">
+                <header className="report-doc-header journal-header">
+                  <h1 className="report-doc-title">
+                    {markdown.split("\n")[0].replace(/^#\s+/, "")}
+                  </h1>
+                  <div className="report-doc-actions">
+                    <div className="report-doc-action-row">
+                      {!currentVersion && !generating && canGenerate && (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-xs"
+                          title={estimateSummary}
+                          onClick={() => void onGenerate()}
+                        >
+                          {t.generateKind(kind)}
+                        </button>
+                      )}
+                      {!currentVersion && onOpenSessions && (
+                        <button type="button" className="btn btn-secondary btn-xs" onClick={onOpenSessions}>
+                          {t.reviewSessions}
+                        </button>
+                      )}
+                      {showHuman && human.addMenu}
+                      {statusBadge}
+                      {(currentVersion || (showHuman && human.hasNotes)) && copyButton}
+                      {detailsButton}
                     </div>
-                  </header>
-                  {human.humanOnly}
-                </div>
-              ) : (
+                  </div>
+                </header>
+                {showHuman && human.humanOnly}
+              </div>
+            ) : (
               <MarkdownReport
                 markdown={currentVersion.markdown}
                 onSelectAnchor={onSelectAnchor}
@@ -615,48 +596,46 @@ export function ReportPanel({
                 expandSeq={expandCmd.seq}
                 onExpandStateChange={handleOutlineStateChange}
               />
-              )}
-            </div>
-          )}
+            )}
+          </div>
+        )}
 
-          {mode === "edit" && (
-            <div className="report-document full-h">
-              <div className="editor-wrap">
-                <textarea
-                  className="report-editor"
-                  value={editorText}
-                  onChange={(e) => setEditorText(e.target.value)}
-                />
-                <div className="editor-actions">
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    disabled={
-                      editorText.trim() === currentVersion.markdown.trim()
-                    }
-                    onClick={async () => {
-                      await onSaveEdit(editorText);
-                      setMode("preview");
-                    }}
-                  >
-                    {t.saveAsNewVersion}
-                  </button>
-                </div>
+        {currentVersion && mode === "edit" && (
+          <div className="report-document full-h">
+            <div className="editor-wrap">
+              <textarea
+                className="report-editor"
+                value={editorText}
+                onChange={(e) => setEditorText(e.target.value)}
+              />
+              <div className="editor-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={
+                    editorText.trim() === currentVersion.markdown.trim()
+                  }
+                  onClick={async () => {
+                    await onSaveEdit(editorText);
+                    setMode("preview");
+                  }}
+                >
+                  {t.saveAsNewVersion}
+                </button>
               </div>
             </div>
-          )}
-
-          {mode === "compare" && (
-            <div className="report-document full-h">
-              <VersionHistory
-                versions={versions}
-                onBack={() => setMode("preview")}
-                onRestore={(id) => void onRestoreVersion(id)}
-              />
-            </div>
-          )}
-        </ReportCanvas>
-      )}
+          </div>
+        )}
+        {mode === "compare" && (
+          <div className="report-document full-h">
+            <VersionHistory
+              versions={versions}
+              onBack={() => setMode("preview")}
+              onRestore={(id) => void onRestoreVersion(id)}
+            />
+          </div>
+        )}
+      </ReportCanvas>
       {marquee}
     </section>
   );

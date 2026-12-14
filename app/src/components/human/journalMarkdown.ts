@@ -116,8 +116,7 @@ class Writer {
 }
 
 /**
- * A report period as copied: `markdown` is the version on screen as displayed ("" when there
- * is none yet).
+ * A report period as copied: `markdown` is the displayed version or just the period heading.
  */
 export function periodMarkdown({
   markdown,

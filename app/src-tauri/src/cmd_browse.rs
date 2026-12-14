@@ -12,11 +12,8 @@ use aj_core::scan::{scan, ScanOptions};
 use aj_core::slice::local_date;
 use aj_report::lang::Language;
 use aj_report::material;
-use aj_report::monthly::month_overviews;
 use aj_report::period::{Month, Quarter, Week};
 use aj_report::prompt_library::{self, KIND_DAILY, KIND_MONTHLY, KIND_QUARTERLY, KIND_WEEKLY};
-use aj_report::quarterly::quarter_overviews;
-use aj_report::weekly::week_overviews;
 use aj_report::StoredDigest;
 use aj_store::{IgnoreState, SessionRow, SliceRow, Store, TurnItem};
 use anyhow::Context;
@@ -386,19 +383,19 @@ pub fn list_days(
     include_ignored: Option<bool>,
 ) -> CmdResult<DaysResponseDto> {
     let store = state.open_store()?;
-    let rows = aj_core::overview::day_rows(&store, include_ignored.unwrap_or(false))?;
+    let rows = aj_report::sidebar::days(&store, include_ignored.unwrap_or(false))?;
     let today = local_date(Utc::now(), &Local, state.core_config()?.day_boundary_hour).to_string();
     Ok(DaysResponseDto {
         today,
         days: rows
             .into_iter()
             .map(|r| DayOverviewDto {
-                local_date: r.day.local_date,
-                slices: r.day.slices,
-                ignored_slices: r.day.ignored_slices,
-                active_minutes: r.day.active_minutes,
-                unassigned_slices: r.day.unassigned_slices,
-                report_status: r.day.report_status.map(|s| s.to_string()),
+                local_date: r.period.local_date,
+                slices: r.period.slices,
+                ignored_slices: r.period.ignored_slices,
+                active_minutes: r.period.active_minutes,
+                unassigned_slices: r.period.unassigned_slices,
+                report_status: r.period.report_status.map(|s| s.to_string()),
                 notes: r.notes,
             })
             .collect(),
@@ -408,6 +405,7 @@ pub fn list_days(
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WeekOverviewDto {
+    pub notes: u64,
     pub week: String,
     pub monday: String,
     pub sunday: String,
@@ -425,26 +423,29 @@ pub struct WeeksResponseDto {
     pub weeks: Vec<WeekOverviewDto>,
 }
 
-/// Every week with activity, newest first.
+/// Every week with activity, notes or a report, newest first.
 #[tauri::command(async)]
 pub fn list_weeks(state: tauri::State<'_, AppState>) -> CmdResult<WeeksResponseDto> {
     let store = state.open_store()?;
     let today = local_date(Utc::now(), &Local, state.core_config()?.day_boundary_hour);
-    let weeks = week_overviews(&store)?;
+    let weeks = aj_report::sidebar::weeks(&store)?;
     Ok(WeeksResponseDto {
         current_week: Week::containing(today).key(),
         weeks: weeks
             .into_iter()
-            .map(|w| WeekOverviewDto {
-                week: w.week.key(),
-                monday: w.week.monday().to_string(),
-                sunday: w.week.sunday().to_string(),
-                active_days: w.active_days,
-                slices: w.slices,
-                active_minutes: w.active_minutes,
-                unassigned_slices: w.unassigned_slices,
-                report_status: w.report_status.map(|s| s.to_string()),
-            })
+            .map(
+                |aj_report::sidebar::Row { period: w, notes }| WeekOverviewDto {
+                    notes,
+                    week: w.week.key(),
+                    monday: w.week.monday().to_string(),
+                    sunday: w.week.sunday().to_string(),
+                    active_days: w.active_days,
+                    slices: w.slices,
+                    active_minutes: w.active_minutes,
+                    unassigned_slices: w.unassigned_slices,
+                    report_status: w.report_status.map(|s| s.to_string()),
+                },
+            )
             .collect(),
     })
 }
@@ -452,6 +453,7 @@ pub fn list_weeks(state: tauri::State<'_, AppState>) -> CmdResult<WeeksResponseD
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MonthOverviewDto {
+    pub notes: u64,
     pub month: String,
     pub first_week: String,
     pub last_week: String,
@@ -471,17 +473,17 @@ pub struct MonthsResponseDto {
     pub months: Vec<MonthOverviewDto>,
 }
 
-/// Every calendar month with activity, newest first.
+/// Every calendar month with activity, notes or a report, newest first.
 #[tauri::command(async)]
 pub fn list_months(state: tauri::State<'_, AppState>) -> CmdResult<MonthsResponseDto> {
     let store = state.open_store()?;
     let today = local_date(Utc::now(), &Local, state.core_config()?.day_boundary_hour);
-    let months = month_overviews(&store)?;
+    let months = aj_report::sidebar::months(&store)?;
     Ok(MonthsResponseDto {
         current_month: Month::containing(today).key(),
         months: months
             .into_iter()
-            .map(|m| {
+            .map(|aj_report::sidebar::Row { period: m, notes }| {
                 let weeks = m.month.weeks();
                 let first_week = weeks
                     .first()
@@ -492,6 +494,7 @@ pub fn list_months(state: tauri::State<'_, AppState>) -> CmdResult<MonthsRespons
                     .map(|w| format!("W{:02}", w.monday().iso_week().week()))
                     .unwrap_or_default();
                 MonthOverviewDto {
+                    notes,
                     month: m.month.key(),
                     first_week,
                     last_week,
@@ -511,6 +514,7 @@ pub fn list_months(state: tauri::State<'_, AppState>) -> CmdResult<MonthsRespons
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QuarterOverviewDto {
+    pub notes: u64,
     pub quarter: String,
     /// Its three months, in order.
     pub months: Vec<String>,
@@ -530,26 +534,29 @@ pub struct QuartersResponseDto {
     pub quarters: Vec<QuarterOverviewDto>,
 }
 
-/// Every quarter with activity, newest first.
+/// Every quarter with activity, notes or a report, newest first.
 #[tauri::command(async)]
 pub fn list_quarters(state: tauri::State<'_, AppState>) -> CmdResult<QuartersResponseDto> {
     let store = state.open_store()?;
     let today = local_date(Utc::now(), &Local, state.core_config()?.day_boundary_hour);
     Ok(QuartersResponseDto {
         current_quarter: Quarter::containing(today).key(),
-        quarters: quarter_overviews(&store)?
+        quarters: aj_report::sidebar::quarters(&store)?
             .into_iter()
-            .map(|q| QuarterOverviewDto {
-                quarter: q.quarter.key(),
-                months: q.quarter.months().iter().map(Month::key).collect(),
-                active_months: q.active_months,
-                reported_months: q.reported_months,
-                active_days: q.active_days,
-                slices: q.slices,
-                active_minutes: q.active_minutes,
-                unassigned_slices: q.unassigned_slices,
-                report_status: q.report_status.map(|s| s.to_string()),
-            })
+            .map(
+                |aj_report::sidebar::Row { period: q, notes }| QuarterOverviewDto {
+                    notes,
+                    quarter: q.quarter.key(),
+                    months: q.quarter.months().iter().map(Month::key).collect(),
+                    active_months: q.active_months,
+                    reported_months: q.reported_months,
+                    active_days: q.active_days,
+                    slices: q.slices,
+                    active_minutes: q.active_minutes,
+                    unassigned_slices: q.unassigned_slices,
+                    report_status: q.report_status.map(|s| s.to_string()),
+                },
+            )
             .collect(),
     })
 }
