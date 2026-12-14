@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "../../i18n";
-import { label } from "../../projectTree";
 import { useDirectory } from "./Directory";
 
 export function Picker({
@@ -64,8 +63,8 @@ export function Picker({
             <div
               className={"context-menu project-picker" + (iconOnly ? " icon-picker" : "")}
               style={{
-                left: Math.max(6, Math.min(box.left, innerWidth - (iconOnly ? 330 : 290))),
-                top: Math.max(6, Math.min(box.bottom + 4, innerHeight - (iconOnly ? 394 : 328))),
+                left: Math.max(6, Math.min(box.left, innerWidth - (iconOnly ? 296 : 236))),
+                top: Math.max(6, Math.min(box.bottom + 4, innerHeight - (iconOnly ? 352 : 320))),
               }}
               onClick={(e) => e.stopPropagation()}
             >
@@ -89,35 +88,38 @@ export function ProjectChoices({
   const tree = useDirectory(),
     t = useT().tree;
   const [q, set] = useState("");
-  const groups = tree.groups(items, q);
+  const projects = tree.groups(items, q).flatMap((g) => g.items);
   return (
     <>
-      <input
-        type="search"
-        autoFocus
-        placeholder={t.search}
-        value={q}
-        onChange={(e) => set(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            if (groups[0]) choose(groups[0].items[0].id);
-          }
-        }}
-      />
-      {groups.map((g) => (
-        <div key={g.category?.id ?? 0}>
-          {!!tree.categories.length && (
-            <div className="dropdown-section-label">{g.category ? label(g.category) : t.other}</div>
-          )}
-          {g.items.map((p) => (
-            <button className="dropdown-item" type="button" key={p.id} onClick={() => choose(p.id)}>
-              {p.id === current ? "✓ " : ""}
-              {tree.display(p.name)}
-            </button>
-          ))}
-        </div>
-      ))}
+      <div className="picker-search-wrap">
+        <input
+          type="search"
+          className="picker-search"
+          autoFocus
+          placeholder={t.search}
+          value={q}
+          onChange={(e) => set(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              if (projects[0]) choose(projects[0].id);
+            }
+          }}
+        />
+      </div>
+      <div className="picker-list">
+        {projects.map((p) => (
+          <button
+            className={"dropdown-item dropdown-item-check" + (p.id === current ? " is-current" : "")}
+            type="button"
+            key={p.id}
+            onClick={() => choose(p.id)}
+          >
+            <span className="picker-item-label">{tree.display(p.name)}</span>
+            {p.id === current && <span className="dropdown-check-mark">✓</span>}
+          </button>
+        ))}
+      </div>
     </>
   );
 }

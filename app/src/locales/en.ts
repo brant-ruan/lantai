@@ -588,7 +588,7 @@ export const en = {
     collapse: "Collapse all",
     delete: "Delete category",
     warning: "Projects will move to the root. All project data will be kept.",
-    search: "Search projects or categories",
+    search: "Search projects",
     edit: "Edit category",
     editProject: "Edit project",
     empty: "No projects in this category.",

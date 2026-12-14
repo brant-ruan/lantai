@@ -552,7 +552,7 @@ export const zhHans = {
     collapse: "全部折叠",
     delete: "删除类别",
     warning: "所有项目将移到根目录，项目数据全部保留。",
-    search: "搜索项目或类别",
+    search: "搜索项目",
     edit: "编辑类别",
     editProject: "编辑项目",
     empty: "此类别中还没有项目。",

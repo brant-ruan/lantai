@@ -181,24 +181,61 @@
   z-index: 1100;
 }
 .project-picker {
-  width: min(280px, 95vw);
-  max-height: min(320px, 95vh);
-  overflow: auto;
-  padding: 8px;
+  width: min(224px, 92vw);
+  max-height: min(320px, 92vh);
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  gap: 4px;
+  overflow: hidden;
 }
-.project-picker input {
+.picker-search-wrap {
+  flex-shrink: 0;
+}
+.picker-search {
   width: 100%;
-  margin-bottom: 4px;
+  height: 28px;
+  min-width: 0;
+  padding: 0 8px;
+  border-radius: var(--r-6);
+  font-size: 12px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  transition: border-color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+}
+.picker-search:focus {
+  outline: 0;
+  background: var(--surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.picker-list {
+  overflow-y: auto;
+  max-height: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
 }
 .project-picker .dropdown-item,
 .human-project-menu .dropdown-item {
-  display: block;
-  text-align: left;
   width: 100%;
+  padding: 5px 8px;
+  font-size: 12.5px;
+}
+.picker-item-label {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
-.project-picker > * {
+.dropdown-item.is-current {
+  color: var(--accent);
+  font-weight: 550;
+}
+.project-picker .dropdown-sep {
+  margin: 2px 0;
   flex-shrink: 0;
 }
 .picker-button.btn {
@@ -211,116 +248,156 @@
 
 /* Keep icon and name controls at the same height, including the focus ring. */
 .confirm-modal:has(#tree-editor) {
-  width: min(448px, 92vw);
+  width: min(400px, 92vw);
 }
 .confirm-modal-body:has(#tree-editor) {
-  padding: 24px;
-  gap: 20px;
+  padding: 18px 20px 16px;
+  gap: 14px;
 }
 .confirm-modal-body:has(#tree-editor) h2 {
-  font-size: 18px;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
 }
 .confirm-modal:has(#tree-editor) .export-modal-foot {
-  padding: 14px 24px;
-  gap: 10px;
+  padding: 11px 20px;
+  gap: 8px;
 }
 .confirm-modal:has(#tree-editor) .export-modal-foot button {
-  min-width: 72px;
-  height: 34px;
-  font-size: 13px;
+  min-width: 64px;
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  border-radius: var(--r-6);
 }
 #tree-editor {
-  gap: 16px;
+  gap: 12px;
+}
+#tree-editor p {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.tree-target-pill {
+  padding: 8px 10px;
+  border-radius: var(--r-7);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .tree-identity {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 10px;
   align-items: end;
 }
 .tree-field {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
   min-width: 0;
 }
 .tree-field > span {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 550;
   color: var(--muted);
 }
 .tree-field input[type="text"],
-.tree-field select,
-.project-picker input[type="search"] {
+.tree-field select {
   width: 100%;
-  height: 42px;
+  height: 34px;
   min-width: 0;
-  padding: 0 12px;
-  border-radius: var(--r-8);
-  font-size: 14px;
+  padding: 0 10px;
+  border-radius: var(--r-7);
+  font-size: 13px;
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
 }
 .tree-field input:focus,
-.tree-field select:focus,
-.project-picker input[type="search"]:focus {
+.tree-field select:focus {
   outline: 0;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  box-shadow: 0 0 0 2.5px var(--accent-soft);
 }
 .emoji-field .picker-button.btn {
   display: grid;
   place-items: center;
-  font-size: 17px;
-  height: 30px;
-  min-width: 36px;
+  font-size: 16px;
+  height: 28px;
+  min-width: 32px;
   padding: 0;
   color: var(--muted);
 }
 .tree-field .emoji-field .picker-button {
-  width: 100%;
-  height: 42px;
-  font-size: 22px;
-  border-radius: var(--r-8);
+  width: 36px;
+  height: 34px;
+  font-size: 18px;
+  border-radius: var(--r-7);
+  background: var(--surface);
 }
 .emoji-field .picker-button:hover,
 .emoji-field .picker-button[aria-expanded="true"] {
   background: var(--accent-soft);
   border-color: var(--accent-border);
+  color: var(--accent);
 }
 .common-icons {
   display: grid;
   grid-template-columns: repeat(9, 1fr);
-  padding: 4px;
-  background: var(--surface-alt);
-  border-radius: var(--r-9);
-  margin-top: -4px;
+  gap: 2px;
+  padding: 3px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-7);
 }
-.common-icons button,
-.emoji-panel div .btn {
-  height: 36px;
-  font-size: 20px;
+.common-icons button {
+  height: 28px;
+  font-size: 16px;
   line-height: 1;
-  border-radius: var(--r-6);
+  border-radius: var(--r-5);
+  transition: background 0.1s ease, box-shadow 0.1s ease;
 }
-.common-icons button:hover,
-.common-icons button[aria-pressed="true"] {
+.common-icons button:hover {
   background: var(--surface);
-  box-shadow: 0 0 0 1px var(--accent-border);
+}
+.common-icons button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
 }
 .project-picker.icon-picker {
-  width: 318px;
-  max-height: min(386px, 92vh);
-  padding: 14px;
+  width: 284px;
+  max-height: min(340px, 90vh);
+  padding: 8px;
+  overflow-y: auto;
 }
-.emoji-panel > div {
+.emoji-panel {
+  gap: 6px;
+}
+.emoji-grid {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
+  gap: 1px;
+}
+.emoji-grid .btn {
+  height: 30px;
+  font-size: 17px;
+  line-height: 1;
+  padding: 0;
+  border-radius: var(--r-5);
+  display: grid;
+  place-items: center;
 }
 .emoji-panel small {
+  font-size: 11px;
   color: var(--muted);
+  padding: 0 2px;
 }
-.emoji-panel .btn {
-  padding: 4px;
+.emoji-remove {
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
 }

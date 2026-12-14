@@ -106,6 +106,7 @@ export function EmojiPicker({
             <input
               autoFocus
               type="search"
+              className="picker-search"
               placeholder={t.emoji}
               value={q}
               onChange={(e) => {
@@ -120,10 +121,10 @@ export function EmojiPicker({
             {!q && recent.length > 0 && (
               <>
                 <small>{t.recent}</small>
-                <div>{buttons(recent, close)}</div>
+                <div className="emoji-grid">{buttons(recent, close)}</div>
               </>
             )}
-            <div>
+            <div className="emoji-grid">
               {buttons(
                 t.choices
                   .split("|")
@@ -133,9 +134,18 @@ export function EmojiPicker({
               )}
             </div>
             <small>{t.more}</small>
-            <button type="button" className="btn btn-ghost" onClick={() => choose(null, close)}>
-              {t.remove}
-            </button>
+            {value && (
+              <>
+                <div className="dropdown-sep" />
+                <button
+                  type="button"
+                  className="dropdown-item emoji-remove"
+                  onClick={() => choose(null, close)}
+                >
+                  {t.remove}
+                </button>
+              </>
+            )}
           </div>
         )}
       </Picker>

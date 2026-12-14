@@ -490,8 +490,8 @@ the system picker and joined emoji sequences. Use native emoji without a badge.
 
 - Prefix every structured project label in the app with its current icon, including
   session labels, statistics, year cards, history and dialogs. Name editors use plain names.
-  Group settings and assignment and note menus by category. Menu groups are always open
-  and cannot be selected. Match category names as well as projects when filtering.
+  Group settings by category. Keep assignment and note menus as a flat project list in
+  tree order while still matching category names when filtering.
   Show the category as secondary context in search results.
 - Daily through quarterly reports follow tree order with one heading per project.
   Show only its icon and name, with the full path on hover. Use the same labels and order

@@ -133,13 +133,13 @@ export function TreeEditor({
       >
         {deleting ? (
           <>
-            <strong>{label(e.category)}</strong>
+            <div className="tree-target-pill">{label(e.category)}</div>
             <p>{t.warning}</p>
           </>
         ) : (
           <>
             {e.kind === "move" ? (
-              <strong>{label(e.project)}</strong>
+              <div className="tree-target-pill">{label(e.project)}</div>
             ) : (
               <>
                 <div className="tree-identity">
