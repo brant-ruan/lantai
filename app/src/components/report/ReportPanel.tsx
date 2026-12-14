@@ -1,6 +1,7 @@
 // The report panel of a day, week, month or quarter: generate and update, versions and compare, edit,
 // status, export, and the human notes drawn over the report.
 
+import { useDirectory } from "../project/Directory";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   MarkdownReport,
@@ -33,7 +34,6 @@ import { isLayered } from "../../dates";
 import { useHumanJournal } from "../../hooks/useHumanJournal";
 import { useNoteMarquee } from "../../hooks/useNoteMarquee";
 import { useHumanLayer } from "../human/HumanLayer";
-import type { ProjectRef } from "../human/layout";
 import { periodMarkdown } from "../human/journalMarkdown";
 import { SourceFilterPills, useSourceFilter } from "../human/SourceFilter";
 
@@ -72,29 +72,16 @@ interface ReportPanelProps {
     force: boolean;
   }) => Promise<ExportResult>;
   onSelectAnchor: AnchorClickHandler;
-  /** Project names that have a project view; their sections get an "Open Project Report" link. */
-  projectNames?: string[];
   onOpenProject?: (name: string) => void;
   /** Open a part of this period that has no report yet: a week of a month, a month of a
    * quarter. */
   onOpenPart?: (key: string) => void;
   onOpenSessions?: () => void;
-  /** All projects in the user's order, for the human journal. */
-  projects: ProjectRef[];
   /** Open a day or a week linked from a note. */
   onOpenPeriod?: (key: string) => void;
   onError: (message: string) => void;
   /** After a note was added or removed (the sidebar counts them). */
   onNotesChanged?: () => void;
-}
-
-/** The project a `## <heading>` names (case-insensitive, ignoring `**`), if any. */
-function matchProjectName(
-  heading: string,
-  names: string[] | undefined,
-): string | null {
-  const h = heading.replace(/\*\*/g, "").trim().toLowerCase();
-  return names?.find((n) => n.toLowerCase() === h) ?? null;
 }
 
 export function ReportPanel({
@@ -121,11 +108,9 @@ export function ReportPanel({
   onRestoreVersion,
   onExport,
   onSelectAnchor,
-  projectNames,
   onOpenProject,
   onOpenPart,
   onOpenSessions,
-  projects,
   onOpenPeriod,
   onError,
   onNotesChanged,
@@ -134,9 +119,13 @@ export function ReportPanel({
   const t = tr.report;
   // Monthly and quarterly reports are written from the reports one level down.
   const layered = isLayered(kind);
+  const tree = useDirectory();
+  const { projects } = tree;
   // Who wrote the version, for tooltips: per section when an Update mixed models.
   const versionWriters = (v: ReportVersion) => {
-    const named = v.writers.map((w) => [writerName(w, t.unrecordedModel), w.projects] as const);
+    const named = v.writers.map(
+      (w) => [writerName(w, t.unrecordedModel), w.projects.map(tree.display)] as const,
+    );
     if (named.length === 0) return [];
     if (named.length === 1) return [t.versionModel(named[0][0])];
     return [t.versionModels(named.map(([m, p]) => [m, [...p]]))];
@@ -204,13 +193,15 @@ export function ReportPanel({
   const showHuman = sourceFilter !== "agent";
   // What the copy button copies: the text on screen under the current source filter.
   const copyText = () =>
-    periodMarkdown({
-      markdown,
-      journal,
-      projects,
-      filter: sourceFilter,
-      labels: tr.human,
-    });
+    tree.markdown(
+      periodMarkdown({
+        markdown,
+        journal,
+        projects,
+        filter: sourceFilter,
+        labels: tr.human,
+      }),
+    );
   const copyButton = <CopyButton text={copyText} />;
   const marquee = useNoteMarquee(journal, showHuman);
   const noteFolds = useNoteFolds(journal, showHuman);
@@ -370,7 +361,9 @@ export function ReportPanel({
                   disabled={!generating && !staleness && !canGenerate}
                   title={
                     staleness && !generating
-                      ? t.updateTitle(staleness.projects.join(tr.meta.listSeparator))
+                      ? t.updateTitle(
+                          staleness.projects.map(tree.display).join(tr.meta.listSeparator),
+                        )
                       : undefined
                   }
                   onClick={() =>
@@ -395,9 +388,7 @@ export function ReportPanel({
               <MoreMenu tip={t.options}>
                 {(close) => (
                   <div className="dropdown-form">
-                    {estimateSummary && (
-                      <div className="dropdown-meta">{estimateSummary}</div>
-                    )}
+                    {estimateSummary && <div className="dropdown-meta">{estimateSummary}</div>}
                     <label className="dropdown-field">
                       <span>{t.prompt}</span>
                       <select
@@ -491,16 +482,19 @@ export function ReportPanel({
               generationWarnings.versionId === null ||
               generationWarnings.versionId === currentVersion?.id
             ) && (
-              <GenerationNotice
-                warnings={generationWarnings.warnings}
-                onOpenSlice={(id) => onSelectAnchor(id)}
-                onDismiss={() => onDismissWarnings?.()}
-              />
-            )}
+                <GenerationNotice
+                  warnings={generationWarnings.warnings}
+                  onOpenSlice={(id) => onSelectAnchor(id)}
+                  onDismiss={() => onDismissWarnings?.()}
+                />
+              )}
             {staleness && !generating && (
               <div className="banner banner-warn">
                 <span>
-                  {t.outOfDate(stalenessSummary, staleness.projects.join(tr.meta.listSeparator))}
+                  {t.outOfDate(
+                    stalenessSummary,
+                    staleness.projects.map(tree.display).join(tr.meta.listSeparator),
+                  )}
                 </span>
                 <div className="banner-actions">
                   <button
@@ -557,7 +551,7 @@ export function ReportPanel({
                 sectionTop={showHuman ? human.sectionTop : undefined}
                 sectionFooter={showHuman ? human.sectionFooter : undefined}
                 sectionAction={(heading) => {
-                  const name = matchProjectName(heading, projectNames);
+                  const name = tree.headingProject(heading)?.name;
                   return (
                     <>
                       {showHuman && human.sectionAddNote(heading)}

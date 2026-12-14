@@ -1,6 +1,7 @@
 // A project's sessions over a date range on the project page: suggestions to accept, batch
 // assignment, and the project's rules and description.
 
+import { useDirectory } from "../project/Directory";
 import React, { useEffect, useMemo, useState } from "react";
 import { AgentBadge } from "../AgentBadge";
 import type { ProjectRangeKey, ProjectWorkbench, RollupGranularity, SliceCard } from "../../types";
@@ -77,6 +78,7 @@ export function ProjectTimeline({
   const tr = useT();
   const t = tr.timeline;
   const ps = tr.projectsSettings;
+  const tree = useDirectory();
   const { project, slices, suggestedSlices, rules, projects } = workbench;
   const [showIgnored, setShowIgnored] = useState(false);
   const [showAllSuggestions, setShowAllSuggestions] = useState(false);
@@ -211,6 +213,7 @@ export function ProjectTimeline({
         onMouseDown={selection.onMouseDown}
       >
         <div className="workspace-container">
+          <h1 className="report-doc-title">{tree.display(project.name)}</h1>
           <ArchivedBanner actions={menu} />
           {manage === "details" && (
             <form
@@ -273,7 +276,7 @@ export function ProjectTimeline({
                 onSubmit={(e) => void handleAddRule(e)}
               >
                 <div className="settings-card-head">
-                  <h3>{t.addRuleFor(project.name)}</h3>
+                  <h3>{t.addRuleFor(tree.display(project.name))}</h3>
                   <button
                     type="button"
                     className="btn btn-ghost btn-xs"
@@ -337,9 +340,7 @@ export function ProjectTimeline({
                   <h3>{ps.activeRules(rules.length)}</h3>
                 </div>
                 {rules.length === 0 ? (
-                  <div className="empty-state">
-                    {t.noRulesFor(project.name)}
-                  </div>
+                  <div className="empty-state">{t.noRulesFor(tree.display(project.name))}</div>
                 ) : (
                   <div className="settings-list">
                     {rules.map((r) => (
@@ -383,85 +384,73 @@ export function ProjectTimeline({
           )}
 
           {suggestedSlices.length > 0 && (
-              <div className="settings-card">
-                <div className="settings-card-head">
-                  <h3>{t.suggested(suggestedSlices.length)}</h3>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-xs"
-                    onClick={() => void onAcceptSuggestion(suggestionSessionIds)}
-                  >
-                    {t.acceptAll(suggestionSessionIds.length)}
-                  </button>
-                </div>
-                <div className="settings-list">
-                  {(showAllSuggestions
-                    ? suggestedSlices
-                    : suggestedSlices.slice(0, SUGGESTIONS_SHOWN)
-                  ).map((slice) => (
-                    <div key={slice.id} className="settings-item-row">
-                      <button
-                        type="button"
-                        className="slice-main"
-                        onClick={() => onOpenSlice(slice.id)}
-                      >
-                        <div className="slice-title-line">
-                          <span className="slice-title">{slice.title}</span>
-                        </div>
-                        <div className="slice-meta-line">
-                          <AgentBadge
-                            agent={slice.agent}
-                            name={slice.agentName}
-                          />
-                          <span>{slice.sliceDate}</span>
-                          <span>
-                            {slice.startTime}-{slice.endTime}
-                          </span>
-                          <span>{slice.activeMinutes}m</span>
-                          <span>
-                            {tr.sliceList.suggestion(
-                              slice.suggestionSource,
-                              slice.suggestionReason,
-                            )}
-                          </span>
-                        </div>
-                      </button>
-                      <div className="settings-item-actions">
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-xs"
-                          onClick={() =>
-                            void onAcceptSuggestion([slice.sessionId])
-                          }
-                        >
-                          {t.accept}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                  {suggestedSlices.length > SUGGESTIONS_SHOWN && (
+            <div className="settings-card">
+              <div className="settings-card-head">
+                <h3>{t.suggested(suggestedSlices.length)}</h3>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-xs"
+                  onClick={() => void onAcceptSuggestion(suggestionSessionIds)}
+                >
+                  {t.acceptAll(suggestionSessionIds.length)}
+                </button>
+              </div>
+              <div className="settings-list">
+                {(showAllSuggestions
+                  ? suggestedSlices
+                  : suggestedSlices.slice(0, SUGGESTIONS_SHOWN)
+                ).map((slice) => (
+                  <div key={slice.id} className="settings-item-row">
                     <button
                       type="button"
-                      className="btn btn-ghost btn-xs suggestions-more"
-                      onClick={() => setShowAllSuggestions((v) => !v)}
+                      className="slice-main"
+                      onClick={() => onOpenSlice(slice.id)}
                     >
-                      {showAllSuggestions ? t.showFewer : t.showAll(suggestedSlices.length)}
+                      <div className="slice-title-line">
+                        <span className="slice-title">{slice.title}</span>
+                      </div>
+                      <div className="slice-meta-line">
+                        <AgentBadge agent={slice.agent} name={slice.agentName} />
+                        <span>{slice.sliceDate}</span>
+                        <span>
+                          {slice.startTime}-{slice.endTime}
+                        </span>
+                        <span>{slice.activeMinutes}m</span>
+                        <span>
+                          {tr.sliceList.suggestion(slice.suggestionSource, slice.suggestionReason)}
+                        </span>
+                      </div>
                     </button>
-                  )}
-                </div>
+                    <div className="settings-item-actions">
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-xs"
+                        onClick={() => void onAcceptSuggestion([slice.sessionId])}
+                      >
+                        {t.accept}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {suggestedSlices.length > SUGGESTIONS_SHOWN && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs suggestions-more"
+                    onClick={() => setShowAllSuggestions((v) => !v)}
+                  >
+                    {showAllSuggestions ? t.showFewer : t.showAll(suggestedSlices.length)}
+                  </button>
+                )}
               </div>
+            </div>
           )}
 
-          {(
+          {
             <div className="slice-groups">
               {groupedByDate.length === 0 ? (
                 <div className="empty-card">
-                  <div className="empty-card-title">
-                    {t.emptyTitle}
-                  </div>
-                  <div className="muted-line">
-                    {t.empty(project.name)}
-                  </div>
+                  <div className="empty-card-title">{t.emptyTitle}</div>
+                  <div className="muted-line">{t.empty(tree.display(project.name))}</div>
                 </div>
               ) : (
                 groupedByDate.map(([dateKey, items]) => (
@@ -503,8 +492,7 @@ export function ProjectTimeline({
                   </SliceRow>
                 ))}
             </div>
-          )}
-
+          }
         </div>
         <MarqueeRect rect={selection.marquee} />
       </div>

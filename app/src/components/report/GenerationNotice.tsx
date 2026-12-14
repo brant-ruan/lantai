@@ -2,6 +2,7 @@
 // digests (each session one click away), unclustered projects, a repaired structure, and the
 // technical lines folded under Details.
 
+import { useDirectory } from "../project/Directory";
 import { useState } from "react";
 import type { ReportWarning } from "../../types";
 import { useT } from "../../i18n";
@@ -17,7 +18,10 @@ export function GenerationNotice({ warnings, onOpenSlice, onDismiss }: Generatio
   const tr = useT();
   const t = tr.report.generationNotice;
   const [showDetails, setShowDetails] = useState(false);
-  const summary = summarizeWarnings(warnings);
+  const tree = useDirectory();
+  const summary = summarizeWarnings(
+    warnings.map((w) => ("project" in w ? { ...w, project: tree.display(w.project) } : w)),
+  );
   if (!summary) return null;
 
   return (

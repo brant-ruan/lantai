@@ -9,7 +9,7 @@ use chrono::Utc;
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use crate::sessions::{session_from_row, SESSION_COLS};
-use crate::sql::{ts, SLICE_PROJECT, SLICE_UNASSIGNED};
+use crate::sql::{ts, SLICE_INCLUDED, SLICE_PROJECT, SLICE_UNASSIGNED};
 use crate::{AssignmentSource, HumanPosition, SessionRow, Store, SuggestionSource};
 
 #[derive(Debug, Clone)]
@@ -20,13 +20,18 @@ pub struct ProjectRow {
     /// Archived projects keep their data, but their rules are paused and they are not offered
     /// for new assignments.
     pub archived: bool,
+    pub category_id: Option<i64>,
+    pub icon: Option<String>,
 }
 
 /// The columns [`project_from_row`] reads, in its order (table alias `p`).
-const PROJECT_COLS: &str = "p.id, p.name, p.description, p.is_archived";
+const PROJECT_COLS: &str = "p.id, p.name, p.description, p.is_archived, p.category_id, p.icon";
 
 /// The user's project order.
-const PROJECT_ORDER: &str = "p.sort_order, p.name COLLATE NOCASE";
+const PROJECT_ORDER: &str = "
+    CASE WHEN p.is_archived THEN 2 WHEN p.category_id IS NULL THEN 1 ELSE 0 END,
+    (SELECT sort_order FROM project_categories WHERE id = p.category_id AND NOT p.is_archived),
+    p.sort_order, p.name COLLATE NOCASE";
 
 fn project_from_row(r: &Row) -> rusqlite::Result<ProjectRow> {
     Ok(ProjectRow {
@@ -34,6 +39,8 @@ fn project_from_row(r: &Row) -> rusqlite::Result<ProjectRow> {
         name: r.get(1)?,
         description: r.get(2)?,
         archived: r.get(3)?,
+        category_id: r.get(4)?,
+        icon: r.get(5)?,
     })
 }
 
@@ -63,7 +70,7 @@ pub struct ProjectSummary {
     pub project: ProjectRow,
     /// Daily slices in the project (slice override first, else the session's project).
     pub slices: u64,
-    /// Unassigned daily slices whose session is suggested for the project.
+    /// Included, unassigned daily slices whose session is suggested for the project.
     pub suggested: u64,
     pub rules: u64,
 }
@@ -106,9 +113,17 @@ impl Store {
         name: &str,
         description: Option<&str>,
         rules: &[NewRule],
+        category: Option<i64>,
+        icon: Option<&str>,
     ) -> Result<(i64, Vec<i64>)> {
         let tx = self.conn.transaction()?;
         let id = insert_project(&tx, name, description)?;
+        crate::categories::check_icon(icon)?;
+        crate::categories::place(&tx, id, category)?;
+        tx.execute(
+            "UPDATE logical_projects SET icon=?2 WHERE id=?1",
+            params![id, icon],
+        )?;
         let rule_ids = rules
             .iter()
             .map(|r| insert_rule(&tx, id, r))
@@ -189,7 +204,7 @@ impl Store {
                       WHERE {SLICE_PROJECT} = p.id),
                     (SELECT COUNT(*) FROM session_daily_slices sds
                        JOIN sessions s ON s.id = sds.session_id
-                      WHERE {SLICE_UNASSIGNED} AND s.suggested_project_id = p.id),
+                      WHERE {SLICE_INCLUDED} AND {SLICE_UNASSIGNED} AND s.suggested_project_id = p.id),
                     (SELECT COUNT(*) FROM project_match_rules r WHERE r.project_id = p.id)
              FROM logical_projects p ORDER BY {PROJECT_ORDER}"
         ))?;
@@ -197,9 +212,9 @@ impl Store {
             .query_map([], |r| {
                 Ok(ProjectSummary {
                     project: project_from_row(r)?,
-                    slices: r.get::<_, i64>(4)? as u64,
-                    suggested: r.get::<_, i64>(5)? as u64,
-                    rules: r.get::<_, i64>(6)? as u64,
+                    slices: r.get::<_, i64>(6)? as u64,
+                    suggested: r.get::<_, i64>(7)? as u64,
+                    rules: r.get::<_, i64>(8)? as u64,
                 })
             })?
             .collect::<rusqlite::Result<_>>()?;
@@ -208,7 +223,11 @@ impl Store {
 
     /// Set the user-defined display order: `ids` first, in that order; projects
     /// missing from `ids` keep their relative order after them.
-    pub fn reorder_projects(&mut self, ids: &[i64]) -> Result<()> {
+    pub fn reorder_projects(
+        &mut self,
+        ids: &[i64],
+        placement: Option<(i64, Option<i64>)>,
+    ) -> Result<()> {
         let mut order: Vec<i64> = Vec::new();
         for id in ids {
             if !order.contains(id) {
@@ -221,6 +240,9 @@ impl Store {
             }
         }
         let tx = self.conn.transaction()?;
+        if let Some((id, category)) = placement {
+            crate::categories::place(&tx, id, category)?;
+        }
         for (pos, id) in order.iter().enumerate() {
             tx.execute(
                 "UPDATE logical_projects SET sort_order = ?1 WHERE id = ?2",
@@ -656,13 +678,19 @@ mod tests {
             auto_apply: false,
         };
         let (app, ids) = store
-            .create_project_with_rules("App", None, &[rule("/work/app")])
+            .create_project_with_rules("App", None, &[rule("/work/app")], None, None)
             .unwrap();
         assert_eq!(ids.len(), 1);
 
         // The second rule is App's already: neither the project nor its first rule stays.
         let err = store
-            .create_project_with_rules("Web", None, &[rule("/work/web"), rule("/work/app")])
+            .create_project_with_rules(
+                "Web",
+                None,
+                &[rule("/work/web"), rule("/work/app")],
+                None,
+                None,
+            )
             .unwrap_err();
         assert!(err.to_string().contains("belongs to project \"App\""));
         assert!(store.find_project("Web").unwrap().is_none());
@@ -690,6 +718,42 @@ mod tests {
     }
 
     #[test]
+    fn categories_keep_order_and_preserve_archived_members() {
+        let (mut s, _) = store_with_session();
+        let root = s.create_project("Root", None).unwrap();
+        let a = s.save_category(None, "A", Some("🌳")).unwrap();
+        let b = s.save_category(None, "B", None).unwrap();
+        let (x, _) = s
+            .create_project_with_rules("X", None, &[], Some(a), Some("👨‍💻"))
+            .unwrap();
+        let y = s.create_project("Y", None).unwrap();
+        let ids = |s: &Store| {
+            s.projects()
+                .unwrap()
+                .into_iter()
+                .map(|p| p.id)
+                .collect::<Vec<_>>()
+        };
+        assert!(s
+            .create_project_with_rules("Bad", None, &[], Some(999), None)
+            .is_err());
+        assert!(s.set_project_icon(x, Some("🍊🍋")).is_err());
+        assert!(s.set_project_icon(x, Some("A")).is_err());
+        s.reorder_projects(&[root, y, x], Some((y, Some(b))))
+            .unwrap();
+        assert_eq!(ids(&s), [x, y, root]);
+        s.reorder_categories(&[b, a]).unwrap();
+        assert_eq!(ids(&s), [y, x, root]);
+        s.set_project_archived(x, true).unwrap();
+        assert_eq!(s.project(x).unwrap().unwrap().category_id, Some(a));
+        s.delete_category(a).unwrap();
+        let p = s.project(x).unwrap().unwrap();
+        assert_eq!(p.category_id, None);
+        assert!(p.archived);
+        assert_eq!(p.icon.as_deref(), Some("👨‍💻"));
+    }
+
+    #[test]
     fn projects_keep_creation_order_until_reordered() {
         let (mut store, _) = store_with_session();
         let b = store.create_project("Beta", None).unwrap();
@@ -700,7 +764,7 @@ mod tests {
         };
         assert_eq!(names(&store), ["Beta", "alpha", "Gamma"]);
         // Unlisted projects follow the listed ones; duplicates are ignored.
-        store.reorder_projects(&[c, a, c]).unwrap();
+        store.reorder_projects(&[c, a, c], None).unwrap();
         assert_eq!(names(&store), ["Gamma", "alpha", "Beta"]);
         let _ = b;
     }
@@ -836,6 +900,31 @@ mod tests {
         assert_eq!((s.project_id, s.suggested_project_id), (None, Some(pid)));
         assert_eq!(store.project_summaries().unwrap()[0].suggested, 2);
         assert_eq!(store.project_summaries().unwrap()[0].slices, 0);
+
+        // Ignored slices and ignored sessions are left out of pending suggestions unless
+        // a slice explicitly overrides its session's ignore flag.
+        let slices = store.slices_for_session(sid).unwrap();
+        store
+            .set_slice_ignore_state(slices[0].id, crate::IgnoreState::Ignored)
+            .unwrap();
+        assert_eq!(store.project_summaries().unwrap()[0].suggested, 1);
+
+        store.set_session_ignored(sid, true).unwrap();
+        assert_eq!(store.project_summaries().unwrap()[0].suggested, 0);
+
+        store
+            .set_slice_ignore_state(slices[1].id, crate::IgnoreState::Included)
+            .unwrap();
+        assert_eq!(store.project_summaries().unwrap()[0].suggested, 1);
+
+        store
+            .set_slice_ignore_state(slices[0].id, crate::IgnoreState::Inherit)
+            .unwrap();
+        store
+            .set_slice_ignore_state(slices[1].id, crate::IgnoreState::Inherit)
+            .unwrap();
+        store.set_session_ignored(sid, false).unwrap();
+        assert_eq!(store.project_summaries().unwrap()[0].suggested, 2);
 
         assert!(store.accept_suggestion(sid).unwrap());
         let s = store.session(sid).unwrap().unwrap();

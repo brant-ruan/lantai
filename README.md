@@ -113,7 +113,7 @@ flowchart LR
 <td width="50%" valign="top">
 
 ### You sort, the model drafts
-Projects are yours to define. Directory and remote rules or the model suggest where sessions belong, but nothing is filed until you accept. Move or ignore many sessions at once.
+Group projects in collapsible categories and choose emoji to identify them in reports. Directory and remote rules or the model suggest where sessions belong, but nothing is filed until you accept. Move or ignore many sessions at once.
 
 </td>
 <td width="50%" valign="top">

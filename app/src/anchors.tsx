@@ -1,6 +1,7 @@
 // Rendering report Markdown as an outline: anchor tokens (`[#S12.T3]`) become links, sections and
 // nested points fold, and the outline's expand state is shared with notes.
 
+import { useDirectory } from "./components/project/Directory";
 import React, { useEffect, useMemo, useState } from "react";
 import { useT } from "./i18n";
 import type { LineEdit, ReportEdits } from "./types";
@@ -481,6 +482,7 @@ export function MarkdownReport({
 }: MarkdownReportProps) {
   const slots: OutlineSlots = { pointExtras, pointAction };
   const te = useT().edits;
+  const tree = useDirectory();
   const { blocks, collapsibleIds } = useMemo(
     () => parseBlocks(markdown),
     [markdown],
@@ -597,9 +599,7 @@ export function MarkdownReport({
               {renderInline(formattedTitle, onSelectAnchor, "doc-h1")}
             </h1>
           )}
-          {headerAction && (
-            <div className="report-doc-actions">{headerAction}</div>
-          )}
+          {headerAction && <div className="report-doc-actions">{headerAction}</div>}
         </header>
       )}
 
@@ -609,14 +609,9 @@ export function MarkdownReport({
           sec.heading ? (
             <section key={sec.key} className="report-section-card" data-section={sec.heading}>
               <div className="report-section-head">
-                <span
-                  className={`section-accent-bar ${
-                    sec.heading.toLowerCase() === "unassigned"
-                      ? "is-unassigned"
-                      : ""
-                  }`}
-                />
-                <h2>{renderInline(sec.heading, onSelectAnchor, sec.key)}</h2>
+                <h2 title={tree.path(sec.heading.replace(/\*\*/g, ""))}>
+                  {renderInline(tree.heading(sec.heading), onSelectAnchor, sec.key)}
+                </h2>
                 {(() => {
                   const removed =
                     sec.headingLine !== null

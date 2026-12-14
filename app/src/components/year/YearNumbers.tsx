@@ -4,6 +4,7 @@
 // is `YearCover.tsx`, the day `YearDay.tsx`, the months `YearMonths.tsx`, the colophon
 // `YearColophon.tsx`.
 
+import { ProjectName } from "../project/Directory";
 import { useLanguage } from "../../i18n";
 import { formatInt, formatPct, formatTokens } from "../stats/statsFormat";
 import { Big, Said, YearCard, type CardProps } from "./YearFrame";
@@ -164,7 +165,9 @@ export function ProjectsCard({ y, ...place }: CardProps) {
       <ol className="year-projects">
         {shown.map((p) => (
           <li key={p.projectId}>
-            <span className="year-project-name">{p.name}</span>
+            <span className="year-project-name">
+              <ProjectName name={p.name} />
+            </span>
             <span className="year-project-time">{hours(p.activeMinutes)}</span>
             <span className="year-project-meta">
               {ty.projectMeta(p.activeDays, formatPct(p.sharePct))}
@@ -181,7 +184,9 @@ export function ProjectsCard({ y, ...place }: CardProps) {
           </li>
         ))}
       </ol>
-      {rest.length > 0 && <p className="year-muted">{ty.moreProjects(rest.length, hours(restMinutes))}</p>}
+      {rest.length > 0 && (
+        <p className="year-muted">{ty.moreProjects(rest.length, hours(restMinutes))}</p>
+      )}
       <p className="year-placeholder-note">{ty.projectsNote}</p>
     </YearCard>
   );

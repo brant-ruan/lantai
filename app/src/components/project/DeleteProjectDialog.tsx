@@ -1,6 +1,7 @@
 // Confirmation before deleting a project: lists what the deletion takes with it and offers
 // archiving instead (or nothing more, when the project is already archived).
 
+import { useDirectory } from "../project/Directory";
 import { useEffect, useState } from "react";
 import { api } from "../../api";
 import { ConfirmModal } from "../ConfirmModal";
@@ -26,6 +27,7 @@ export function DeleteProjectDialog({
   onClose: () => void;
 }) {
   const tr = useT();
+  const tree = useDirectory();
   const t = tr.projectArchive;
   const [impact, setImpact] = useState<ProjectDeleteImpact | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +54,7 @@ export function DeleteProjectDialog({
 
   return (
     <ConfirmModal
-      title={t.deleteTitle(target.name)}
+      title={t.deleteTitle(tree.display(target.name))}
       onClose={onClose}
       actions={
         <>

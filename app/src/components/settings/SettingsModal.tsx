@@ -63,6 +63,8 @@ interface SettingsModalProps {
   onSetDefaultPrompt: (id: number) => Promise<void>;
   projectsOverview: ProjectsOverview | null;
   onCreateProject: (params: {
+    categoryId: number | null;
+    icon: string | null;
     name: string;
     description: string | null;
     paths: string[];

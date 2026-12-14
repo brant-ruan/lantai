@@ -24,6 +24,8 @@ pub struct ProjectDto {
     pub name: String,
     pub description: Option<String>,
     pub archived: bool,
+    pub category_id: Option<i64>,
+    pub icon: Option<String>,
     pub slices: u64,
     pub suggested: u64,
     pub rules: u64,
@@ -36,6 +38,8 @@ impl From<&aj_store::ProjectSummary> for ProjectDto {
             name: p.project.name.clone(),
             description: p.project.description.clone(),
             archived: p.project.archived,
+            category_id: p.project.category_id,
+            icon: p.project.icon.clone(),
             slices: p.slices,
             suggested: p.suggested,
             rules: p.rules,
@@ -78,6 +82,7 @@ pub struct CandidateDto {
 #[serde(rename_all = "camelCase")]
 pub struct ProjectsOverviewDto {
     pub projects: Vec<ProjectDto>,
+    pub categories: Vec<aj_store::Category>,
     pub rules: Vec<RuleDto>,
     pub candidates: Vec<CandidateDto>,
 }
@@ -130,6 +135,7 @@ pub fn list_projects_and_rules(
         })
         .collect();
     Ok(ProjectsOverviewDto {
+        categories: store.categories()?,
         projects: projects.iter().map(ProjectDto::from).collect(),
         rules,
         candidates,
@@ -142,6 +148,8 @@ pub fn create_project(
     state: tauri::State<'_, AppState>,
     name: String,
     description: Option<String>,
+    category_id: Option<i64>,
+    icon: Option<String>,
     paths: Option<Vec<String>>,
     remotes: Option<Vec<String>>,
     regexes: Option<Vec<String>>,
@@ -169,7 +177,8 @@ pub fn create_project(
         .map(str::trim)
         .filter(|d| !d.is_empty());
     let mut store = state.open_store()?;
-    let (id, rule_ids) = store.create_project_with_rules(&name, desc, &new)?;
+    let (id, rule_ids) =
+        store.create_project_with_rules(&name, desc, &new, category_id, icon.as_deref())?;
     if !rule_ids.is_empty() {
         reevaluate(&state, &store)?;
     }
@@ -191,9 +200,15 @@ pub fn rename_project(
 
 /// Save the user's project display order (also used to order daily report sections).
 #[tauri::command(async)]
-pub fn reorder_projects(state: tauri::State<'_, AppState>, ids: Vec<i64>) -> CmdResult<()> {
+pub fn reorder_projects(
+    state: tauri::State<'_, AppState>,
+    ids: Vec<i64>,
+    placement: Option<(i64, Option<i64>)>,
+) -> CmdResult<()> {
     let mut store = state.open_store()?;
-    store.reorder_projects(&ids).map_err(CmdError::from)
+    store
+        .reorder_projects(&ids, placement)
+        .map_err(CmdError::from)
 }
 
 #[tauri::command(async)]
@@ -348,4 +363,32 @@ pub fn accept_suggestions(
         }
     }
     Ok(accepted)
+}
+
+#[tauri::command(async)]
+pub fn save_category(
+    state: tauri::State<'_, AppState>,
+    id: Option<i64>,
+    name: String,
+    icon: Option<String>,
+) -> CmdResult<i64> {
+    Ok(state
+        .open_store()?
+        .save_category(id, &name, icon.as_deref())?)
+}
+#[tauri::command(async)]
+pub fn delete_category(state: tauri::State<'_, AppState>, id: i64) -> CmdResult<()> {
+    Ok(state.open_store()?.delete_category(id)?)
+}
+#[tauri::command(async)]
+pub fn reorder_categories(state: tauri::State<'_, AppState>, ids: Vec<i64>) -> CmdResult<()> {
+    Ok(state.open_store()?.reorder_categories(&ids)?)
+}
+#[tauri::command(async)]
+pub fn set_project_icon(
+    state: tauri::State<'_, AppState>,
+    id: i64,
+    icon: Option<String>,
+) -> CmdResult<()> {
+    Ok(state.open_store()?.set_project_icon(id, icon.as_deref())?)
 }

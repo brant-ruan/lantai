@@ -1,6 +1,7 @@
 // A report's version history: two versions side by side, each with its prompt and, for an older
 // one, Set as current. Shared by the period reports and the year in review.
 
+import { useDirectory } from "../project/Directory";
 import { useState } from "react";
 import { formatDateTime, useLanguage } from "../../i18n";
 import { writerName } from "../../modelName";
@@ -16,6 +17,7 @@ interface VersionHistoryProps {
 export function VersionHistory({ versions, onBack, onRestore }: VersionHistoryProps) {
   const { lang, t: tr } = useLanguage();
   const t = tr.report;
+  const tree = useDirectory();
   // The versions picked; null (or an id no longer listed) means the default pair, the latest
   // against the one before it.
   const [leftId, setLeftId] = useState<number | null>(null);
@@ -93,7 +95,7 @@ export function VersionHistory({ versions, onBack, onRestore }: VersionHistoryPr
                   )}
                 </div>
               </div>
-              <pre className="compare-text">{v.markdown}</pre>
+              <pre className="compare-text">{tree.markdown(v.markdown)}</pre>
             </div>
           ) : null,
         )}

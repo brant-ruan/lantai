@@ -1,6 +1,7 @@
 // A project's progress gathered from its sections in daily or weekly reports, with its notes,
 // for one period on the project page.
 
+import { useDirectory } from "../project/Directory";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   MarkdownReport,
@@ -71,6 +72,8 @@ export function ProjectRollupPanel({
   onNotesChanged,
 }: ProjectRollupPanelProps) {
   const tr = useT();
+  const tree = useDirectory();
+  const projectLabel = tree.display(rollup.projectName);
   const t = tr.rollup;
   const [sourceFilter, chooseSourceFilter] = useSourceFilter();
   const showAgent = sourceFilter !== "human";
@@ -131,7 +134,7 @@ export function ProjectRollupPanel({
     sortedEntries.length > 0 || (showHuman && pageNotesOf(journal).length > 0);
   const copyText = () =>
     rollupMarkdown({
-      title: rollup.combinedMarkdown.split("\n")[0],
+      title: rollup.combinedMarkdown.split("\n")[0].replace(rollup.projectName, () => projectLabel),
       entries: sortedEntries,
       periodKind: PERIOD_KIND[rollup.granularity],
       journal,
@@ -208,7 +211,7 @@ export function ProjectRollupPanel({
 
       <ExportModal
         open={exportOpen && hasReportText}
-        title={t.exportTitle(rollup.projectName)}
+        title={t.exportTitle(projectLabel)}
         defaultExportPath={rollup.defaultExportPath}
         markdown={rollup.combinedMarkdown}
         onClose={() => setExportOpen(false)}
@@ -219,7 +222,7 @@ export function ProjectRollupPanel({
         <div className="report-document">
           <div className="markdown-body rollup-doc-head">
             <header className="report-doc-header">
-              <h1 className="report-doc-title">{rollup.projectName}</h1>
+              <h1 className="report-doc-title">{projectLabel}</h1>
               {(canCopy || showHuman || details.visible) && (
                 <div className="report-doc-actions">
                   <div className="report-doc-action-row">
@@ -248,9 +251,7 @@ export function ProjectRollupPanel({
           {showHuman && notes.pageNotes}
           {rollup.unreportedPeriods.length > 0 && (
             <div className="banner banner-info rollup-unreported">
-              <span>
-                {t.unreported(g, rollup.projectName)}
-              </span>
+              <span>{t.unreported(g, projectLabel)}</span>
               <div className="rollup-date-pills">
                 {rollup.unreportedPeriods.map((d) => (
                   <button
@@ -269,9 +270,7 @@ export function ProjectRollupPanel({
 
           {sortedEntries.length === 0 ? (
             <div className="empty-card">
-              <div className="empty-card-title">
-                {t.noEntries(g, rollup.projectName)}
-              </div>
+              <div className="empty-card-title">{t.noEntries(g, projectLabel)}</div>
               <div className="muted-line">
                 {rollup.unreportedPeriods.length > 0
                   ? t.pickToGenerate(g)

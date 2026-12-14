@@ -3,6 +3,7 @@
 // the closing and motto on the colophon (`YearColophon.tsx`).
 // Each item's time opens the monthly report it cites at its project.
 
+import { ProjectName } from "../project/Directory";
 import { monthName, useLanguage } from "../../i18n";
 import type { MonthAnchor, YearItem, YearProject, YearProjectBlock } from "../../types";
 import { formatPct } from "../stats/statsFormat";
@@ -103,7 +104,9 @@ export function PortraitCard({
     <YearCard {...place} tone="light" label={ty.keyProject} wide className="year-portrait">
       <div className="year-portrait-top">
         <div className="year-portrait-head">
-          <h3 className="year-portrait-name">{block.name}</h3>
+          <h3 className="year-portrait-name">
+            <ProjectName name={block.name} />
+          </h3>
           {block.essence && <p className="year-portrait-essence">{block.essence}</p>}
           <p className="year-portrait-stats">
             {block.stats}
@@ -175,7 +178,9 @@ export function OtherProjectsCard({
           return (
             <li key={b.name}>
               <div className="year-index-head">
-                <span className="year-index-name">{b.name}</span>
+                <span className="year-index-name">
+                  <ProjectName name={b.name} />
+                </span>
                 <span className="year-index-leader" aria-hidden />
                 {minutes !== undefined && (
                   <span className="year-index-hours">{ty.hoursPhrase(sentenceHours(minutes))}</span>

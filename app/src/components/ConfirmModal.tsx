@@ -19,7 +19,7 @@ export function ConfirmModal({
   // Escape closes this dialog only, not a modal underneath (Settings): listen first and stop it.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || e.isComposing || document.querySelector(".picker-layer")) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       onClose();

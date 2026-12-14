@@ -699,3 +699,23 @@ button.dm-status:hover { background: var(--dm-alt); }
   .dm-drawer { width: 100%; }
 }
 .dm-card .dm-actions { justify-content: flex-start; margin-top: 10px; }
+
+/* Project tree and category overview. */
+.dm-category { display: flex; align-items: center; background: color-mix(in srgb, var(--dm-muted) 9%, transparent); border-radius: 7px; padding-right: 3px; }
+.dm-category.active { background: var(--dm-accent-soft); color: var(--dm-accent); }
+.dm-category .dm-row { flex: 1; font-weight: 600; min-width: 0; color: inherit; background: transparent; }
+.dm-category [data-act="fold-category"] { width: 28px; height: 28px; padding: 0; justify-content: center; color: var(--dm-muted); }
+.dm-category [data-act="fold-category"]:is(:hover,:focus-visible) { background: var(--dm-surface); color: var(--dm-accent); font-size: 16px; }
+.dm-category [data-act="fold-category"]:is(:hover,:focus-visible) span { display: none; }
+.dm-category [aria-expanded="true"]:is(:hover,:focus-visible)::after { content: "−"; }
+.dm-category [aria-expanded="false"]:is(:hover,:focus-visible)::after { content: "+"; }
+.dm-tree-icon { display: inline-block; width: 20px; margin-right: 6px; text-align: center; font-size: 15px; vertical-align: middle; }
+@media (min-width: 761px) {
+  .dm-category:not(:first-child) { margin-top: 6px; }
+  .dm-category .dm-row { min-height: 34px; font-size: 13px; padding-left: 6px; }
+  .dm-list > [data-act="project"] { padding-left: 32px; min-height: 32px; font-size: 13px; }
+}
+@media (max-width: 760px) {
+  .dm-category { flex: none; }
+}
+.dm-row.dm-member { width: 100%; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px 10px; border-top: 1px solid var(--dm-border); }

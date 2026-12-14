@@ -128,9 +128,9 @@ pub(crate) fn cmd_project(app: &mut App, cmd: ProjectCmd) -> Result<()> {
         ProjectCmd::New { name, desc, rule } => {
             let rules = validate_rules(&rule.input())?;
             let new: Vec<NewRule> = rules.iter().map(ValidRule::as_new).collect();
-            let (_, ids) = app
-                .store
-                .create_project_with_rules(&name, desc.as_deref(), &new)?;
+            let (_, ids) =
+                app.store
+                    .create_project_with_rules(&name, desc.as_deref(), &new, None, None)?;
             println!("Created project \"{}\"", name.trim());
             print_added(&rules, &ids);
             if !ids.is_empty() {

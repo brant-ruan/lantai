@@ -10,7 +10,6 @@ import type {
   GenStage,
   MonthOverview,
   PeriodMode,
-  ProjectSummary,
   QuarterOverview,
   ViewMode,
   WeekOverview,
@@ -56,16 +55,8 @@ interface SidebarProps {
   currentQuarter: string;
   selectedQuarter: string;
   onSelectQuarter: (quarter: string) => void;
-  projects: ProjectSummary[];
   selectedProjectId: number | null;
   onSelectProject: (id: number) => void;
-  onRenameProject: (id: number, newName: string) => Promise<void>;
-  onReorderProjects: (ids: number[]) => Promise<void>;
-  onSetProjectArchived: (id: number, archived: boolean) => void;
-  onQuickCreateProject: (
-    name: string,
-    description: string | null,
-  ) => Promise<void>;
   scanning: boolean;
   scanStatus: string | null;
   onScan: () => void;
@@ -260,13 +251,8 @@ export function Sidebar(props: SidebarProps) {
         />
       ) : (
         <ProjectsSection
-          projects={props.projects}
           selectedProjectId={props.selectedProjectId}
           onSelectProject={props.onSelectProject}
-          onRenameProject={props.onRenameProject}
-          onReorderProjects={props.onReorderProjects}
-          onSetArchived={props.onSetProjectArchived}
-          onQuickCreateProject={props.onQuickCreateProject}
         />
       )}
 

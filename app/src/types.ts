@@ -287,7 +287,14 @@ export interface ModelRef {
   aliases: string[];
 }
 
+export interface Category {
+  id: number;
+  name: string;
+  icon: string | null;
+}
 export interface ProjectSummary {
+  icon: string | null;
+  categoryId: number | null;
   id: number;
   name: string;
   description: string | null;
@@ -316,6 +323,7 @@ export interface ProjectCandidate {
 }
 
 export interface ProjectsOverview {
+  categories: Category[];
   projects: ProjectSummary[];
   rules: RuleItem[];
   candidates: ProjectCandidate[];

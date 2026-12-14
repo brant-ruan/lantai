@@ -4,6 +4,7 @@
 // month and how many months had activity lead the card. Months before the data starts are an
 // outline; an active month without a monthly report is marked under its bar.
 
+import { ProjectName } from "../project/Directory";
 import { monthName, useLanguage } from "../../i18n";
 import type { MonthAnchor, YearChapter } from "../../types";
 import { formatDuration } from "../stats/statsFormat";
@@ -120,7 +121,7 @@ export function MonthsCard({
           {y.topProjects.map((p, i) => (
             <li key={p.projectId}>
               <span style={{ background: SERIES[i] }} />
-              {p.name}
+              <ProjectName name={p.name} />
             </li>
           ))}
           <li>

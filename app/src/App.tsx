@@ -2,6 +2,10 @@
 // settings modal together. View state and refresh logic live in hooks under `hooks/`.
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useProjectTree } from "./hooks/useProjectTree";
+import { Directory } from "./components/project/Directory";
+import { TreeEditor } from "./components/project/TreeEditor";
+import { CategoryPage } from "./components/project/CategoryPage";
 import { api } from "./api";
 import { ProjectRollupPanel } from "./components/project/ProjectRollupPanel";
 import { ProjectTimeline } from "./components/project/ProjectTimeline";
@@ -179,6 +183,16 @@ export function App() {
   const monthly = usePeriodView(MONTHLY_LOADERS, selectedEngineRef, setSelectedEngine);
   const quarterly = usePeriodView(QUARTERLY_LOADERS, selectedEngineRef, setSelectedEngine);
   const project = useProjectView(today);
+  const navigation = useProjectTree(projectsOverview);
+  const { tree, category, editor, edit } = navigation;
+  const openCategory = (id: number, expand = true) => {
+    if (expand && viewMode === "projects" && category?.id === id) {
+      navigation.toggle(id, !navigation.expanded(id));
+      return;
+    }
+    navigation.openCategory(id, expand);
+    setViewMode("projects");
+  };
   const stats = useStatsView();
   const year = useYearView();
   const yearNotice = useYearNotice(today);
@@ -368,6 +382,7 @@ export function App() {
     else openDay(key, showReport);
   };
   const openProject = (id: number, showReport = false) => {
+    navigation.openProject(id);
     project.setSelectedId(id);
     setViewMode("projects");
     if (showReport) project.setPane("rollup");
@@ -495,9 +510,9 @@ export function App() {
       onBatchAssign={handleBatchAssign}
       onBatchUnassign={handleBatchUnassign}
       onBatchSetIgnoreState={handleBatchSetIgnoreState}
-      onQuickCreateProject={(name, description, slice) =>
+      onQuickCreateProject={(name, description, slice, categoryId, icon) =>
         mutate(async () => {
-          const projectId = await api.createProject({ name, description });
+          const projectId = await api.createProject({ name, description, categoryId, icon });
           if (!slice) return;
           if (slice.projectOverrideId !== null) await api.assignSlice(slice.id, projectId);
           else await assignSession(slice.sessionId, projectId, name);
@@ -549,7 +564,6 @@ export function App() {
         kind={mode}
         date={wb.date}
         scopeKey={`${mode}:${period}`}
-        projectNames={projectsOverview?.projects.map((p) => p.name)}
         onOpenProject={(name) => openProjectReport(name, mode)}
         onOpenPart={isLayered(mode) ? (key) => openPeriodKey(key) : undefined}
         workspaceSwitcher={switcher}
@@ -580,7 +594,6 @@ export function App() {
         }
         onSelectAnchor={(sliceId, turnIndex) => void drawer.open(sliceId, turnIndex)}
         onOpenSessions={hasSessions ? () => view.setPane("sessions") : undefined}
-        projects={projectsOverview?.projects.map((p) => ({ id: p.id, name: p.name, archived: p.archived })) ?? []}
         onOpenPeriod={(key) => openPeriodKey(key)}
         onError={setErrorMsg}
         onNotesChanged={() => refreshNotes(mode)}
@@ -762,11 +775,15 @@ export function App() {
       );
     }
     const content =
-      viewMode === "projects"
-        ? project.rollup || project.workbench
-          ? renderProject()
-          : null
-        : renderPeriod(viewMode, periodViews[viewMode]);
+      viewMode === "projects" ? (
+        category ? (
+          <CategoryPage category={category} onSelect={openProject} />
+        ) : project.rollup || project.workbench ? (
+          renderProject()
+        ) : null
+      ) : (
+        renderPeriod(viewMode, periodViews[viewMode])
+      );
     if (content) return content;
     return (
       <section className="panel">
@@ -780,209 +797,221 @@ export function App() {
   };
 
   return (
-    <div className="app-shell">
-      {viewMode !== "year" && (
-      <Sidebar
-        width={SIDEBAR_WIDTH}
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
-        days={days}
-        today={today}
-        selectedDate={daily.selected}
-        generating={jobs.jobs}
-        onSelectDate={(d) => openDay(d)}
-        showIgnoredDays={showIgnoredDays}
-        onToggleShowIgnoredDays={handleToggleShowIgnoredDays}
-        batches={{ daily: dayBatch, weekly: weekBatch, monthly: monthBatch, quarterly: quarterBatch }}
-        weeks={weeks}
-        currentWeek={currentWeek}
-        selectedWeek={weekly.selected}
-        onSelectWeek={(w) => openWeek(w)}
-        months={months}
-        currentMonth={currentMonth}
-        selectedMonth={monthly.selected}
-        onSelectMonth={(m) => openMonth(m)}
-        quarters={quarters}
-        currentQuarter={currentQuarter}
-        selectedQuarter={quarterly.selected}
-        onSelectQuarter={(q) => openQuarter(q)}
-        projects={projectsOverview?.projects ?? []}
-        selectedProjectId={project.selectedId}
-        onSelectProject={(id) => openProject(id)}
-        onRenameProject={async (id, newName) => {
-          // Errors propagate to the inline editor instead of the global banner.
-          await api.renameProject(id, newName);
-          await refreshMetadata();
-          await refreshCurrent();
-        }}
-        onReorderProjects={(ids) => mutate(() => api.reorderProjects(ids))}
-        onSetProjectArchived={(id, archived) => void setProjectArchived(id, archived)}
-        onQuickCreateProject={(name, description) =>
-          runAction(async () => {
-            const newId = await api.createProject({ name, description });
-            project.setSelectedId(newId);
-            await refreshCurrent();
-          })
-        }
-        scanning={scanning}
-        scanStatus={scanStatus}
-        onScan={() => void handleScan()}
-        onOpenSettings={() => setSettingsOpen(true)}
-      />
-      )}
-
-      {viewMode !== "year" && <div className="pane-divider" aria-hidden />}
-
-      <main className="main-area">
-        {updates.banner && (
-          <UpdateBanner
-            banner={updates.banner}
-            onDismiss={updates.dismissBanner}
-            onSkip={updates.skipVersion}
+    <Directory.Provider
+      value={{
+        ...tree,
+        expanded: navigation.expanded,
+        toggle: navigation.toggle,
+        target: navigation.target,
+        revealed: () => navigation.reveal(null),
+        selected: category?.id ?? null,
+        open: openCategory,
+        edit,
+        refresh: () => void runAction(refreshCurrent),
+        change: mutate,
+      }}
+    >
+      <div className="app-shell">
+        {editor && (
+          <TreeEditor
+            editor={editor}
+            close={() => edit(null)}
+            select={openProject}
+            refresh={() => runAction(refreshCurrent)}
           />
         )}
-        {yearNotice.year !== null && viewMode !== "year" && (
-          <YearNotice
-            year={yearNotice.year}
-            onOpen={() => {
-              const y = yearNotice.year!;
-              yearNotice.dismiss();
-              setViewMode("year");
-              void runAction(() => year.refresh(y));
+        {viewMode !== "year" && (
+          <Sidebar
+            width={SIDEBAR_WIDTH}
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
+            days={days}
+            today={today}
+            selectedDate={daily.selected}
+            generating={jobs.jobs}
+            onSelectDate={(d) => openDay(d)}
+            showIgnoredDays={showIgnoredDays}
+            onToggleShowIgnoredDays={handleToggleShowIgnoredDays}
+            batches={{
+              daily: dayBatch,
+              weekly: weekBatch,
+              monthly: monthBatch,
+              quarterly: quarterBatch,
             }}
-            onDismiss={yearNotice.dismiss}
+            weeks={weeks}
+            currentWeek={currentWeek}
+            selectedWeek={weekly.selected}
+            onSelectWeek={(w) => openWeek(w)}
+            months={months}
+            currentMonth={currentMonth}
+            selectedMonth={monthly.selected}
+            onSelectMonth={(m) => openMonth(m)}
+            quarters={quarters}
+            currentQuarter={currentQuarter}
+            selectedQuarter={quarterly.selected}
+            onSelectQuarter={(q) => openQuarter(q)}
+            selectedProjectId={project.selectedId}
+            onSelectProject={(id) => openProject(id)}
+            scanning={scanning}
+            scanStatus={scanStatus}
+            onScan={() => void handleScan()}
+            onOpenSettings={() => setSettingsOpen(true)}
           />
         )}
-        {errorMsg && (
-          <ErrorBanner
-            message={errorMsg}
-            onDismiss={() => setErrorMsg(null)}
-            onOpenModels={() => {
-              setSettingsTab("models");
-              setSettingsOpen(true);
-            }}
-          />
-        )}
-        <div className="single-pane">{renderWorkspace()}</div>
-      </main>
 
-      <SliceDrawer
-        width={drawerSize.value}
-        onResizeStart={drawerSize.startDrag(
-          (ev, startVal, startX) => startVal + (startX - ev.clientX),
-        )}
-        detail={drawer.detail}
-        loading={drawer.loading}
-        projects={
-          daily.workbench?.projects ??
-          weekly.workbench?.projects ??
-          monthly.workbench?.projects ??
-          quarterly.workbench?.projects ??
-          project.workbench?.projects ??
-          []
-        }
-        highlightTurn={drawer.highlightTurn}
-        digesting={preDigest.digesting}
-        currentModel={
-          selectedEngine ||
-          (daily.workbench ?? weekly.workbench ?? monthly.workbench ?? quarterly.workbench)
-            ?.defaultEngine ||
-          null
-        }
-        onClose={drawer.close}
-        onJumpToTurn={drawer.setHighlightTurn}
-        onSaveNote={(sessionId, note) => mutate(() => api.setSessionNote(sessionId, note), true)}
-        onSetSliceIgnoreState={(sliceId, state) =>
-          mutate(() => api.setSliceIgnoreState(sliceId, state), true)
-        }
-        onAssignSliceOnly={(sliceId, projectId) =>
-          mutate(() => api.assignSlice(sliceId, projectId), true)
-        }
-        onDigestSlice={async (sliceId) => {
-          preDigest.setDigesting(true);
-          await mutate(() => api.digestSliceNow(sliceId, selectedEngine || null), true);
-          preDigest.setDigesting(false);
-        }}
-      />
+        {viewMode !== "year" && <div className="pane-divider" aria-hidden />}
 
-      {deleteTarget && (
-        <DeleteProjectDialog
-          target={deleteTarget}
-          onClose={() => setDeleteTarget(null)}
-          onDelete={() => void deleteProject(deleteTarget.id)}
-          onArchive={() => {
-            setDeleteTarget(null);
-            void setProjectArchived(deleteTarget.id, true);
+        <main className="main-area">
+          {updates.banner && (
+            <UpdateBanner
+              banner={updates.banner}
+              onDismiss={updates.dismissBanner}
+              onSkip={updates.skipVersion}
+            />
+          )}
+          {yearNotice.year !== null && viewMode !== "year" && (
+            <YearNotice
+              year={yearNotice.year}
+              onOpen={() => {
+                const y = yearNotice.year!;
+                yearNotice.dismiss();
+                setViewMode("year");
+                void runAction(() => year.refresh(y));
+              }}
+              onDismiss={yearNotice.dismiss}
+            />
+          )}
+          {errorMsg && (
+            <ErrorBanner
+              message={errorMsg}
+              onDismiss={() => setErrorMsg(null)}
+              onOpenModels={() => {
+                setSettingsTab("models");
+                setSettingsOpen(true);
+              }}
+            />
+          )}
+          <div className="single-pane">{renderWorkspace()}</div>
+        </main>
+
+        <SliceDrawer
+          width={drawerSize.value}
+          onResizeStart={drawerSize.startDrag(
+            (ev, startVal, startX) => startVal + (startX - ev.clientX),
+          )}
+          detail={drawer.detail}
+          loading={drawer.loading}
+          projects={
+            daily.workbench?.projects ??
+            weekly.workbench?.projects ??
+            monthly.workbench?.projects ??
+            quarterly.workbench?.projects ??
+            project.workbench?.projects ??
+            []
+          }
+          highlightTurn={drawer.highlightTurn}
+          digesting={preDigest.digesting}
+          currentModel={
+            selectedEngine ||
+            (daily.workbench ?? weekly.workbench ?? monthly.workbench ?? quarterly.workbench)
+              ?.defaultEngine ||
+            null
+          }
+          onClose={drawer.close}
+          onJumpToTurn={drawer.setHighlightTurn}
+          onSaveNote={(sessionId, note) => mutate(() => api.setSessionNote(sessionId, note), true)}
+          onSetSliceIgnoreState={(sliceId, state) =>
+            mutate(() => api.setSliceIgnoreState(sliceId, state), true)
+          }
+          onAssignSliceOnly={(sliceId, projectId) =>
+            mutate(() => api.assignSlice(sliceId, projectId), true)
+          }
+          onDigestSlice={async (sliceId) => {
+            preDigest.setDigesting(true);
+            await mutate(() => api.digestSliceNow(sliceId, selectedEngine || null), true);
+            preDigest.setDigesting(false);
           }}
         />
-      )}
-      <SettingsModal
-        open={settingsOpen}
-        onClose={closeSettings}
-        tab={settingsTab}
-        onChangeTab={setSettingsTab}
-        theme={appearance.theme}
-        appliedTheme={appearance.appliedTheme}
-        followSystem={appearance.followSystem}
-        onChangeTheme={appearance.setTheme}
-        onChangeFollowSystem={appearance.setFollowSystem}
-        density={appearance.density}
-        onChangeDensity={appearance.setDensity}
-        layoutSizes={{ drawer: drawerSize.value }}
-        onResetLayout={() => {
-          drawerSize.reset();
-          resetReportWidth();
-          appearance.setDensity("default");
-        }}
-        prompts={prompts}
-        onCreatePrompt={(kind, name, body) => mutate(() => api.createPrompt(kind, name, body))}
-        onUpdatePrompt={(id, body) => mutate(() => api.updatePrompt(id, body))}
-        onRenamePrompt={(id, newName) => mutate(() => api.renamePrompt(id, newName))}
-        onDeletePrompt={(id) => mutate(() => api.deletePrompt(id))}
-        onSetDefaultPrompt={(id) => mutate(() => api.setDefaultPrompt(id))}
-        projectsOverview={projectsOverview}
-        onCreateProject={(params) => mutate(() => api.createProject(params))}
-        onRenameProject={(id, newName) => mutate(() => api.renameProject(id, newName))}
-        onDescribeProject={(id, description) =>
-          mutate(() => api.describeProject(id, description))
-        }
-        onDeleteProject={requestDeleteProject}
-        onSetProjectArchived={(id, archived) => void setProjectArchived(id, archived)}
-        onAddRule={(params) => mutate(() => api.addRule(params))}
-        onDeleteRule={(id) => mutate(() => api.deleteRule(id))}
-        onSetRuleAuto={(id, autoApply) => mutate(() => api.setRuleAuto(id, autoApply))}
-        health={health}
-        onRefreshHealth={() => runAction(refreshHealth)}
-        onModelsChanged={() =>
-          runAction(async () => {
-            // Re-adopt the (possibly new) default; a renamed or deleted alias must not linger.
-            selectedEngineRef.current = "";
-            setSelectedEngine("");
-            await refreshCurrent();
-          })
-        }
-        agentSources={preDigest.agentSources}
-        onUpdateAgent={(agent, enabled, preDigestOn) =>
-          runAction(async () => {
-            preDigest.updateAgentSources(await api.setAgentSettings(agent, enabled, preDigestOn));
-          })
-        }
-        onSetAgentFolders={(agent, roots, includeDefault) =>
-          void (async () => {
-            let enabled = false;
-            await runAction(async () => {
-              const next = await api.setAgentFolders(agent, roots, includeDefault);
-              preDigest.updateAgentSources(next);
-              enabled = next.some((a) => a.agent === agent && a.enabled);
-            });
-            // Read the new folders now; sessions already stored stay either way.
-            if (enabled) await handleScan();
-          })()
-        }
-        idleStatus={preDigest.idleStatus}
-        onDayBoundaryChanged={refreshCurrent}
-        updates={updates}
-      />
-    </div>
+
+        {deleteTarget && (
+          <DeleteProjectDialog
+            target={deleteTarget}
+            onClose={() => setDeleteTarget(null)}
+            onDelete={() => void deleteProject(deleteTarget.id)}
+            onArchive={() => {
+              setDeleteTarget(null);
+              void setProjectArchived(deleteTarget.id, true);
+            }}
+          />
+        )}
+        <SettingsModal
+          open={settingsOpen}
+          onClose={closeSettings}
+          tab={settingsTab}
+          onChangeTab={setSettingsTab}
+          theme={appearance.theme}
+          appliedTheme={appearance.appliedTheme}
+          followSystem={appearance.followSystem}
+          onChangeTheme={appearance.setTheme}
+          onChangeFollowSystem={appearance.setFollowSystem}
+          density={appearance.density}
+          onChangeDensity={appearance.setDensity}
+          layoutSizes={{ drawer: drawerSize.value }}
+          onResetLayout={() => {
+            drawerSize.reset();
+            resetReportWidth();
+            appearance.setDensity("default");
+          }}
+          prompts={prompts}
+          onCreatePrompt={(kind, name, body) => mutate(() => api.createPrompt(kind, name, body))}
+          onUpdatePrompt={(id, body) => mutate(() => api.updatePrompt(id, body))}
+          onRenamePrompt={(id, newName) => mutate(() => api.renamePrompt(id, newName))}
+          onDeletePrompt={(id) => mutate(() => api.deletePrompt(id))}
+          onSetDefaultPrompt={(id) => mutate(() => api.setDefaultPrompt(id))}
+          projectsOverview={projectsOverview}
+          onCreateProject={(params) => mutate(() => api.createProject(params))}
+          onRenameProject={(id, newName) => mutate(() => api.renameProject(id, newName))}
+          onDescribeProject={(id, description) =>
+            mutate(() => api.describeProject(id, description))
+          }
+          onDeleteProject={requestDeleteProject}
+          onSetProjectArchived={(id, archived) => void setProjectArchived(id, archived)}
+          onAddRule={(params) => mutate(() => api.addRule(params))}
+          onDeleteRule={(id) => mutate(() => api.deleteRule(id))}
+          onSetRuleAuto={(id, autoApply) => mutate(() => api.setRuleAuto(id, autoApply))}
+          health={health}
+          onRefreshHealth={() => runAction(refreshHealth)}
+          onModelsChanged={() =>
+            runAction(async () => {
+              // Re-adopt the (possibly new) default; a renamed or deleted alias must not linger.
+              selectedEngineRef.current = "";
+              setSelectedEngine("");
+              await refreshCurrent();
+            })
+          }
+          agentSources={preDigest.agentSources}
+          onUpdateAgent={(agent, enabled, preDigestOn) =>
+            runAction(async () => {
+              preDigest.updateAgentSources(await api.setAgentSettings(agent, enabled, preDigestOn));
+            })
+          }
+          onSetAgentFolders={(agent, roots, includeDefault) =>
+            void (async () => {
+              let enabled = false;
+              await runAction(async () => {
+                const next = await api.setAgentFolders(agent, roots, includeDefault);
+                preDigest.updateAgentSources(next);
+                enabled = next.some((a) => a.agent === agent && a.enabled);
+              });
+              // Read the new folders now; sessions already stored stay either way.
+              if (enabled) await handleScan();
+            })()
+          }
+          idleStatus={preDigest.idleStatus}
+          onDayBoundaryChanged={refreshCurrent}
+          updates={updates}
+        />
+      </div>
+    </Directory.Provider>
   );
 }

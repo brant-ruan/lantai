@@ -234,6 +234,33 @@ mod tests {
     }
 
     #[test]
+    fn moving_a_project_reorders_history_without_changing_its_markdown() {
+        let mut store = Store::open_in_memory().unwrap();
+        let root = store.create_project("Root", None).unwrap();
+        let member = store.create_project("Member", None).unwrap();
+        let stored = "# Day\n\n## Root\n\n- first\n\n## Member\n\n- second\n";
+        generated(&mut store, stored);
+        let category = store.save_category(None, "Lab", Some("🔬")).unwrap();
+        store.set_project_icon(member, Some("📚")).unwrap();
+        store
+            .reorder_projects(&[root, member], Some((member, Some(category))))
+            .unwrap();
+        let shown = shown_versions(&store, KIND_DAILY, "2026-11-16", None).unwrap();
+        assert_eq!(shown.len(), 1);
+        let md = &shown[0].markdown;
+        assert!(md.find("## Member").unwrap() < md.find("## Root").unwrap());
+        assert!(!md.contains("Lab"));
+        assert_eq!(
+            store
+                .current_report_version(KIND_DAILY, "2026-11-16", None)
+                .unwrap()
+                .unwrap()
+                .markdown,
+            stored
+        );
+    }
+
+    #[test]
     fn display_text_matches_the_shown_version() {
         let mut store = Store::open_in_memory().unwrap();
         store.create_project("Beta", None).unwrap();

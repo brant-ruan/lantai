@@ -198,3 +198,14 @@ export function PlusIcon() {
     </svg>
   );
 }
+
+/** Opposing vertical chevrons: inward to collapse all, outward to expand all. */
+export const FoldAllIcon = ({ expanded }: { expanded: boolean }) => (
+  <Svg size={15}>
+    {expanded ? (
+      <path d="M5 4l3 3 3-3M5 12l3-3 3 3" />
+    ) : (
+      <path d="M5 6.5L8 3.5l3 3M5 9.5l3 3 3-3" />
+    )}
+  </Svg>
+);

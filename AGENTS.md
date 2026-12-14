@@ -201,6 +201,10 @@ What the code does not make obvious. The design behind each is in the spec.
   also syncs built-in prompts, so no other command opens the database before that; `AppState::new`
   does not open it. `aj` refuses an outdated database and points to `aj migrate`. A new migration
   needs nothing else: the dialog and the backup come with it.
+- **Project categories and icons:** `Store::projects` and `project_summaries` share the
+  tree order used by reports. Keep project names plain in storage, prompts, section lookup
+  and exports. Decorate structured labels and copied headings through `app/src/projectTree.ts`
+  and `components/project/Directory.tsx`. A project move and its sibling order commit together.
 - **Archived projects** (`logical_projects.is_archived`): rules pause through
   `aj_core::project::ActiveRules`; sessions already assigned by a rule stay; `candidate_projects`
   and model suggestion parsing skip archived projects; front-end assignment menus filter through
@@ -277,9 +281,10 @@ What the code does not make obvious. The design behind each is in the spec.
   inputs. Custom items send `menu-action` events handled by `hooks/useMenuActions.ts`. Shortcuts
   are defined only on the menu; the front end does not listen for keys. Three exceptions, for
   keys that cannot be accelerators without breaking text editing: the note marquee (see "Human
-  journal"), Up / Down in the sidebar period lists (`components/sidebar/ReportList.tsx`,
-  stepping in `listStep.ts`), handled only on the focused `.days-list`, which a row click focuses
-  because WebKit does not focus clicked buttons, and the arrow keys on the year in review's
+  journal"), arrow keys in the sidebar period and project lists (`components/sidebar/ReportList.tsx`
+  with `listStep.ts`, and `components/sidebar/ProjectsSection.tsx` with `projectTree.ts`), handled
+  only on the focused `.days-list`, which a row click focuses because WebKit does not focus clicked
+  buttons, and the arrow keys on the year in review's
   focused `.year-scroll` (`cardKeyStep` in `yearLayout.ts`), focused when the page opens and on
   a click. View → Next Card / Previous Card are enabled
   only while the year in review is open (`set_year_card_keys`); the state lives in a static in

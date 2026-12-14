@@ -1,5 +1,6 @@
 // The session drawer: a slice's turns, digest, assignment and note, opened from lists and anchors.
 
+import { AssignmentPicker } from "../project/Picker";
 import { useEffect, useRef, useState } from "react";
 import { turnMarkdown, turnSummary } from "./turnSummary";
 import { AgentBadge } from "../AgentBadge";
@@ -226,13 +227,9 @@ export function SliceDrawer({
               </h3>
               {detail && (
                 <div className="muted-line drawer-meta-line">
-                  <AgentBadge
-                    agent={detail.slice.agent}
-                    name={detail.slice.agentName}
-                  />
-                  {detail.slice.sliceDate} · {detail.slice.startTime}-
-                  {detail.slice.endTime} · {detail.slice.shortId} ·{" "}
-                  {td.chars(detail.dehydratedChars)}
+                  <AgentBadge agent={detail.slice.agent} name={detail.slice.agentName} />
+                  {detail.slice.sliceDate} · {detail.slice.startTime}-{detail.slice.endTime} ·{" "}
+                  {detail.slice.shortId} · {td.chars(detail.dehydratedChars)}
                 </div>
               )}
             </div>
@@ -252,45 +249,31 @@ export function SliceDrawer({
               <div className="drawer-meta-grid">
                 {detail.detectedCwd && (
                   <div>
-                    <span className="meta-k">{td.directory}</span>{" "}
-                    <code>{detail.detectedCwd}</code>
+                    <span className="meta-k">{td.directory}</span> <code>{detail.detectedCwd}</code>
                   </div>
                 )}
                 {detail.gitBranch && (
                   <div>
-                    <span className="meta-k">{td.branch}</span>{" "}
-                    <code>{detail.gitBranch}</code>
+                    <span className="meta-k">{td.branch}</span> <code>{detail.gitBranch}</code>
                   </div>
                 )}
                 {detail.gitRemote && (
                   <div>
-                    <span className="meta-k">{td.remote}</span>{" "}
-                    <code>{detail.gitRemote}</code>
+                    <span className="meta-k">{td.remote}</span> <code>{detail.gitRemote}</code>
                   </div>
                 )}
                 <div className="drawer-controls-row">
                   <label>
                     {td.projectOverride}
-                    <select
-                      value={
-                        detail.slice.projectOverrideId !== null
-                          ? String(detail.slice.projectOverrideId)
-                          : ""
+                    <AssignmentPicker
+                      items={assignableProjects(projects, detail.slice.projectOverrideId)}
+                      value={String(detail.slice.projectOverrideId ?? "")}
+                      title={td.projectOverride}
+                      actions={[["", td.followSession]]}
+                      onChange={(v) =>
+                        void onAssignSliceOnly(detail.slice.id, v ? Number(v) : null)
                       }
-                      onChange={(e) =>
-                        void onAssignSliceOnly(
-                          detail.slice.id,
-                          e.target.value ? Number(e.target.value) : null,
-                        )
-                      }
-                    >
-                      <option value="">{td.followSession}</option>
-                      {assignableProjects(projects, detail.slice.projectOverrideId).map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </label>
                   <label>
                     {td.ignoreState}

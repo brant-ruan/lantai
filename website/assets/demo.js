@@ -71,7 +71,7 @@
   /* ------------------------------------------------------------ projects */
 
   var projects = DATA.projects.map(function (p, i) {
-    return { id: i + 1, key: p.key, name: p.name, desc: p.desc, dir: p.dir, remote: p.remote, agents: p.agents, files: p.files };
+    return { id: i + 1, key: p.key, name: ["💳 ", "📚 ", "🛠 ", "📱 "][i] + p.name, desc: p.desc, dir: p.dir, remote: p.remote, agents: p.agents, files: p.files };
   });
   var projByKey = {};
   projects.forEach(function (p) { projByKey[p.key] = p; });
@@ -994,13 +994,41 @@
     }
     return historyCounts[projectId] || 0;
   }
+  var categories = [
+    { name: "💼 Payments", members: projects.slice(0, 2) },
+    { name: "🧰 Tools", members: projects.slice(2) }
+  ];
+  function categoryIndex(p) { return p.id <= 2 ? 0 : 1; }
+  function sliceCount(p) {
+    return slices.filter(function (s) { return s.projectId === p.id; }).length + historyCount(p.id);
+  }
+  function treeLabel(name) {
+    var split = name.indexOf(" ");
+    return '<span class="dm-tree-icon">' + esc(name.slice(0, split)) + '</span>' + esc(name.slice(split + 1));
+  }
   function renderProjectList() {
-    var html = '<div class="dm-section dm-list-wrap"><div class="dm-label-row"><span class="dm-label">Projects</span><button type="button" class="dm-btn dm-btn-ghost dm-btn-xs" data-act="unavailable">+ New</button></div><div class="dm-list" data-scroll="projects">';
-    projects.forEach(function (p) {
-      var n = slices.filter(function (s) { return s.projectId === p.id; }).length + historyCount(p.id);
-      html += rowShell(p.id === state.projectId, esc(p.name), "<span>" + n + "</span>", "project", 'data-project="' + p.id + '"');
+    var html = '<div class="dm-section dm-list-wrap"><div class="dm-label-row"><span class="dm-label">Projects</span><button type="button" class="dm-btn dm-btn-ghost dm-btn-xs" data-act="unavailable">＋</button></div><div class="dm-list" data-scroll="projects">';
+    categories.forEach(function (c, i) {
+      var action = c.closed ? "Expand" : "Collapse";
+      html += '<div class="dm-category' + (state.category === i ? " active" : "") + '">' +
+        rowShell(false, treeLabel(c.name), "", "category", 'data-cat="' + i + '"') +
+        '<button type="button" class="dm-btn dm-btn-ghost" data-act="fold-category" data-cat="' + i +
+        '" aria-expanded="' + !c.closed + '" title="' + action + '" aria-label="' + action + ' ' +
+        esc(c.name) + '"><span>' + c.members.length + '</span></button></div>';
+      if (!c.closed) c.members.forEach(function (p) {
+        html += rowShell(state.category == null && p.id === state.projectId, treeLabel(p.name), String(sliceCount(p)), "project", 'data-project="' + p.id + '"');
+      });
     });
     return html + "</div></div>";
+  }
+
+  function renderCategory(c) {
+    var html = '<section class="dm-panel"><div class="dm-scroll"><div class="dm-doc"><header class="dm-doc-head"><h3 class="dm-doc-title">' + c.name + '</h3><button type="button" class="dm-btn dm-btn-ghost" data-act="unavailable">＋ New project</button></header>';
+    c.members.forEach(function (p) {
+      var pending = slices.filter(function (s) { return !s.projectId && !s.ignored && s.suggest === p.id; }).length;
+      html += '<button type="button" class="dm-row dm-member" data-act="project" data-project="' + p.id + '"><b>' + esc(p.name) + "</b><span>" + esc(p.desc) + '</span><span class="dm-muted">' + sliceCount(p) + " slices · " + pending + " pending suggestions</span></button>";
+    });
+    return html + "</div></div></section>";
   }
 
   /* ------------------------------------------------------- render: report */
@@ -1099,7 +1127,7 @@
         html += '<button type="button" class="dm-btn dm-btn-ghost dm-btn-xs dm-hover" data-act="ignore" data-slice="' + s.id + '">Ignore</button>';
         if (s.projectId === null && s.suggest) html += '<button type="button" class="dm-btn dm-btn-secondary dm-btn-xs" data-act="accept" data-slice="' + s.id + '" title="Suggested by ' + (s.source === "rule" ? "a rule" : "the model") + '">✓ ' + esc(projById(s.suggest).name) + "</button>";
         html += '<select class="dm-select" data-act="assign" data-slice="' + s.id + '" aria-label="Project for ' + esc(s.title) + '"><option value="">Unassigned</option>';
-        projects.forEach(function (p) { html += '<option value="' + p.id + '"' + (s.projectId === p.id ? " selected" : "") + ">" + esc(p.name) + "</option>"; });
+        categories.forEach(function (c) { html += '<optgroup label="' + c.name + '">'; c.members.forEach(function (p) { html += '<option value="' + p.id + '"' + (s.projectId === p.id ? " selected" : "") + ">" + esc(p.name) + "</option>"; }); html += "</optgroup>"; });
         html += "</select>";
       }
     }
@@ -1144,6 +1172,7 @@
   /* ----------------------------------------------------- render: projects */
 
   function renderProjects() {
+    if (state.category != null) return renderCategory(categories[state.category]);
     var p = projById(state.projectId);
     var kind = "projects";
     var tab = state.tab.projects;
@@ -1173,6 +1202,7 @@
     html += rangeSelect() + moreMenu(menu);
     html += '</div></header><div class="dm-scroll" data-scroll="project-' + tab + '"><div class="dm-doc">';
 
+    html += '<button type="button" class="dm-btn dm-btn-ghost dm-btn-xs" data-act="category" data-cat="' + categoryIndex(p) + '">' + categories[categoryIndex(p)].name + " ›</button>";
     if (tab === "report") {
       html += '<header class="dm-doc-head"><div><h3 class="dm-doc-title">' + esc(p.name) + '</h3><div class="dm-muted">' + esc(p.desc) + "</div></div></header>";
       var pageNotes = state.source === "agent" ? null : (NOTES.project || {})[p.key];
@@ -1334,7 +1364,7 @@
     root.querySelectorAll("[data-scroll]").forEach(function (el) { scrolls[el.getAttribute("data-scroll")] = el.scrollTop; });
     // The year in review replaces the sidebar and the main area, as in the app.
     var inner = state.year && YEAR
-      ? YEAR.page(DATA, DATA.agents, DATA.projects, TODAY, state.year)
+      ? YEAR.page(DATA, DATA.agents, projects, TODAY, state.year)
       : renderSidebar() + '<main class="dm-main">' + (state.stats ? renderStats() : state.mode === "projects" ? renderProjects() : renderPeriod(state.mode)) + "</main>" + renderDrawer();
     root.innerHTML =
       '<div class="dm-titlebar"><div class="dm-lights"><i></i><i></i><i></i></div><div class="dm-wtitle"></div><span class="dm-demo-tag">Demo · made-up data</span></div>' +
@@ -1543,8 +1573,19 @@
         else if (state.mode === "monthly") state.month = CUR_MONTH;
         else state.quarter = CUR_QUARTER;
         break;
+      case "fold-category":
+        key = Number(el.getAttribute("data-cat"));
+        categories[key].closed = !categories[key].closed;
+        break;
+      case "category":
+        state.category = Number(el.getAttribute("data-cat"));
+        categories[state.category].closed = false;
+        state.stats = false;
+        break;
       case "project":
+        state.category = null;
         state.projectId = parseInt(el.getAttribute("data-project"), 10);
+        categories[categoryIndex(projById(state.projectId))].closed = false;
         state.stats = false;
         state.manage = null;
         state.showAllSuggestions = false;
@@ -1633,7 +1674,9 @@
         });
         break;
       case "open-project":
+        state.category = null;
         state.projectId = parseInt(el.getAttribute("data-project"), 10);
+        categories[categoryIndex(projById(state.projectId))].closed = false;
         state.mode = "projects";
         state.tab.projects = "report";
         state.granularity = state.lastPeriodKind || "daily";

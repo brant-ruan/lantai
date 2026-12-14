@@ -2,6 +2,7 @@
 // category on the right. The project list shows as many rows as fit beside the right column
 // (measured), with a toggle for the rest.
 
+import { useDirectory } from "../project/Directory";
 import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { StatsReport } from "../../types";
 import { useT } from "../../i18n";
@@ -25,6 +26,7 @@ export function StatsDistribution({
   onJumpToProject,
 }: StatsDistributionProps) {
   const s = useT().stats;
+  const tree = useDirectory();
   const [showAllProjects, setShowAllProjects] = useState(false);
 
   const rightContentRef = useRef<HTMLDivElement | null>(null);
@@ -111,15 +113,11 @@ export function StatsDistribution({
               hoveredSeriesKey !== info.key;
             return (
               <div
-                key={`${p.projectId ?? "unassigned"}-${p.name}`}
+                key={`${p.projectId ?? "unassigned"}-${p.projectId === null ? p.name : tree.display(p.name)}`}
                 ref={i === 0 ? sampleRowRef : undefined}
                 className={`stats-dist-row ${hl ? "highlighted" : ""} ${dim ? "dimmed" : ""}`}
                 onMouseEnter={() => setHoveredSeriesKey(info.key)}
-                onMouseLeave={() =>
-                  setHoveredSeriesKey((cur) =>
-                    cur === info.key ? null : cur,
-                  )
-                }
+                onMouseLeave={() => setHoveredSeriesKey((cur) => (cur === info.key ? null : cur))}
               >
                 <div className="stats-dist-top">
                   <span className="stats-proj-title">
@@ -129,9 +127,9 @@ export function StatsDistribution({
                         type="button"
                         className="stats-project-link"
                         onClick={() => onJumpToProject(p.projectId!)}
-                        title={s.open(p.name)}
+                        title={s.open(tree.display(p.name))}
                       >
-                        {p.name}
+                        {p.projectId === null ? p.name : tree.display(p.name)}
                       </button>
                     ) : (
                       <span className="stats-unassigned-name">
@@ -140,8 +138,7 @@ export function StatsDistribution({
                     )}
                   </span>
                   <span className="stats-dist-val">
-                    {formatDuration(p.activeMinutes)} ·{" "}
-                    {formatPct(p.sharePct)}
+                    {formatDuration(p.activeMinutes)} · {formatPct(p.sharePct)}
                   </span>
                 </div>
                 <div className="stats-bar-track">

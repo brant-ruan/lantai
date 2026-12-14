@@ -3,7 +3,7 @@
 What Lantai does today, what comes next, and what was set aside. The design of what exists is in
 [SPEC.md](SPEC.md); the formats of each agent are in [ADAPTERS.md](ADAPTERS.md).
 
-## Where it stands (0.10.0)
+## Where it stands (unreleased)
 
 - **Sources:** Claude Code, Codex CLI, Antigravity, DeepSeek Harness, WorkBuddy and OpenCode 1.x,
   read into one versioned IR, with a compatibility check per source; agents are named by open
@@ -42,6 +42,9 @@ What Lantai does today, what comes next, and what was set aside. The design of w
 - **Follow-ups:** [Claude Code follow-ups](TURN-FOLLOWUPS.md) can be recovered in their original
   turns. New Codex and DeepSeek Harness inputs follow native execution boundaries. Existing
   turn numbers and citations stay intact.
+- **Project categories and icons:** the [project tree](SPEC.md#project-categories-and-icons)
+  groups projects in foldable categories. Category pages list individual projects and
+  optional emoji appear on project labels and in copied Markdown.
 
 ## Next
 
@@ -133,6 +136,10 @@ stale once; that is expected.
   local engines for the project; `never_send` would show it without ever sending it to a model.
 
 ## Later
+
+- **Category activity and year in review.** Add active time by category (union overlapping
+  intervals across member projects), category statistics and a category breakdown in the
+  year in review. Decide how historical periods reflect later membership changes first.
 
 - **OpenCode 2.x storage.** Reported by third parties, not verified here: sessions move to
   `session_v2`, one row per turn in `session_message` with content in `data.content[]`; tools are

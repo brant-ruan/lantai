@@ -1,6 +1,9 @@
 // Settings > Projects: creating, renaming, describing, archiving and deleting projects, and
 // their assignment rules.
 
+import { label } from "../../projectTree";
+import { CategorySelect, EmojiPicker } from "../project/ProjectFields";
+import { useDirectory, ProjectOptions } from "../project/Directory";
 import { useState } from "react";
 import type { ProjectCandidate, ProjectsOverview } from "../../types";
 import { InfoTip } from "../InfoTip";
@@ -10,6 +13,8 @@ interface ProjectsViewProps {
   mode: "projects" | "rules";
   overview: ProjectsOverview | null;
   onCreateProject: (params: {
+    categoryId: number | null;
+    icon: string | null;
     name: string;
     description: string | null;
     paths: string[];
@@ -45,6 +50,9 @@ export function ProjectsView({
 }: ProjectsViewProps) {
   const tr = useT();
   const t = tr.projectsSettings;
+  const tree = useDirectory();
+  const [category, setCategory] = useState<number | null>(null);
+  const [icon, setIcon] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [desc, setDesc] = useState("");
   const [pathRule, setPathRule] = useState("");
@@ -72,12 +80,16 @@ export function ProjectsView({
     if (!name.trim()) return;
     await onCreateProject({
       name: name.trim(),
+      categoryId: category,
+      icon,
       description: desc.trim() || null,
       paths: pathRule.trim() ? [pathRule.trim()] : [],
       remotes: remoteRule.trim() ? [remoteRule.trim()] : [],
       autoApply,
     });
     setName("");
+    setIcon(null);
+    setCategory(null);
     setDesc("");
     setPathRule("");
     setRemoteRule("");
@@ -127,11 +139,7 @@ export function ProjectsView({
               {assignable.length === 0 ? (
                 <option value="">{t.noProjects}</option>
               ) : (
-                assignable.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))
+                <ProjectOptions items={assignable} />
               )}
             </select>
             <select
@@ -203,7 +211,7 @@ export function ProjectsView({
                 <div key={r.id} className="settings-item-row">
                   <div className="settings-item-main">
                     <div className="slice-title-line">
-                      <strong>{r.projectName}</strong>
+                      <strong>{tree.display(r.projectName)}</strong>
                       <span className="badge">
                         {t.ruleTypes[r.ruleType] ?? r.ruleType}
                         {r.targetField ? `(${r.targetField})` : ""}
@@ -249,6 +257,8 @@ export function ProjectsView({
       <form className="settings-card stack" onSubmit={(e) => void handleCreate(e)}>
         <div className="settings-card-head">
           <h3>{t.createProject}</h3>
+          <EmojiPicker value={icon} onChange={setIcon} />
+          <CategorySelect value={category} onChange={setCategory} />
         </div>
 
         <div className="form-grid-2">
@@ -317,92 +327,112 @@ export function ProjectsView({
           <div className="empty-state">{t.noneCreated}</div>
         ) : (
           <div className="settings-list">
-            {projects.map((p) => (
-              <div key={p.id} className="settings-item-row">
-                {editingId === p.id ? (
-                  <div className="stack flex-1">
-                    <div className="form-grid-2">
-                      <input
-                        type="text"
-                        value={editName}
-                        placeholder={t.projectName}
-                        onChange={(e) => setEditName(e.target.value)}
-                      />
-                      <input
-                        type="text"
-                        placeholder={t.descriptionPlaceholder}
-                        value={editDesc}
-                        onChange={(e) => setEditDesc(e.target.value)}
-                      />
-                    </div>
-                    <div className="toolbar-actions">
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-xs"
-                        onClick={async () => {
-                          if (editName.trim() && editName.trim() !== p.name) {
-                            await onRenameProject(p.id, editName.trim());
-                          }
-                          await onDescribeProject(p.id, editDesc.trim() || null);
-                          setEditingId(null);
-                        }}
-                      >
-                        {tr.common.save}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-xs"
-                        onClick={() => setEditingId(null)}
-                      >
-                        {tr.common.cancel}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <div className="settings-item-main">
-                      <div className="slice-title-line">
-                        <strong>{p.name}</strong>
-                        {p.archived && (
-                          <span className="badge">{tr.projectArchive.archived}</span>
-                        )}
-                        <span className="muted-line">
-                          {t.counts(p.slices, p.suggested, p.rules)}
-                        </span>
-                      </div>
-                      {p.description && (
-                        <div className="muted-line">{p.description}</div>
-                      )}
-                    </div>
-                    <div className="settings-item-actions">
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-xs"
-                        onClick={() => {
-                          setEditingId(p.id);
-                          setEditName(p.name);
-                          setEditDesc(p.description ?? "");
-                        }}
-                      >
-                        {t.edit}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-xs"
-                        onClick={() => onSetProjectArchived(p.id, !p.archived)}
-                      >
-                        {p.archived ? tr.projectArchive.restore : tr.projectArchive.archive}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost-danger btn-xs"
-                        onClick={() => onDeleteProject(p.id)}
-                      >
-                        {tr.common.delete}
-                      </button>
-                    </div>
-                  </>
+            {tree.groups(projects).map((g) => (
+              <div key={g.category?.id ?? 0}>
+                {!!tree.categories.length && (
+                  <h4>{g.category ? label(g.category) : tr.tree.other}</h4>
                 )}
+                {g.items.map((p) => (
+                  <div key={p.id} className="settings-item-row">
+                    {editingId === p.id ? (
+                      <div className="stack flex-1">
+                        <div className="form-grid-2">
+                          <input
+                            type="text"
+                            value={editName}
+                            placeholder={t.projectName}
+                            onChange={(e) => setEditName(e.target.value)}
+                          />
+                          <input
+                            type="text"
+                            placeholder={t.descriptionPlaceholder}
+                            value={editDesc}
+                            onChange={(e) => setEditDesc(e.target.value)}
+                          />
+                        </div>
+                        <div className="toolbar-actions">
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-xs"
+                            onClick={async () => {
+                              if (editName.trim() && editName.trim() !== p.name) {
+                                await onRenameProject(p.id, editName.trim());
+                              }
+                              await onDescribeProject(p.id, editDesc.trim() || null);
+                              setEditingId(null);
+                            }}
+                          >
+                            {tr.common.save}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs"
+                            onClick={() => setEditingId(null)}
+                          >
+                            {tr.common.cancel}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="settings-item-main">
+                          <div className="slice-title-line">
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-xs"
+                              title={tr.tree.editProject}
+                              onClick={() => tree.edit({ kind: "edit", project: p })}
+                            >
+                              {p.icon ?? "☺"}
+                            </button>
+                            <strong>{p.name}</strong>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-xs"
+                              onClick={() => tree.edit({ kind: "move", project: p })}
+                            >
+                              {tr.tree.move}
+                            </button>
+                            {p.archived && (
+                              <span className="badge">{tr.projectArchive.archived}</span>
+                            )}
+                            <span className="muted-line">
+                              {t.counts(p.slices, p.suggested, p.rules)}
+                            </span>
+                          </div>
+                          {p.description && <div className="muted-line">{p.description}</div>}
+                        </div>
+                        <div className="settings-item-actions">
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-xs"
+                            onClick={() => {
+                              setEditingId(p.id);
+                              setEditName(p.name);
+                              setEditDesc(p.description ?? "");
+                            }}
+                          >
+                            {t.edit}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-xs"
+                            onClick={() => onSetProjectArchived(p.id, !p.archived)}
+                          >
+                            {p.archived ? tr.projectArchive.restore : tr.projectArchive.archive}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost-danger btn-xs"
+                            onClick={() => onDeleteProject(p.id)}
+                          >
+                            {tr.common.delete}
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                ))}
               </div>
             ))}
           </div>
@@ -422,9 +452,7 @@ export function ProjectsView({
                     <code>{c.root}</code>
                     <span className="badge">{t.sessions(c.sessions)}</span>
                   </div>
-                  {c.gitRemote && (
-                    <div className="muted-line">{t.remote(c.gitRemote)}</div>
-                  )}
+                  {c.gitRemote && <div className="muted-line">{t.remote(c.gitRemote)}</div>}
                   {c.sampleTitles.length > 0 && (
                     <div className="muted-line">
                       {c.sampleTitles.join(" · ")}

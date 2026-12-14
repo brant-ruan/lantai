@@ -11,6 +11,8 @@ use anyhow::{bail, Context, Result};
 use rusqlite::Connection;
 
 mod backup;
+mod categories;
+pub use categories::Category;
 mod chunks;
 mod followups;
 mod human;

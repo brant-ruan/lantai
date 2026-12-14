@@ -2,6 +2,9 @@
 // picker and a hover Ignore button. Rows can be multi-selected (drag a rectangle, or
 // Cmd/Shift-click) for batch actions; Escape leaves the selection.
 
+import { CategorySelect, EmojiPicker } from "../project/ProjectFields";
+import { AssignmentPicker } from "../project/Picker";
+import { useDirectory } from "../project/Directory";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { ProjectOption, SliceCard } from "../../types";
 import { BatchBar } from "./BatchBar";
@@ -41,6 +44,8 @@ interface SliceListProps {
     name: string,
     description: string | null,
     slice: SliceCard | null,
+    categoryId: number | null,
+    icon: string | null,
   ) => Promise<void>;
   ruleHint: { projectId: number; projectName: string; path: string } | null;
   onCreatePathRule: (
@@ -89,6 +94,9 @@ export function SliceList({
 }: SliceListProps) {
   const tr = useT();
   const t = tr.sliceList;
+  const tree = useDirectory();
+  const [category, setCategory] = useState<number | null>(null);
+  const [icon, setIcon] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   // The new-project form; `forSlice` is the row whose picker opened it.
   const [newProject, setNewProject] = useState<{
@@ -202,6 +210,8 @@ export function SliceList({
     setNewProject(null);
     setNewProjName("");
     setNewProjDesc("");
+    setCategory(null);
+    setIcon(null);
   };
 
   const handleQuickCreate = async (e: React.FormEvent) => {
@@ -211,6 +221,8 @@ export function SliceList({
       newProjName.trim(),
       newProjDesc.trim() || null,
       newProject.forSlice,
+      category,
+      icon,
     );
     closeNewProject();
   };
@@ -283,6 +295,8 @@ export function SliceList({
               className="inline-card"
               onSubmit={(e) => void handleQuickCreate(e)}
             >
+              <EmojiPicker value={icon} onChange={setIcon} />
+              <CategorySelect value={category} onChange={setCategory} />
               <input
                 type="text"
                 placeholder={
@@ -335,7 +349,7 @@ export function SliceList({
                 {t.noRuleBefore}
                 <code>{ruleHint.path}</code>
                 {t.noRuleMiddle}
-                <strong>{ruleHint.projectName}</strong>
+                <strong>{tree.display(ruleHint.projectName)}</strong>
                 {t.noRuleAfter}
               </span>
               <div className="banner-actions">
@@ -404,7 +418,7 @@ export function SliceList({
                         ? t.unassigned
                         : groupName === NO_PROJECT_GROUP
                           ? t.noProject
-                          : groupName}
+                          : tree.display(groupName)}
                     </span>
                     <span className="muted-line">{items.length}</span>
                   </div>
@@ -427,44 +441,34 @@ export function SliceList({
                         </button>
                         {slice.projectId === null &&
                           slice.suggestedProjectId !== null && (
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-xs"
-                              title={
-                                slice.suggestionReason
-                                  ? t.suggestion(slice.suggestionSource, slice.suggestionReason)
-                                  : undefined
-                              }
-                              onClick={() =>
-                                void onAcceptSuggestion([slice.sessionId])
-                              }
-                            >
-                              ✓ {slice.suggestedProjectName}
-                            </button>
-                          )}
-                        <select
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-xs"
+                            title={
+                              slice.suggestionReason
+                                ? t.suggestion(slice.suggestionSource, slice.suggestionReason)
+                                : undefined
+                            }
+                            onClick={() => void onAcceptSuggestion([slice.sessionId])}
+                          >
+                            ✓{" "}
+                            {slice.suggestedProjectName && tree.display(slice.suggestedProjectName)}
+                          </button>
+                        )}
+                        <AssignmentPicker
+                          items={assignableProjects(projects, slice.projectId)}
                           value={selectVal}
-                          onChange={(e) =>
-                            void handleAssignSelect(slice, e.target.value)
-                          }
                           title={t.assignTitle}
-                        >
-                          <option value={NEW_PROJECT_VALUE}>
-                            {t.newProject}
-                          </option>
-                          {slice.projectOverrideId !== null && (
-                            <option value={FOLLOW_SESSION_VALUE}>
-                              {t.followSession}
-                            </option>
-                          )}
-                          <option value={UNASSIGN_VALUE}>{t.unassigned}</option>
-                          {assignableProjects(projects, slice.projectId).map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name}
-                            </option>
-                          ))}
-                          <option value={NONE_VALUE}>{t.noProject}</option>
-                        </select>
+                          actions={[
+                            [NEW_PROJECT_VALUE, t.newProject],
+                            ...(slice.projectOverrideId !== null
+                              ? [[FOLLOW_SESSION_VALUE, t.followSession] as [string, string]]
+                              : []),
+                            [UNASSIGN_VALUE, t.unassigned],
+                            [NONE_VALUE, t.noProject],
+                          ]}
+                          onChange={(v) => void handleAssignSelect(slice, v)}
+                        />
                       </SliceRow>
                     );
                   })}

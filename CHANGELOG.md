@@ -14,10 +14,34 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+IR 1.0.0 · Schema 16.
+
+### Breaking
+
+- Approve the database upgrade in the app or run `aj migrate`. Lantai backs up the database
+  first. Existing projects start at the root without icons. Sessions, rules, reports, edits,
+  prompts and notes are preserved. Older builds need the pre-upgrade backup.
+- Copied Markdown now includes assigned emoji in project headings. Remove the icon for plain
+  headings. Stored Markdown, CLI formats and file exports are unchanged.
+
+### Added
+
+- Group projects in collapsible categories, browse each category, drag to reorder or move
+  projects and search assignment menus by category. Choose emoji for categories and projects.
+
 ### Changed
 
+- Project rows align icons and names under tinted categories, support arrow-key navigation, and
+  fold or unfold via the category count or repeat clicks on the category name; a header toggle
+  expands or collapses all categories, and a single dialog edits a project’s name and icon.
+  Creation dialogs offer a row of common emoji alongside the searchable picker.
 - Days, weeks, months and quarters open with their usual title and a place to write, even
   without sessions. The sidebar also lists periods with only notes or a saved report.
+
+### Fixed
+
+- Excluded ignored sessions and ignored daily slices from project pending suggestion counts and
+  lists.
 
 ## [0.10.0] - 2026-12-13
 

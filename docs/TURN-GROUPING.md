@@ -35,7 +35,7 @@ grouping into follow-ups. It needs a schema change and is not approved.
 
 ### Decisions for review
 
-1. Upgrade schema 15 to 16 with a backup. Merge verified historical turns in place.
+1. Upgrade to a future schema with a backup. Merge verified historical turns in place.
    Retain all surviving T numbers and reserve retired numbers as aliases. Renumbering
    would allow an old citation to silently open an unrelated request. Keeping two
    permanent sets of physical turns would require every reader to choose between them.
@@ -71,7 +71,7 @@ grouping into follow-ups. It needs a schema change and is not approved.
 ### Upgrade and scan
 
 1. Use the existing database gate or `aj migrate`. Back up before the schema change.
-   No source reads in DDL. Older builds cannot open schema 16. Rolling back to the
+   No source reads in DDL. Older builds cannot open the upgraded schema. Rolling back to the
    backup loses edits made after that backup.
 2. On the next scan include pending enabled histories even outside the initial date
    range. Missing or disabled sources retain their data and remain pending. Keep the
@@ -115,7 +115,7 @@ decisions above before modifying the schema or changing exports.
   queue notices, reused keys, interruption, missing boundaries and truncated tails.
 - Compare full parse with every complete-line split, archive conversion and compressed
   replay. Verify the first appended follow-up after an upgrade and after restart.
-- Exercise upgrades on synthetic schema 15 databases with citations to the opening,
+- Exercise upgrades on synthetic pre-upgrade databases with citations to the opening,
   retired middle and retired last numbers. Check forward navigation, reverse search,
   next index allocation, sparse counts, usage totals and unchanged user-authored data.
 - Test cross-day protection with a custom day boundary, an ignored slice and project

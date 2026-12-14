@@ -282,7 +282,8 @@ impl Store {
         let mut stmt = self.conn.prepare(&format!(
             "SELECT {} FROM session_daily_slices sds
              JOIN sessions s ON s.id = sds.session_id
-             WHERE {SLICE_UNASSIGNED}
+             WHERE {SLICE_INCLUDED}
+               AND {SLICE_UNASSIGNED}
                AND s.suggested_project_id = ?1
              ORDER BY sds.local_date DESC, sds.slice_start_at DESC",
             slice_cols_of("sds")
@@ -733,5 +734,23 @@ mod tests {
         let suggested = store.suggested_slices_for_project(app).unwrap();
         assert_eq!(suggested.len(), 1);
         assert_eq!(suggested[0].session_id, s3);
+
+        // Ignored slices and ignored sessions do not show up unless explicitly included.
+        let s3_slice = suggested[0].id;
+        store
+            .set_slice_ignore_state(s3_slice, IgnoreState::Ignored)
+            .unwrap();
+        assert!(store.suggested_slices_for_project(app).unwrap().is_empty());
+
+        store
+            .set_slice_ignore_state(s3_slice, IgnoreState::Inherit)
+            .unwrap();
+        store.set_session_ignored(s3, true).unwrap();
+        assert!(store.suggested_slices_for_project(app).unwrap().is_empty());
+
+        store
+            .set_slice_ignore_state(s3_slice, IgnoreState::Included)
+            .unwrap();
+        assert_eq!(store.suggested_slices_for_project(app).unwrap().len(), 1);
     }
 }

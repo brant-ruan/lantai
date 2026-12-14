@@ -3,6 +3,7 @@
 // slice drawer at that turn. Escape leaves the view (after the drawer or a modal, which own
 // Escape while open).
 
+import { useDirectory, ProjectOptions } from "./project/Directory";
 import { useEffect, useMemo, useRef } from "react";
 import { AgentBadge } from "./AgentBadge";
 import { modalOpen } from "../dom";
@@ -50,6 +51,7 @@ export function SearchView({
   onExit,
 }: SearchViewProps) {
   const t = useT();
+  const tree = useDirectory();
   const s = t.search;
   const { lang } = useLanguage();
   const { params, update, results, loading, error } = search;
@@ -180,11 +182,7 @@ export function SearchView({
           }
         >
           <option value="">{s.allProjects}</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
+          <ProjectOptions items={projects} />
         </select>
         <select
           value={params.agent ?? ""}
@@ -235,9 +233,7 @@ export function SearchView({
       <div className="search-scroll">
         {error && <div className="banner banner-err">{error}</div>}
         {!hasQuery && <div className="empty-state">{s.empty}</div>}
-        {hasQuery && nothing && !loading && (
-          <div className="empty-state">{s.noResults}</div>
-        )}
+        {hasQuery && nothing && !loading && <div className="empty-state">{s.noResults}</div>}
 
         {hasQuery && results && showReports && results.reports.length > 0 && (
           <div className="search-group">
@@ -259,10 +255,7 @@ export function SearchView({
                   <span className="search-period">
                     {hit.periodKey}
                     {hit.kind === "daily" && (
-                      <span className="muted">
-                        {" "}
-                        {weekdayName(lang, hit.periodKey)}
-                      </span>
+                      <span className="muted"> {weekdayName(lang, hit.periodKey)}</span>
                     )}
                   </span>
                   <span className="search-section">
@@ -291,8 +284,7 @@ export function SearchView({
             {byDay.map((day) => (
               <div key={day.date} className="search-day">
                 <div className="search-day-title">
-                  {day.date}{" "}
-                  <span className="muted">{weekdayName(lang, day.date)}</span>
+                  {day.date} <span className="muted">{weekdayName(lang, day.date)}</span>
                 </div>
                 {day.slices.map((hit) => (
                   <div key={hit.sliceId} className="search-slice">
@@ -302,18 +294,12 @@ export function SearchView({
                       onClick={() => onOpenSlice(hit.sliceId)}
                     >
                       <AgentBadge agent={hit.agent} name={hit.agentName} />
-                      <span className="search-slice-title">
-                        {hit.title || s.untitled}
-                      </span>
+                      <span className="search-slice-title">{hit.title || s.untitled}</span>
                       <span className="muted">
-                        {hit.projectName ?? s.unassigned}
+                        {hit.projectName ? tree.path(hit.projectName) : s.unassigned}
                       </span>
-                      {hit.ignored && (
-                        <span className="badge">{s.ignored}</span>
-                      )}
-                      <span className="muted search-slice-id">
-                        S{hit.sliceId}
-                      </span>
+                      {hit.ignored && <span className="badge">{s.ignored}</span>}
+                      <span className="muted search-slice-id">S{hit.sliceId}</span>
                     </button>
                     {hit.titleSnippets.length > 0 && (
                       <div className="search-turn search-turn-static">

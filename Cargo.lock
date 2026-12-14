@@ -226,8 +226,11 @@ dependencies = [
  "aj-ir",
  "anyhow",
  "chrono",
+ "regex",
  "rusqlite",
+ "serde",
  "serde_json",
+ "unicode-segmentation",
 ]
 
 [[package]]

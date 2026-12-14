@@ -1,6 +1,7 @@
 // The statistics page: range and filter controls on top, then the dashboard's sections. The
 // series colours and the hovered series are shared by the trend chart and the project list.
 
+import { useDirectory } from "../project/Directory";
 import { useLayoutEffect, useMemo, useState } from "react";
 import { StatsDistribution } from "./StatsDistribution";
 import { StatsKpis } from "./StatsKpis";
@@ -57,9 +58,17 @@ export function StatsView({
     setHoveredSeriesKey(null);
   }, [range, includeIgnored]);
 
+  const { display } = useDirectory();
   const series = useMemo(
-    () => buildSeriesLookup(stats?.projects ?? [], { other: s.other, unassigned: s.unassigned }),
-    [stats?.projects, s],
+    () =>
+      buildSeriesLookup(
+        stats?.projects.map((p) => ({
+          ...p,
+          name: p.projectId === null ? p.name : display(p.name),
+        })) ?? [],
+        { other: s.other, unassigned: s.unassigned },
+      ),
+    [stats?.projects, s, display],
   );
 
   const dateSubtitle = stats?.sinceDate

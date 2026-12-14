@@ -3,6 +3,8 @@
 // section (the header's "+ Note" asks which), cards for
 // projects only people wrote about, and an "only human" view that shows nothing else. An empty
 // journal offers a first note directly under its heading.
+import { ProjectChoices } from "../project/Picker";
+import { useDirectory } from "../project/Directory";
 import React, { useEffect, useMemo } from "react";
 import { readItem, storeItem } from "../../storage";
 import { NoteAddIcon } from "../icons";
@@ -59,6 +61,8 @@ export function useHumanLayer({
   links: JournalLinkHandlers;
 }): HumanLayer {
   const t = useT().human;
+  const tree = useDirectory();
+
   const lines = useMemo(() => markdown.split("\n"), [markdown]);
   const layout = periodLayout(journal, projects, lines);
   const { sections, notesOf, annotationsAt, detachedOf } = layout;
@@ -114,7 +118,9 @@ export function useHumanLayer({
     <section key={key} className="report-section-card human-card">
       <div className="report-section-head">
         <span className="section-accent-bar is-human" />
-        <h2>{title}</h2>
+        <h2 title={project ? tree.path(project.name) : undefined}>
+          {project ? tree.display(project.name) : title}
+        </h2>
         <div className="report-section-action">{addNoteFor(project)}</div>
       </div>
       <div className="report-section-body">{body}</div>
@@ -157,19 +163,13 @@ export function useHumanLayer({
           </button>
           <div className="dropdown-sep" />
           <div className="dropdown-section-label">{t.onProject}</div>
-          {assignableProjects(projects).map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              className="dropdown-item"
-              onClick={() => {
-                close();
-                void journal.create({ type: "projectNote", projectId: p.id });
-              }}
-            >
-              {p.name}
-            </button>
-          ))}
+          <ProjectChoices
+            items={assignableProjects(projects)}
+            choose={(projectId) => {
+              close();
+              void journal.create({ type: "projectNote", projectId });
+            }}
+          />
         </div>
       )}
     </DropdownMenu>

@@ -241,7 +241,8 @@ SQLite, in the app data directory. Main tables (`crates/aj-store/src/schema.rs`,
 | `token_usage` | per model call: session, turn, source ID, time, model, four counts. Usage before any turn is not stored |
 | `session_daily_slices` | session × local date: turn range, active intervals, changed files, ignore state, per-day project override |
 | `slice_digests` | cached digest of a slice, one per language: input hash, engine, time written, covered turn and incremental update count |
-| `logical_projects` | name, description, color, archived flag, privacy mode (stored; not enforced yet), sort order |
+| `project_categories` | name, optional emoji, sort order |
+| `logical_projects` | name, optional category and emoji, description, color, archived flag, privacy mode (stored; not enforced yet), sort order |
 | `project_match_rules` | project, type (`path_prefix` / `git_remote` / `regex`), regex field (`title` / `first_prompt` / `cwd` / `any`), pattern, `auto_apply` |
 | `source_files` | scan cursors: agent, session ID, current path, size, mtime, byte offset, head hash (or revision), follow-up revision, unknown type counts, last error |
 | `reports` / `report_versions` | a report per type, period and (optional) project, with draft / final status and current version; each version stores origin (`generated` / `user_edit`), Markdown, prompt name and full text, engine, language, input hash, input manifest and creation time |
@@ -444,6 +445,58 @@ per-project roll-ups keep working.
 
 **First run:** after the first scan, sessions are clustered by Git root and remote into candidate
 projects for the user to tick, rename and merge. Nothing is created unless ticked.
+
+### Project categories and icons
+
+Schema 16 uses the existing backup and upgrade flow.
+Store categories with a stable ID, name, optional emoji and display order. Each project
+has an optional category reference and an optional emoji. Existing projects keep their
+order and start at the root without icons. Project names remain globally unique. Preserve
+all user data and assignments. No rescan or IR change is needed.
+
+**Project tree.** Show categories first, then root projects without a wrapper, then the
+existing Archived group. With no categories the list stays flat. Categories contain only
+projects. Show the active project count beside each category and the existing slice count
+beside each project. Remember expansion locally and offer Expand All and Collapse All.
+
+- Give category rows a subtle tint. Align root icons and names, indent children by one
+  icon column and separate groups with whitespace. Omit arrows and connector lines.
+  Neutral outline glyphs hold empty icon slots in a mixed tree and never appear in
+  reports. In creation dialogs, show the icon selector beside the name with common emoji directly below.
+- The count at the right toggles the children without changing the right pane. Selecting
+  the category name opens its overview and expands it; clicking the active category name
+  again collapses or expands its children while keeping the overview open. Collapsing a selected project's
+  parent keeps the project open and marks the parent. Links to projects reveal the row.
+- The overview lists active projects in tree order. Each row shows the project, its
+  description when present, slice count and pending suggestions. Select a row to open
+  the project. Offer creation in the category even when empty. Category totals and
+  generated summaries are outside this version.
+- The add menu creates projects or categories. Project creation offers an optional
+  category. A category's context menu offers creation inside it, editing its name and
+  icon, expand or collapse and deletion. A project's context menu combines editing its
+  name and icon in one dialog, alongside moving, archiving and restoring. Confirming
+  deletion moves all members to the root, including clearing membership for archived
+  projects. Archiving alone retains membership so restoring returns a project to its
+  category if it still exists.
+- Drag categories to reorder them and projects to reorder or move them between categories
+  and the root. Show a line for insertion, highlight a category for a drop inside it and
+  expand it on hover after a short delay. Also offer Move to Category and a root destination
+  in the project menu.
+
+**Presentation.** Choose, replace or remove a single emoji independently of the name
+through the icon or context menu. Support recent and common choices, search, paste,
+the system picker and joined emoji sequences. Use native emoji without a badge.
+
+- Prefix every structured project label in the app with its current icon, including
+  session labels, statistics, year cards, history and dialogs. Name editors use plain names.
+  Group settings and assignment and note menus by category. Menu groups are always open
+  and cannot be selected. Match category names as well as projects when filtering.
+  Show the category as secondary context in search results.
+- Daily through quarterly reports follow tree order with one heading per project.
+  Show only its icon and name, with the full path on hover. Use the same labels and order
+  in copied Markdown. Apply current icons to historical views at display time. Leave
+  free text, stored headings, section matching, model inputs, CLI and export formats
+  unchanged. Moving projects or changing icons must not invalidate reports.
 
 ## Desktop app and CLI
 

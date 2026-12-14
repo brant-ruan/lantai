@@ -171,6 +171,8 @@ export const api = {
   listProjectsAndRules: () =>
     invoke<ProjectsOverview>("list_projects_and_rules"),
   createProject: (params: {
+    categoryId?: number | null;
+    icon?: string | null;
     name: string;
     description?: string | null;
     paths?: string[];
@@ -192,7 +194,14 @@ export const api = {
     invoke<FolderVet>("check_agent_folder", { agent, path }),
   chooseAgentFolder: (prompt: string, start: string | null) =>
     invoke<string | null>("choose_agent_folder", { prompt, start }),
-  reorderProjects: (ids: number[]) => invoke<void>("reorder_projects", { ids }),
+  reorderProjects: (ids: number[], placement?: [number, number | null]) =>
+    invoke<void>("reorder_projects", { ids, placement }),
+  saveCategory: (id: number | null, name: string, icon: string | null) =>
+    invoke<number>("save_category", { id, name, icon }),
+  deleteCategory: (id: number) => invoke<void>("delete_category", { id }),
+  reorderCategories: (ids: number[]) => invoke<void>("reorder_categories", { ids }),
+  setProjectIcon: (id: number, icon: string | null) =>
+    invoke<void>("set_project_icon", { id, icon }),
   describeProject: (id: number, description: string | null) =>
     invoke<void>("describe_project", { id, description }),
   deleteProject: (id: number) => invoke<void>("delete_project", { id }),

@@ -1,6 +1,7 @@
 // Actions on the selected session slices. Each control applies at once and then clears the
 // selection; there is no separate Apply step. Shown while the selection is non-empty.
 
+import { AssignmentPicker } from "../project/Picker";
 import { useState } from "react";
 import { useT } from "../../i18n";
 import type { ProjectOption, SliceCard } from "../../types";
@@ -82,24 +83,18 @@ export function BatchBar({
         {t.selectAll}
       </button>
       {anyActive && (
-        <select
-          className="batch-select"
+        <AssignmentPicker
+          items={assignableProjects(projects)}
           value={PLACEHOLDER}
           disabled={busy}
-          onChange={(e) => assign(e.target.value)}
           title={t.moveTitle}
-        >
-          <option value={PLACEHOLDER} disabled>
-            {t.moveTo}
-          </option>
-          {assignableProjects(projects).map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-          <option value={NONE_VALUE}>{t.noProject}</option>
-          <option value={UNASSIGN_VALUE}>{t.unassigned}</option>
-        </select>
+          placeholder={t.moveTo}
+          actions={[
+            [NONE_VALUE, t.noProject],
+            [UNASSIGN_VALUE, t.unassigned],
+          ]}
+          onChange={assign}
+        />
       )}
       {anyActive && (
         <button

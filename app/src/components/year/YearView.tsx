@@ -4,6 +4,7 @@
 // The header's menu opens the version history in place of the cards; Save as image saves the
 // card on screen as a PNG.
 
+import { useDirectory } from "../project/Directory";
 import {
   Fragment,
   useCallback,
@@ -88,6 +89,7 @@ export function YearView(props: YearViewProps) {
     return () => void api.setYearCardKeys(false).catch(() => {});
   }, []);
 
+  const tree = useDirectory();
   const data = props.data;
   const story = props.narrative?.narrative ?? null;
   const busy = props.job !== null;
@@ -100,7 +102,7 @@ export function YearView(props: YearViewProps) {
   if (data && data.activeDays > 0) {
     const keyProjects = story?.projects.filter((p) => p.key) ?? [];
     // Narrative items cite projects by ID; their names come from the year's numbers.
-    const projectNames = new Map(data.projects.map((pr) => [pr.projectId, pr.name]));
+    const projectNames = new Map(data.projects.map((pr) => [pr.projectId, tree.display(pr.name)]));
     const others = story?.projects.filter((p) => !p.key) ?? [];
     add(ty.title, (p) => (
       <CoverCard y={data} headline={story?.headline || null} onOpenDay={props.onOpenDay} {...p} />
@@ -133,7 +135,7 @@ export function YearView(props: YearViewProps) {
     if (keyProjects.length > 0) {
       for (const block of keyProjects) {
         const numbers = data.projects.find((pr) => pr.name === block.name);
-        add(block.name, (p) => (
+        add(tree.display(block.name), (p) => (
           <PortraitCard block={block} numbers={numbers} onOpen={props.onOpenAnchor} {...p} />
         ));
       }
@@ -239,7 +241,7 @@ export function YearView(props: YearViewProps) {
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(n?.copyMarkdown ?? "");
+      await navigator.clipboard.writeText(tree.markdown(n?.copyMarkdown ?? ""));
       setCopied("copied");
     } catch {
       setCopied("failed");

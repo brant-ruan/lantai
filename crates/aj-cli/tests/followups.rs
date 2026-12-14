@@ -101,7 +101,11 @@ fn migrate_recover_retry_and_append() {
         .zip(&fresh)
         .all(|(a, b)| a.0 != b.0 && a.1 != b.1));
     conn.execute_batch(
-        "ALTER TABLE source_files DROP COLUMN followup_revision; PRAGMA user_version=14;",
+        "ALTER TABLE logical_projects DROP COLUMN category_id;
+         ALTER TABLE logical_projects DROP COLUMN icon;
+         DROP TABLE project_categories;
+         ALTER TABLE source_files DROP COLUMN followup_revision;
+         PRAGMA user_version=14;",
     )
     .unwrap();
     drop(conn);

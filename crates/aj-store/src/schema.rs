@@ -13,7 +13,7 @@ use std::fmt;
 use anyhow::{bail, Result};
 use rusqlite::Connection;
 
-pub const SCHEMA_VERSION: i64 = 15;
+pub const SCHEMA_VERSION: i64 = 16;
 
 /// Human journal entries: day notes, project notes and annotations on generated report points
 /// (see `aj_store::human`), as the full schema creates them.
@@ -266,7 +266,8 @@ CREATE TABLE report_versions (
     created_at       TEXT NOT NULL
 );
 "#,
-    human_nodes_sql!()
+    human_nodes_sql!(),
+    include_str!("categories.sql")
 );
 
 /// Language of everything written before reports had a language setting.
@@ -442,6 +443,10 @@ const MIGRATIONS: &[Migration] = &[
     Migration {
         from: 14,
         sql: "ALTER TABLE source_files ADD COLUMN followup_revision INTEGER NOT NULL DEFAULT 0;",
+    },
+    Migration {
+        from: 15,
+        sql: include_str!("categories.sql"),
     },
 ];
 
@@ -644,6 +649,49 @@ mod tests {
         )
         .unwrap();
         conn
+    }
+
+    #[test]
+    fn migration_keeps_existing_project_ids_and_order_without_icons_or_membership() {
+        let conn = v8_database();
+        for step in MIGRATIONS.iter().filter(|m| m.from < 15) {
+            migrate(&conn, step).unwrap();
+        }
+        assert_eq!(version(&conn).unwrap(), 15);
+        conn.execute_batch(
+            "INSERT INTO logical_projects(id,name,sort_order,is_archived,created_at)
+            VALUES (2,'Beta',0,0,'t'), (1,'Alpha',1,1,'t');
+            INSERT INTO project_match_rules(project_id,rule_type,pattern,auto_apply)
+            VALUES(2,'path_prefix','/example',1);",
+        )
+        .unwrap();
+        upgrade(&conn).unwrap();
+        let saved = conn
+            .prepare(
+                "SELECT id, sort_order, is_archived FROM logical_projects
+             WHERE category_id IS NULL AND icon IS NULL ORDER BY sort_order",
+            )
+            .unwrap()
+            .query_map([], |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, i64>(1)?,
+                    r.get::<_, bool>(2)?,
+                ))
+            })
+            .unwrap()
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .unwrap();
+        assert_eq!(saved, [(2, 0, false), (1, 1, true)]);
+        let name: String = conn
+            .query_row(
+                "SELECT p.name FROM logical_projects p
+            JOIN project_match_rules r ON p.id=r.project_id",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(name, "Beta");
     }
 
     #[test]
