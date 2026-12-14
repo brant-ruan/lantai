@@ -30,7 +30,12 @@ export function TreeIcon({
 }) {
   const t = useT().tree;
   return (
-    <button className="tree-icon" onClick={onClick} title={icon ? t.icon : t.chooseIcon}>
+    <button
+      type="button"
+      className="tree-icon"
+      onClick={onClick}
+      title={icon ? t.icon : t.chooseIcon}
+    >
       {icon ?? (
         <svg
           width="17"

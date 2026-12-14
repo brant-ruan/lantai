@@ -553,7 +553,6 @@ export const zhHans = {
     delete: "删除类别",
     warning: "所有项目将移到根目录，项目数据全部保留。",
     search: "搜索项目或类别",
-    invalid: "请选择一个表情符号",
     edit: "编辑类别",
     editProject: "编辑项目",
     empty: "此类别中还没有项目。",
@@ -562,7 +561,6 @@ export const zhHans = {
   projectList: {
     exists: (name: string) => `「${name}」已存在。`,
     empty: "还没有项目。",
-    nameLabel: "项目名称",
   },
 
   rollup: {

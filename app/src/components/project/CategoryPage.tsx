@@ -18,6 +18,7 @@ export function CategoryPage({
       <header>
         <h1 className="report-doc-title">{label(category)}</h1>
         <button
+          type="button"
           className="btn btn-secondary"
           onClick={() => d.edit({ kind: "project", categoryId: category.id })}
         >
@@ -26,7 +27,7 @@ export function CategoryPage({
       </header>
       {!members.length && <div className="empty-state">{t.empty}</div>}
       {members.map((p) => (
-        <button key={p.id} className="category-member" onClick={() => onSelect(p.id)}>
+        <button key={p.id} type="button" className="category-member" onClick={() => onSelect(p.id)}>
           <strong>{label(p)}</strong>
           {p.description && <span>{p.description}</span>}
           <span className="muted-line">{t.detail(p.slices, p.suggested)}</span>

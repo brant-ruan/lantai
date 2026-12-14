@@ -108,6 +108,7 @@ export function ProjectsSection({
   };
   const item = (name: string, action: () => void) => (
     <button
+      type="button"
       className="dropdown-item"
       role="menuitem"
       onClick={() => {
@@ -162,6 +163,7 @@ export function ProjectsSection({
             onClick={() => drag.click(() => d.edit({ kind: "category", category: c }))}
           />
           <button
+            type="button"
             className="day-row-date"
             title={label(c)}
             onClick={() =>
@@ -174,6 +176,7 @@ export function ProjectsSection({
             {c.name}
           </button>
           <button
+            type="button"
             className="category-count"
             aria-label={`${action} · ${label(c)} (${count})`}
             title={action}
@@ -206,6 +209,7 @@ export function ProjectsSection({
           />
         )}
         <button
+          type="button"
           className="day-row-date"
           onClick={() =>
             drag.click(() => {
@@ -263,6 +267,7 @@ export function ProjectsSection({
         {archived.length > 0 && (
           <>
             <button
+              type="button"
               className="archived-group-toggle"
               aria-expanded={expanded(0)}
               onClick={() => toggle(0, !expanded(0))}

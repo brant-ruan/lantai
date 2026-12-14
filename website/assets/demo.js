@@ -701,7 +701,7 @@
     return ann ? Object.keys(ann).map(function (k) { return noteBox(ann[k], noteId + ".a" + k, "dm-hann", true); }).join("") : "";
   }
   function projectCard(name, p, inner) {
-    var html = '<section class="dm-card"><div class="dm-card-head"><span class="dm-bar"></span><h4>' + esc(name) + "</h4>";
+    var html = '<section class="dm-card"><div class="dm-card-head"><h4>' + esc(name) + "</h4>";
     if (p) html += '<button type="button" class="dm-btn dm-btn-ghost dm-btn-xs dm-card-act" data-act="open-project" data-project="' + p.id + '">Open Project Report -&gt;</button>';
     return html + "</div>" + inner + "</section>";
   }
@@ -1202,7 +1202,6 @@
     html += rangeSelect() + moreMenu(menu);
     html += '</div></header><div class="dm-scroll" data-scroll="project-' + tab + '"><div class="dm-doc">';
 
-    html += '<button type="button" class="dm-btn dm-btn-ghost dm-btn-xs" data-act="category" data-cat="' + categoryIndex(p) + '">' + categories[categoryIndex(p)].name + " ›</button>";
     if (tab === "report") {
       html += '<header class="dm-doc-head"><div><h3 class="dm-doc-title">' + esc(p.name) + '</h3><div class="dm-muted">' + esc(p.desc) + "</div></div></header>";
       var pageNotes = state.source === "agent" ? null : (NOTES.project || {})[p.key];
@@ -1578,9 +1577,14 @@
         categories[key].closed = !categories[key].closed;
         break;
       case "category":
-        state.category = Number(el.getAttribute("data-cat"));
-        categories[state.category].closed = false;
-        state.stats = false;
+        key = Number(el.getAttribute("data-cat"));
+        if (!state.stats && state.category === key) {
+          categories[key].closed = !categories[key].closed;
+        } else {
+          state.category = key;
+          categories[key].closed = false;
+          state.stats = false;
+        }
         break;
       case "project":
         state.category = null;

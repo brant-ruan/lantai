@@ -457,7 +457,8 @@ all user data and assignments. No rescan or IR change is needed.
 **Project tree.** Show categories first, then root projects without a wrapper, then the
 existing Archived group. With no categories the list stays flat. Categories contain only
 projects. Show the active project count beside each category and the existing slice count
-beside each project. Remember expansion locally and offer Expand All and Collapse All.
+beside each project. Remember expansion locally, support arrow-key navigation, and offer a
+header toggle to expand or collapse all categories.
 
 - Give category rows a subtle tint. Align root icons and names, indent children by one
   icon column and separate groups with whitespace. Omit arrows and connector lines.

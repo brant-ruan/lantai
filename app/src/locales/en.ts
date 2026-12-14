@@ -589,7 +589,6 @@ export const en = {
     delete: "Delete category",
     warning: "Projects will move to the root. All project data will be kept.",
     search: "Search projects or categories",
-    invalid: "Choose one emoji",
     edit: "Edit category",
     editProject: "Edit project",
     empty: "No projects in this category.",
@@ -598,7 +597,6 @@ export const en = {
   projectList: {
     exists: (name: string) => `"${name}" already exists.`,
     empty: "No projects yet.",
-    nameLabel: "Project name",
   },
 
   rollup: {
