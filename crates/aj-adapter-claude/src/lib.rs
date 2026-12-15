@@ -8,7 +8,9 @@ use aj_adapter::limits::{MAX_OUTPUT_SUMMARY_CHARS, MAX_PROMPT_CHARS, MAX_TARGET_
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use aj_adapter::text::{strip_tag_blocks, tag_content, truncate_middle, truncate_tail};
+use aj_adapter::text::{
+    strip_host_context_prefix, strip_tag_blocks, tag_content, truncate_middle, truncate_tail,
+};
 use aj_adapter::{peek_type, read_line_range, ParseOutput, SourceAdapter, SourceFile};
 use aj_ir::{AgentId, DiffStat, IrEvent, ToolKind, Usage};
 use anyhow::Result;
@@ -480,7 +482,7 @@ fn emit_input(
 /// Clean up user input. Returns `None` when this is not a human input.
 fn clean_user_prompt(raw: &str) -> Option<String> {
     let text = strip_tag_blocks(raw, "system-reminder");
-    let text = text.trim();
+    let text = strip_host_context_prefix(text.trim());
     if text.is_empty() {
         return None;
     }

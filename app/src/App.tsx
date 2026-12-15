@@ -995,18 +995,16 @@ export function App() {
               preDigest.updateAgentSources(await api.setAgentSettings(agent, enabled, preDigestOn));
             })
           }
-          onSetAgentFolders={(agent, roots, includeDefault) =>
-            void (async () => {
-              let enabled = false;
-              await runAction(async () => {
-                const next = await api.setAgentFolders(agent, roots, includeDefault);
-                preDigest.updateAgentSources(next);
-                enabled = next.some((a) => a.agent === agent && a.enabled);
-              });
-              // Read the new folders now; sessions already stored stay either way.
-              if (enabled) await handleScan();
-            })()
-          }
+          onSetAgentFolders={async (agent, roots, includeDefault) => {
+            let enabled = false;
+            await runAction(async () => {
+              const next = await api.setAgentFolders(agent, roots, includeDefault);
+              preDigest.updateAgentSources(next);
+              enabled = next.some((a) => a.agent === agent && a.enabled);
+            });
+            // Read the new folders now; sessions already stored stay either way.
+            if (enabled) void handleScan();
+          }}
           idleStatus={preDigest.idleStatus}
           onDayBoundaryChanged={refreshCurrent}
           updates={updates}

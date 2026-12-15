@@ -7,7 +7,9 @@ use aj_adapter::json::{line_count, str_of};
 use aj_adapter::limits::{MAX_OUTPUT_SUMMARY_CHARS, MAX_PROMPT_CHARS, MAX_TARGET_CHARS};
 use std::collections::VecDeque;
 
-use aj_adapter::text::{strip_tag_blocks, tag_content, truncate_middle, truncate_tail};
+use aj_adapter::text::{
+    strip_host_context_prefix, strip_tag_blocks, tag_content, truncate_middle, truncate_tail,
+};
 use aj_adapter::ParseOutput;
 use aj_ir::{DiffStat, IrEvent, ToolKind, Usage};
 use chrono::{DateTime, Utc};
@@ -41,7 +43,7 @@ pub(crate) const TOOL_RESULT_STEP_TYPES: [&str; 9] = [
 ];
 
 /// Internal orchestration/UI tools omitted from the journal.
-const SKIPPED_TOOLS: [&str; 11] = [
+const SKIPPED_TOOLS: [&str; 12] = [
     "manage_task",
     "command_status",
     "send_command_input",
@@ -53,6 +55,7 @@ const SKIPPED_TOOLS: [&str; 11] = [
     "send_message",
     "list_plugin_accounts",
     "ask_question",
+    "update_steps",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,6 +115,7 @@ struct PendingTool {
 
 pub(crate) struct Parser {
     compact_args: bool,
+    brain_root: Option<String>,
     pending_tools: VecDeque<Option<PendingTool>>,
     cwd: CwdCandidates,
     /// Model named by the latest planner step that carried one; most steps omit it.
@@ -119,9 +123,10 @@ pub(crate) struct Parser {
 }
 
 impl Parser {
-    pub fn new(compact_args: bool) -> Self {
+    pub fn new(compact_args: bool, brain_root: Option<String>) -> Self {
         Self {
             compact_args,
+            brain_root,
             pending_tools: VecDeque::new(),
             cwd: CwdCandidates::default(),
             model: None,
@@ -144,7 +149,7 @@ impl Parser {
                 continue;
             }
             let args = self.decode_args(tc.args);
-            let kind = map_tool(&name, &args).0;
+            let kind = map_tool(&name, &args, self.brain_root.as_deref()).0;
             self.pending_tools.push_back(Some(PendingTool {
                 id: format!("step:{idx}:tool:{i}"),
                 kind,
@@ -315,7 +320,8 @@ impl Parser {
             }
 
             let id = format!("step:{idx}:tool:{i}");
-            let (kind, target, summary, diff_stat) = map_tool(&name, &args);
+            let (kind, target, summary, diff_stat) =
+                map_tool(&name, &args, self.brain_root.as_deref());
             self.pending_tools.push_back(Some(PendingTool {
                 id: id.clone(),
                 kind,
@@ -401,9 +407,12 @@ impl Parser {
         if has_artifact_metadata(args) {
             return;
         }
+        let brain = self.brain_root.as_deref();
         match name {
             "run_command" => {
-                if let Some(cwd) = arg_str(args, "Cwd").filter(|p| !is_internal_brain_path(p)) {
+                if let Some(cwd) =
+                    arg_str(args, "Cwd").filter(|p| !is_internal_brain_path(p, brain))
+                {
                     self.cwd.add_explicit_cwd(cwd);
                 }
             }
@@ -413,35 +422,35 @@ impl Parser {
             | "multi_replace_file_content"
             | "write_to_file" => {
                 if let Some(path) = arg_any_str(args, &["Path", "TargetFile"])
-                    .filter(|p| !is_internal_brain_path(p))
+                    .filter(|p| !is_internal_brain_path(p, brain))
                 {
                     self.cwd.add_write_file(path);
                 }
             }
             "read_file" | "view_file" | "view_file_outline" | "view_code_item" => {
                 if let Some(path) = arg_any_str(args, &["Path", "AbsolutePath", "File"])
-                    .filter(|p| !is_internal_brain_path(p))
+                    .filter(|p| !is_internal_brain_path(p, brain))
                 {
                     self.cwd.add_read_file(path);
                 }
             }
             "list_dir" => {
                 if let Some(dir) =
-                    arg_str(args, "DirectoryPath").filter(|p| !is_internal_brain_path(p))
+                    arg_str(args, "DirectoryPath").filter(|p| !is_internal_brain_path(p, brain))
                 {
                     self.cwd.add_read_dir(dir);
                 }
             }
             "find_by_name" | "FindByName" => {
                 if let Some(dir) =
-                    arg_str(args, "SearchDirectory").filter(|p| !is_internal_brain_path(p))
+                    arg_str(args, "SearchDirectory").filter(|p| !is_internal_brain_path(p, brain))
                 {
                     self.cwd.add_read_dir(dir);
                 }
             }
             "grep_search" | "GrepSearch" => {
                 if let Some(path) =
-                    arg_str(args, "SearchPath").filter(|p| !is_internal_brain_path(p))
+                    arg_str(args, "SearchPath").filter(|p| !is_internal_brain_path(p, brain))
                 {
                     self.cwd.add_search_path(path);
                 }
@@ -486,7 +495,7 @@ fn clean_user_prompt(raw: &str, media_count: usize) -> Option<String> {
         let stripped = strip_tag_blocks(stripped, "ADDITIONAL_METADATA");
         strip_tag_blocks(&stripped, "USER_SETTINGS_CHANGE")
     });
-    let text = extracted.trim();
+    let text = strip_host_context_prefix(extracted.trim());
     match (text.is_empty(), media_count) {
         (true, 0) => None,
         (true, n) => Some(format!("[image x{n}]")),
@@ -545,12 +554,15 @@ fn path_basename(path: &str) -> String {
 
 fn apply_artifact_guard(
     args: &Map<String, Value>,
+    brain_root: Option<&str>,
     kind: ToolKind,
     target: Option<String>,
     diff_stat: Option<DiffStat>,
 ) -> (ToolKind, Option<String>, Option<String>, Option<DiffStat>) {
-    let is_artifact =
-        has_artifact_metadata(args) || target.as_deref().is_some_and(is_internal_brain_path);
+    let is_artifact = has_artifact_metadata(args)
+        || target
+            .as_deref()
+            .is_some_and(|p| is_internal_brain_path(p, brain_root));
     if is_artifact {
         (
             ToolKind::Other,
@@ -563,13 +575,18 @@ fn apply_artifact_guard(
     }
 }
 
-fn multi_chunk_diff_stat(args: &Map<String, Value>) -> Option<DiffStat> {
-    let chunks = args.get("ReplacementChunks")?.as_array()?;
+fn chunk_array_diff_stat(
+    args: &Map<String, Value>,
+    array_key: &str,
+    target_key: &str,
+    replacement_key: &str,
+) -> Option<DiffStat> {
+    let chunks = args.get(array_key)?.as_array()?;
     let mut stat = DiffStat::default();
     let mut any = false;
     for chunk in chunks {
-        let removed = str_of(chunk, "TargetContent").map(line_count);
-        let added = str_of(chunk, "ReplacementContent").map(line_count);
+        let removed = str_of(chunk, target_key).map(line_count);
+        let added = str_of(chunk, replacement_key).map(line_count);
         if removed.is_some() || added.is_some() {
             any = true;
             stat.removed += removed.unwrap_or(0);
@@ -582,6 +599,7 @@ fn multi_chunk_diff_stat(args: &Map<String, Value>) -> Option<DiffStat> {
 fn map_tool(
     name: &str,
     args: &Map<String, Value>,
+    brain_root: Option<&str>,
 ) -> (ToolKind, Option<String>, Option<String>, Option<DiffStat>) {
     match name {
         "read_file" => (ToolKind::FileRead, arg_string(args, "Path"), None, None),
@@ -596,9 +614,9 @@ fn map_tool(
             let target = arg_string(args, "Path");
             let diff = match (arg_lines(args, "Target"), arg_lines(args, "Replacement")) {
                 (Some(removed), Some(added)) => Some(DiffStat { added, removed }),
-                _ => None,
+                _ => chunk_array_diff_stat(args, "Edits", "Target", "Replacement"),
             };
-            apply_artifact_guard(args, ToolKind::FileEdit, target, diff)
+            apply_artifact_guard(args, brain_root, ToolKind::FileEdit, target, diff)
         }
         "replace_file_content" => {
             let target = arg_string(args, "TargetFile");
@@ -609,22 +627,27 @@ fn map_tool(
                 (Some(removed), Some(added)) => Some(DiffStat { added, removed }),
                 _ => None,
             };
-            apply_artifact_guard(args, ToolKind::FileEdit, target, diff)
+            apply_artifact_guard(args, brain_root, ToolKind::FileEdit, target, diff)
         }
         "multi_replace_file_content" => {
             let target = arg_string(args, "TargetFile");
-            let diff = multi_chunk_diff_stat(args);
-            apply_artifact_guard(args, ToolKind::FileEdit, target, diff)
+            let diff = chunk_array_diff_stat(
+                args,
+                "ReplacementChunks",
+                "TargetContent",
+                "ReplacementContent",
+            );
+            apply_artifact_guard(args, brain_root, ToolKind::FileEdit, target, diff)
         }
         "write_file" => {
             let target = arg_string(args, "Path");
             let diff = arg_lines(args, "Content").map(|added| DiffStat { added, removed: 0 });
-            apply_artifact_guard(args, ToolKind::FileWrite, target, diff)
+            apply_artifact_guard(args, brain_root, ToolKind::FileWrite, target, diff)
         }
         "write_to_file" => {
             let target = arg_string(args, "TargetFile");
             let diff = arg_lines(args, "CodeContent").map(|added| DiffStat { added, removed: 0 });
-            apply_artifact_guard(args, ToolKind::FileWrite, target, diff)
+            apply_artifact_guard(args, brain_root, ToolKind::FileWrite, target, diff)
         }
         "run_command" => (
             ToolKind::BashCmd,
@@ -811,6 +834,22 @@ mod tests {
             Some("[image x2]")
         );
         assert_eq!(clean_user_prompt("   ", 0), None);
+
+        let carryover = concat!(
+            "<USER_REQUEST>\n",
+            "The saved chat history below provides context for the new user message that follows it.\n",
+            "The prior provider session is read-only context; do not resume or modify it.\n",
+            "---\n",
+            "[user] old message\n",
+            "Use the current user message for instructions.\n\n",
+            "check why scans miss sessions\n",
+            "</USER_REQUEST>\n",
+            "<ADDITIONAL_METADATA>\nThe current local time is: 10:00\n</ADDITIONAL_METADATA>"
+        );
+        assert_eq!(
+            clean_user_prompt(carryover, 0).as_deref(),
+            Some("check why scans miss sessions")
+        );
     }
 
     #[test]

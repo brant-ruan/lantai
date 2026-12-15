@@ -13,6 +13,7 @@ import type {
   FolderVet,
 } from "../../types";
 import { ConfirmModal } from "../ConfirmModal";
+import { HostFoldersCard } from "./HostFoldersCard";
 
 type AgentTexts = ReturnType<typeof useT>["agents"];
 
@@ -42,7 +43,11 @@ export function AgentsView({
 }: {
   sources: AgentSource[];
   onUpdate: (agent: string, enabled: boolean, preDigest: boolean) => void;
-  onSetFolders: (agent: string, roots: string[], includeDefault: boolean) => void;
+  onSetFolders: (
+    agent: string,
+    roots: string[],
+    includeDefault: boolean,
+  ) => Promise<void>;
 }) {
   const t = useT().agents;
   const [pending, setPending] = useState<{ source: AgentSource; vet: FolderVet } | null>(
@@ -52,7 +57,14 @@ export function AgentsView({
     s.roots.filter((r) => r.origin === "config").map((r) => r.path);
   const save = (s: AgentSource, path: string) => {
     setPending(null);
-    onSetFolders(s.agent, [...added(s), path], s.includeDefault);
+    void onSetFolders(s.agent, [...added(s), path], s.includeDefault);
+  };
+  const addHostFolder = async (agent: string, path: string) => {
+    const s = sources.find((item) => item.agent === agent);
+    if (!s) return;
+    const current = added(s);
+    if (current.includes(path)) return;
+    await onSetFolders(agent, [...current, path], s.includeDefault);
   };
   const addFolder = async (s: AgentSource) => {
     const start = added(s).at(-1) ?? s.roots.find((r) => r.exists)?.path ?? null;
@@ -69,107 +81,114 @@ export function AgentsView({
     }
   };
   return (
-    <div className="settings-card">
-      {pending && (
-        <AddFolderDialog
-          vet={pending.vet}
-          t={t}
-          onClose={() => setPending(null)}
-          onAdd={(path) => save(pending.source, path)}
-        />
-      )}
-      {sources.map((s, i) => (
-        <div
-          key={s.agent}
-          className={`settings-row agent-row ${i === 0 ? "clean" : ""}`}
-        >
-          <div className="agent-row-main">
-            <div className="settings-row-title agent-row-title">
-              {s.name}
-              {!s.detected ? (
-                <span className="badge">{t.notFound}</span>
-              ) : s.compatibility === "unsupported" ? (
-                <span className="badge badge-warn">{t.unsupported}</span>
-              ) : s.compatibility === "partial" ? (
-                <span className="badge badge-warn">{t.partial}</span>
-              ) : (
-                <span className="badge badge-ok">{t.detected}</span>
+    <>
+      <div className="settings-card">
+        {pending && (
+          <AddFolderDialog
+            vet={pending.vet}
+            t={t}
+            onClose={() => setPending(null)}
+            onAdd={(path) => save(pending.source, path)}
+          />
+        )}
+        {sources.map((s, i) => (
+          <div
+            key={s.agent}
+            className={`settings-row agent-row ${i === 0 ? "clean" : ""}`}
+          >
+            <div className="agent-row-main">
+              <div className="settings-row-title agent-row-title">
+                {s.name}
+                {!s.detected ? (
+                  <span className="badge">{t.notFound}</span>
+                ) : s.compatibility === "unsupported" ? (
+                  <span className="badge badge-warn">{t.unsupported}</span>
+                ) : s.compatibility === "partial" ? (
+                  <span className="badge badge-warn">{t.partial}</span>
+                ) : (
+                  <span className="badge badge-ok">{t.detected}</span>
+                )}
+              </div>
+              {s.envOverride && (
+                <div className="agent-compat-note">{t.envOverride(s.envOverride)}</div>
+              )}
+              {s.roots.map((r) => (
+                <RootLine
+                  key={`${r.origin}:${r.path}`}
+                  root={r}
+                  t={t}
+                  onRemove={() =>
+                    void onSetFolders(
+                      s.agent,
+                      added(s).filter((p) => p !== r.path),
+                      s.includeDefault,
+                    )
+                  }
+                />
+              ))}
+              <div className="agent-folder-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-xs"
+                  onClick={() => void addFolder(s)}
+                >
+                  {t.addFolder}
+                </button>
+                {(added(s).length > 0 || !s.includeDefault) && (
+                  <label className="toggle-row">
+                    <input
+                      type="checkbox"
+                      checked={s.includeDefault}
+                      onChange={(e) =>
+                        void onSetFolders(s.agent, added(s), e.target.checked)
+                      }
+                    />
+                    <span>{t.includeDefault}</span>
+                  </label>
+                )}
+              </div>
+              {s.versions.length > 0 && (
+                <div className="agent-versions">
+                  {t.versions}: {s.versions.join(", ")}
+                </div>
+              )}
+              {s.storedSessions > 0 &&
+                (!s.enabled ? (
+                  <div className="agent-stored frozen">
+                    {t.storedFrozen(s.storedSessions)}
+                  </div>
+                ) : (
+                  <div className="agent-stored">{t.stored(s.storedSessions)}</div>
+                ))}
+              {s.compatReason && (
+                <div className="agent-compat-note">
+                  {reasonText(t, s.compatReason)}
+                </div>
               )}
             </div>
-            {s.envOverride && (
-              <div className="agent-compat-note">{t.envOverride(s.envOverride)}</div>
-            )}
-            {s.roots.map((r) => (
-              <RootLine
-                key={`${r.origin}:${r.path}`}
-                root={r}
-                t={t}
-                onRemove={() =>
-                  onSetFolders(
+            <label className="toggle-row">
+              <input
+                type="checkbox"
+                checked={s.enabled}
+                onChange={(e) =>
+                  onUpdate(
                     s.agent,
-                    added(s).filter((p) => p !== r.path),
-                    s.includeDefault,
+                    e.target.checked,
+                    e.target.checked && s.preDigest,
                   )
                 }
               />
-            ))}
-            <div className="agent-folder-actions">
-              <button
-                type="button"
-                className="btn btn-secondary btn-xs"
-                onClick={() => void addFolder(s)}
-              >
-                {t.addFolder}
-              </button>
-              {(added(s).length > 0 || !s.includeDefault) && (
-                <label className="toggle-row">
-                  <input
-                    type="checkbox"
-                    checked={s.includeDefault}
-                    onChange={(e) =>
-                      onSetFolders(s.agent, added(s), e.target.checked)
-                    }
-                  />
-                  <span>{t.includeDefault}</span>
-                </label>
-              )}
-            </div>
-            {s.versions.length > 0 && (
-              <div className="agent-versions">
-                {t.versions}: {s.versions.join(", ")}
-              </div>
-            )}
-            {s.storedSessions > 0 &&
-              (!s.enabled ? (
-                <div className="agent-stored frozen">
-                  {t.storedFrozen(s.storedSessions)}
-                </div>
-              ) : (
-                <div className="agent-stored">{t.stored(s.storedSessions)}</div>
-              ))}
-            {s.compatReason && (
-              <div className="agent-compat-note">
-                {reasonText(t, s.compatReason)}
-              </div>
-            )}
+              <span>{t.enabled}</span>
+            </label>
           </div>
-          <label className="toggle-row">
-            <input
-              type="checkbox"
-              checked={s.enabled}
-              onChange={(e) =>
-                onUpdate(
-                  s.agent,
-                  e.target.checked,
-                  e.target.checked && s.preDigest,
-                )
-              }
-            />
-            <span>{t.enabled}</span>
-          </label>
-        </div>
-      ))}
-    </div>
+        ))}
+      </div>
+      <HostFoldersCard
+        sources={sources}
+        onAddFolder={addHostFolder}
+        verdictText={verdictText}
+      />
+    </>
   );
 }
 
@@ -331,14 +350,17 @@ function skipText(t: AgentTexts, skip: FolderSkip, holds: string | null): string
 
 function CheckLine({ check, t }: { check: FolderCheck; t: AgentTexts }) {
   const warn = check.verdict !== "ok";
-  const text = verdictText(t, check);
   const details = [
     check.versions.length > 0 ? `${t.versions}: ${check.versions.join(", ")}` : null,
     check.compatReason ? reasonText(t, check.compatReason) : null,
   ].filter(Boolean);
+  if (!warn && details.length === 0) {
+    return null;
+  }
+  const parts = warn ? [verdictText(t, check), ...details] : details;
   return (
     <div className={warn ? "agent-compat-note" : "agent-versions"}>
-      {[text, ...details].join(" · ")}
+      {parts.join(" · ")}
     </div>
   );
 }

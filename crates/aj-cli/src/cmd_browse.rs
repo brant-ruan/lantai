@@ -8,7 +8,7 @@ use aj_core::dehydrate::dehydrate_slice;
 use aj_core::scan::{scan, ScanOptions};
 use aj_report::material::UNASSIGNED;
 use aj_report::StoredDigest;
-use aj_sources::{Refusal, RootOrigin, Skip};
+use aj_sources::{FolderVerdict, Refusal, RootOrigin, Skip};
 use aj_store::{SessionRow, SliceRow, TurnItem};
 use anyhow::{Context, Result};
 use chrono::Local;
@@ -405,6 +405,35 @@ pub(crate) fn cmd_doctor(app: &App) -> Result<()> {
                 ),
             };
             println!("  {} ({origin}{state})", f.shown.display());
+        }
+    }
+    let extra_hosts: Vec<_> = aj_sources::discover_host_folders(&app.data_dir, &folders)
+        .into_iter()
+        .filter(|d| !d.already_read)
+        .collect();
+    if !extra_hosts.is_empty() {
+        println!("\nOther app folders found (not added yet):");
+        for d in extra_hosts {
+            let summary = match d.check.verdict() {
+                FolderVerdict::Ok => {
+                    let s = if d.check.sessions == 1 { "" } else { "s" };
+                    format!("{} session{s}", d.check.sessions)
+                }
+                FolderVerdict::NoSessions => "no sessions yet".into(),
+                FolderVerdict::Unrecognized => "unrecognized files".into(),
+                FolderVerdict::Unsupported => "unsupported format".into(),
+                FolderVerdict::Missing => "missing".into(),
+            };
+            println!(
+                "  {} ({}): {} ({summary})",
+                d.host,
+                d.agent.product_name(),
+                d.shown.display(),
+            );
+            println!(
+                "    Add to [agents.{}] roots in config.toml, or from Settings -> Agents.",
+                d.agent.as_str(),
+            );
         }
     }
     // Whether the local data of each agent is in a format its adapter reads (only adapters that check).

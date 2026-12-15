@@ -91,7 +91,11 @@ interface SettingsModalProps {
   agentSources: AgentSource[];
   onUpdateAgent: (agent: string, enabled: boolean, preDigest: boolean) => void;
   /** Saves an agent's added folders; the caller rescans. */
-  onSetAgentFolders: (agent: string, roots: string[], includeDefault: boolean) => void;
+  onSetAgentFolders: (
+    agent: string,
+    roots: string[],
+    includeDefault: boolean,
+  ) => Promise<void>;
   idleStatus: string | null;
   /** Called after the day boundary changed and sessions were re-filed. */
   onDayBoundaryChanged: () => Promise<void>;

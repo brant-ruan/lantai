@@ -317,6 +317,18 @@ export const en = {
       `${folder} holds ${n} session${n === 1 ? "" : "s"} of this agent.`,
     addSuggested: "Add Sessions Folder",
     addChosen: "Add Chosen Folder",
+    hostFolders: "Sessions in other apps",
+    hostFoldersTip:
+      "Some apps and agent IDEs keep a supported agent's sessions inside their own folder. Finding checks only known locations on this Mac, read-only, and never adds or enables anything until you choose.",
+    hostFoldersIntro:
+      "Look for sessions saved inside other apps on this Mac (such as Orca). Nothing is added until you choose.",
+    findHostFolders: "Find folders",
+    findingHostFolders: "Looking\u2026",
+    findHostFoldersAgain: "Find again",
+    noHostFoldersFound: "No known third-party app session folder was found on this Mac.",
+    hostFolderAdded: "Added",
+    addHostFolder: "Add",
+    hostFolderAgentOff: (agent: string) => `${agent} is off; enable it above to scan`,
   },
 
   appIcon: {

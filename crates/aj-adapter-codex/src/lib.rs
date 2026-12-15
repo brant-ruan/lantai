@@ -16,7 +16,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use aj_adapter::text::{strip_tag_blocks, truncate_middle, truncate_tail, unwrap_tag};
+use aj_adapter::text::{
+    strip_host_context_prefix, strip_tag_blocks, truncate_middle, truncate_tail, unwrap_tag,
+};
 use aj_adapter::{
     read_complete_lines, read_line_range, read_zstd_lines, ParseOutput, SourceAdapter, SourceFile,
 };
@@ -619,7 +621,7 @@ fn clean_user_prompt(raw: &str) -> Option<String> {
     }
     let text = strip_tag_blocks(raw, "in-app-browser-context");
     let text = unwrap_tag(&text, "send_user_message_question_reply");
-    let text = text.trim();
+    let text = strip_host_context_prefix(text.trim());
     (!text.is_empty()).then(|| text.to_string())
 }
 

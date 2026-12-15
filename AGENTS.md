@@ -83,7 +83,10 @@ unasked. The aim is maintainability and readability:
    read-only**: SQLite creates or rewrites `-shm` / `-wal` in the source folder. Copy it into
    Lantai's data directory first (see [ADAPTERS.md](docs/ADAPTERS.md#opencode)), and when debugging
    query the copy in `cache/opencode/<folder hash>/`, never the original with `sqlite3`. The same
-   holds for any folder a user adds in the settings.
+   holds for any folder a user adds in the settings. When scanning Antigravity sessions from a
+   third-party app-data container (such as Orca's `agy-sessions/`), only `<session>/brain/` is
+   read — never sibling credential files (`mcp_oauth_tokens.json`, `antigravity-oauth-token*`) or
+   databases.
 2. **Format knowledge stays in adapters.** No agent-specific field names in `aj-core` or above.
 3. **Adapters tolerate everything.** Unknown record types are counted and skipped; a line that
    fails to parse never aborts the file.
@@ -228,7 +231,9 @@ What the code does not make obvious. The design behind each is in the spec.
   file per session ID before scanning, so a session seen through two folders is not reparsed on
   every scan. Resolving folders (`aj_sources::folders`, pure) guards configured folders:
   never one that contains an agent's default folder (credentials sit next to sessions there) or
-  touches Lantai's data directory; do not loosen it. Adding a folder goes through
+  touches Lantai's data directory; do not loosen it. `aj-sources` also embeds `known_hosts.toml`
+  (`discover_host_folders`, called on request only from Settings → Agents and `aj doctor`) and feeds
+  those paths into `Guard`'s protected set. Adding a folder goes through
   `aj_sources::vet_folder` first.
 - **Follow-ups:** a delivered `IrEvent::UserMessage` belongs to its current turn. Keep its
   source order even if its timestamp is earlier than a preceding tool. Historical replay uses

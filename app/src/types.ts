@@ -723,6 +723,16 @@ export interface FolderCheck {
   compatReason: CompatReason | null;
 }
 
+export interface DiscoveredHostFolder {
+  host: string;
+  agent: string;
+  agentName: string;
+  path: string;
+  alreadyAdded: boolean;
+  agentEnabled: boolean;
+  check: FolderCheck;
+}
+
 export interface AgentSource {
   agent: string;
   name: string;

@@ -7,7 +7,9 @@
 
 use aj_adapter::json::{line_count, str_of};
 use aj_adapter::limits::{MAX_OUTPUT_SUMMARY_CHARS, MAX_PROMPT_CHARS, MAX_TARGET_CHARS};
-use aj_adapter::text::{strip_tag_blocks, tag_content, truncate_middle, truncate_tail};
+use aj_adapter::text::{
+    strip_host_context_prefix, strip_tag_blocks, tag_content, truncate_middle, truncate_tail,
+};
 use aj_adapter::ParseOutput;
 use aj_ir::{DiffStat, IrEvent, ToolKind, Usage};
 use chrono::{DateTime, Utc};
@@ -167,7 +169,7 @@ fn user_message(rec: &Record, timestamp: DateTime<Utc>, out: &mut ParseOutput) {
     let (text, images) = content_text(&rec.content, "input_text", "\n");
     let words =
         tag_content(&text, QUERY_TAG).unwrap_or_else(|| strip_tag_blocks(&text, "system-reminder"));
-    let mut prompt = truncate_middle(words.trim(), MAX_PROMPT_CHARS);
+    let mut prompt = truncate_middle(strip_host_context_prefix(words.trim()), MAX_PROMPT_CHARS);
     if images > 0 {
         if !prompt.is_empty() {
             prompt.push('\n');

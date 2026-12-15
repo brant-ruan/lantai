@@ -7,7 +7,9 @@
 
 use aj_adapter::json::{line_count, str_of};
 use aj_adapter::limits::{MAX_OUTPUT_SUMMARY_CHARS, MAX_PROMPT_CHARS, MAX_TARGET_CHARS};
-use aj_adapter::text::{truncate_middle, truncate_tail};
+use aj_adapter::text::{
+    is_host_context_title, strip_host_context_prefix, truncate_middle, truncate_tail,
+};
 use aj_adapter::{peek_type, ParseOutput};
 use aj_ir::{DiffStat, IrEvent, ToolKind, Usage};
 use chrono::{DateTime, Utc};
@@ -227,7 +229,7 @@ impl Parser {
             return;
         }
         let (text, images) = content_text(d.get("content"));
-        let mut prompt = truncate_middle(&text, MAX_PROMPT_CHARS);
+        let mut prompt = truncate_middle(strip_host_context_prefix(&text), MAX_PROMPT_CHARS);
         if images > 0 {
             if !prompt.is_empty() {
                 prompt.push('\n');
@@ -269,7 +271,8 @@ impl Parser {
             .position(|s| Some(*s) == source)
             .unwrap_or(0);
         let title = str_of(d, "title").map(str::trim).unwrap_or_default();
-        if title.is_empty() || self.title_rank.is_some_and(|r| r > rank) {
+        let placeholder_fallback = source == Some("fallback") && is_host_context_title(title);
+        if title.is_empty() || placeholder_fallback || self.title_rank.is_some_and(|r| r > rank) {
             out.skipped_lines += 1;
             return;
         }
@@ -433,4 +436,118 @@ fn tool_result(d: &Value, out: &mut ParseOutput) {
         diff_stat: None,
         output_summary,
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn user_message_strips_orca_carryover_formats() {
+        let mut parser = Parser::default();
+        let mut out = ParseOutput::default();
+        parser.line(br#"{"type":"session","version":4}"#, &mut out);
+
+        let carried = concat!(
+            "[Conversation context carried over from an earlier agent in this chat.]\n\n",
+            "[user] earlier request\n\n",
+            "[End of prior conversation context. Respond to the user\u{2019}s message below.]\n",
+            "configure the provider"
+        );
+        let line1 = serde_json::json!({
+            "type": "user/message",
+            "seq": 1,
+            "time": 1797313200000i64,
+            "data": {
+                "id": "u1",
+                "source": { "kind": "user" },
+                "content": [{ "type": "text", "text": carried }]
+            }
+        });
+        parser.line(line1.to_string().as_bytes(), &mut out);
+
+        let saved = concat!(
+            "The saved chat history below provides context for the new user message that follows it.\n",
+            "The prior provider session is read-only context; do not resume or modify it.\n",
+            "---\n",
+            "[system] Switched from Antigravity Chat to DeepSeek Harness Chat\n",
+            "Use the current user message for instructions.\n\n",
+            "check token counts"
+        );
+        let line2 = serde_json::json!({
+            "type": "user/message",
+            "seq": 2,
+            "time": 1797313260000i64,
+            "data": {
+                "id": "u2",
+                "source": { "kind": "user" },
+                "content": [{ "type": "text", "text": saved }]
+            }
+        });
+        parser.line(line2.to_string().as_bytes(), &mut out);
+
+        let prompts: Vec<&str> = out
+            .events
+            .iter()
+            .filter_map(|e| match e {
+                IrEvent::TurnStart { user_prompt, .. } => Some(user_prompt.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            prompts,
+            vec!["configure the provider", "check token counts"]
+        );
+    }
+
+    #[test]
+    fn fallback_titles_truncated_from_host_context_are_skipped() {
+        let mut parser = Parser::default();
+        let mut out = ParseOutput::default();
+        parser.line(br#"{"type":"session","version":4}"#, &mut out);
+
+        let lines = [
+            serde_json::json!({
+                "type": "session/title",
+                "seq": 1,
+                "time": 1797313200000i64,
+                "data": { "title": "The saved chat history below", "source": { "kind": "fallback" } }
+            }),
+            serde_json::json!({
+                "type": "session/title",
+                "seq": 2,
+                "time": 1797313201000i64,
+                "data": { "title": "[Conversation context carried over from", "source": { "kind": "fallback" } }
+            }),
+            serde_json::json!({
+                "type": "session/title",
+                "seq": 3,
+                "time": 1797313202000i64,
+                "data": { "title": "Fix scan discovery", "source": { "kind": "fallback" } }
+            }),
+            serde_json::json!({
+                "type": "session/title",
+                "seq": 4,
+                "time": 1797313203000i64,
+                "data": { "title": "Orca Antigravity discovery", "source": { "kind": "provider" } }
+            }),
+        ];
+        for line in lines {
+            parser.line(line.to_string().as_bytes(), &mut out);
+        }
+
+        let titles: Vec<&str> = out
+            .events
+            .iter()
+            .filter_map(|e| match e {
+                IrEvent::SessionTitle { title } => Some(title.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            titles,
+            vec!["Fix scan discovery", "Orca Antigravity discovery"]
+        );
+        assert_eq!(out.skipped_lines, 2);
+    }
 }

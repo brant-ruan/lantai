@@ -12,6 +12,7 @@
 
 pub mod check;
 pub mod folders;
+pub mod known_hosts;
 
 use std::path::{Path, PathBuf};
 
@@ -26,6 +27,7 @@ use aj_ir::AgentId;
 
 pub use check::{check_folder, vet_folder, FolderCheck, FolderVerdict, FolderVet};
 pub use folders::{ListedFolder, Refusal, RootOrigin, Skip};
+pub use known_hosts::{discover_host_folders, DiscoveredHostFolder, KnownHost};
 
 use folders::{normalize, Guard};
 
@@ -155,29 +157,40 @@ fn canonical(path: &Path) -> PathBuf {
     std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
-/// The guard for configured folders: no folder holding any agent's default folders, nothing in
-/// or around Lantai's data directory.
-fn guard(data_dir: &Path, home: &Path) -> Guard {
-    let protected = SOURCES.iter().flat_map(|s| (s.default_roots)(home));
+/// The guard for configured folders: no folder holding any agent's default folders or known
+/// third-party host folders, nothing in or around Lantai's data directory.
+pub(crate) fn guard(data_dir: &Path, home: &Path) -> Guard {
+    let protected = SOURCES
+        .iter()
+        .flat_map(|s| (s.default_roots)(home))
+        .chain(known_hosts::protected_paths(home));
     Guard::new(canonical, protected, data_dir)
 }
 
-fn info(src: &Source, folders: &FolderSettings, data_dir: &Path) -> SourceInfo {
-    let home = home();
+pub(crate) fn info_with_home(
+    src: &Source,
+    folders: &FolderSettings,
+    data_dir: &Path,
+    home: &Path,
+) -> SourceInfo {
     let env = std::env::var_os(src.env)
         .filter(|v| !v.is_empty())
-        .map(|v| normalize(Path::new(&v), &home));
+        .map(|v| normalize(Path::new(&v), home));
     SourceInfo {
         agent: src.agent.clone(),
         env_var: src.env,
         folders: folders::resolve(
             env,
             folders,
-            (src.default_roots)(&home),
-            &home,
-            &guard(data_dir, &home),
+            (src.default_roots)(home),
+            home,
+            &guard(data_dir, home),
         ),
     }
+}
+
+fn info(src: &Source, folders: &FolderSettings, data_dir: &Path) -> SourceInfo {
+    info_with_home(src, folders, data_dir, &home())
 }
 
 /// Every agent Lantai can read, in display order, with the folders `folders` configures.

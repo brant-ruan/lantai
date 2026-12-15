@@ -9,7 +9,7 @@ use aj_adapter::json::{line_count, str_of};
 use aj_adapter::limits::{MAX_OUTPUT_SUMMARY_CHARS, MAX_PROMPT_CHARS, MAX_TARGET_CHARS};
 use std::collections::HashMap;
 
-use aj_adapter::text::{truncate_middle, truncate_tail};
+use aj_adapter::text::{strip_host_context_prefix, truncate_middle, truncate_tail};
 use aj_adapter::ParseOutput;
 use aj_ir::{DiffStat, IrEvent, ToolKind, Usage};
 use chrono::{DateTime, Utc};
@@ -155,7 +155,8 @@ fn user_message(id: &str, data: &Value, parts: &[Value], out: &mut ParseOutput) 
             }),
         }
     }
-    let mut prompt = truncate_middle(&texts.join("\n"), MAX_PROMPT_CHARS);
+    let joined = texts.join("\n");
+    let mut prompt = truncate_middle(strip_host_context_prefix(&joined), MAX_PROMPT_CHARS);
     let mut extra: Vec<String> = files.iter().map(|f| format!("[file: {f}]")).collect();
     if images > 0 {
         extra.push(format!("[image x{images}]"));
@@ -167,7 +168,7 @@ fn user_message(id: &str, data: &Value, parts: &[Value], out: &mut ParseOutput) 
         prompt.push_str(&e);
     }
     // A user message with nothing typed (only synthetic text, e.g. a compaction request) is not human input.
-    if texts.is_empty() {
+    if texts.is_empty() || prompt.is_empty() {
         out.skipped_lines += 1;
         return;
     }

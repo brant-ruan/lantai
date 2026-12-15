@@ -79,6 +79,7 @@ pub fn run() {
             cmd_agents::set_agent_settings,
             cmd_agents::set_agent_folders,
             cmd_agents::check_agent_folder,
+            cmd_agents::find_host_folders,
             cmd_agents::choose_agent_folder,
             cmd_appearance::list_app_icons,
             cmd_appearance::set_app_icon,

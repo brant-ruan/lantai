@@ -1,0 +1,12 @@
+# Known third-party host apps and agent IDEs that store a supported agent's
+# sessions in an isolated folder outside the agent's default location.
+#
+# Checked only when requested (Settings -> Agents, `aj doctor`). Never added
+# automatically; every entry also feeds the folder guard so its parent app
+# folder cannot be added as a session root.
+
+[[host]]
+host = "Orca"
+agent = "antigravity"
+path = "~/Library/Application Support/orca/agy-sessions"
+os = "macos"

@@ -347,9 +347,18 @@ include_default = true                     # optional; false scans only `roots`
   after the user confirms. A missing or empty folder is added as is (it may fill later); when
   the folder holds no sessions (or none it recognizes) but a subfolder named like one of the
   agent's default folders (`projects`, `sessions`, `brain`, …) does, the subfolder is offered
-  instead. Added folders keep their verdict shown next to them.
+  instead. Added folders stay quiet when they read normally and show their verdict next to them
+  when missing, empty, unrecognized, unsupported, or carrying a compatibility notice.
 - **Changing folders** saves the setting and rescans; sessions already stored stay, as when an
   agent is turned off. Whatever folder the user picks is read only (AGENTS.md, "Hard constraints").
+- **Third-party hosts:** `aj-sources` embeds a declarative list (`crates/aj-sources/known_hosts.toml`)
+  of known third-party apps and agent IDEs that keep a supported agent's sessions in their own
+  application folder (e.g., Orca's `~/Library/Application Support/orca/agy-sessions` for
+  Antigravity). They are never added to defaults automatically; Settings → Agents (and `aj doctor`)
+  look for them only on request, check each existing folder with its agent's adapter, and let the
+  user add any folder to `[agents.<key>] roots` without changing the agent's `enabled` switch.
+  Known host folders are also included in the folder guard's protected set, so their parent app
+  folders (which hold credentials and unrelated app state) are refused as `holdsAgentFolder`.
 
 **One failing source does not stop the others.** If an adapter's `discover` fails, one error is
 recorded and the scan continues. Within an agent, one folder that fails does not stop its other

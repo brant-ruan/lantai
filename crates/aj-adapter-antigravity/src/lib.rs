@@ -52,24 +52,21 @@ impl SourceAdapter for AntigravityAdapter {
                 if !dir_meta.is_dir() {
                     continue;
                 }
-                let Some(conv_id) = dir.file_name().and_then(|n| n.to_str()) else {
+                let Some(name) = dir.file_name().and_then(|n| n.to_str()) else {
                     continue;
                 };
-                if conv_id.starts_with('.') {
+                if name.starts_with('.') {
                     continue;
                 }
-                let Some(file) = discover_conversation(&dir, conv_id) else {
+                if let Some(file) = discover_conversation(&dir, name) {
+                    record_conversation(&mut by_id, file);
                     continue;
-                };
-                match by_id.get(&file.source_session_id) {
-                    Some(existing) if existing.mtime > file.mtime => {}
-                    Some(existing)
-                        if existing.mtime == file.mtime
-                            && is_full_transcript(&existing.path)
-                            && !is_full_transcript(&file.path) => {}
-                    _ => {
-                        by_id.insert(file.source_session_id.clone(), file);
-                    }
+                }
+                // App-data containers (e.g. Orca's `<session>/brain/<convId>`) keep sibling
+                // credentials and DBs next to `brain/`, so inspect only `<session>/brain/`.
+                let nested_brain = dir.join("brain");
+                if std::fs::symlink_metadata(&nested_brain).is_ok_and(|m| m.is_dir()) {
+                    discover_brain_dir(&nested_brain, &mut by_id);
                 }
             }
         }
@@ -81,7 +78,8 @@ impl SourceAdapter for AntigravityAdapter {
     fn parse(&self, file: &SourceFile, from_offset: u64) -> Result<ParseOutput> {
         let mut out = ParseOutput::default();
         let compact = file.path.file_name().and_then(|n| n.to_str()) == Some(COMPACT_TRANSCRIPT);
-        let mut parser = Parser::new(compact);
+        let brain_root = session_brain_root(&file.path);
+        let mut parser = Parser::new(compact, brain_root);
 
         if from_offset > 0 {
             resume_pending_tools(&file.path, from_offset, &mut parser)?;
@@ -110,6 +108,65 @@ impl SourceAdapter for AntigravityAdapter {
 
 fn is_full_transcript(path: &Path) -> bool {
     path.file_name().and_then(|n| n.to_str()) == Some(FULL_TRANSCRIPT)
+}
+
+fn record_conversation(by_id: &mut HashMap<String, SourceFile>, file: SourceFile) {
+    match by_id.get(&file.source_session_id) {
+        Some(existing) if existing.mtime > file.mtime => {}
+        Some(existing)
+            if existing.mtime == file.mtime
+                && is_full_transcript(&existing.path)
+                && !is_full_transcript(&file.path) => {}
+        _ => {
+            by_id.insert(file.source_session_id.clone(), file);
+        }
+    }
+}
+
+fn discover_brain_dir(brain_dir: &Path, by_id: &mut HashMap<String, SourceFile>) {
+    let Ok(entries) = std::fs::read_dir(brain_dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let dir = entry.path();
+        let Ok(dir_meta) = entry.metadata() else {
+            continue;
+        };
+        if !dir_meta.is_dir() {
+            continue;
+        }
+        let Some(conv_id) = dir.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        if conv_id.starts_with('.') {
+            continue;
+        }
+        if let Some(file) = discover_conversation(&dir, conv_id) {
+            record_conversation(by_id, file);
+        }
+    }
+}
+
+/// Derive the `.../<brain>` directory from `<brain>/<convId>/.system_generated/logs/transcript*.jsonl`.
+fn session_brain_root(transcript_path: &Path) -> Option<String> {
+    let logs = transcript_path.parent()?;
+    if logs.file_name().and_then(|n| n.to_str()) != Some("logs") {
+        return None;
+    }
+    let sys = logs.parent()?;
+    if sys.file_name().and_then(|n| n.to_str()) != Some(".system_generated") {
+        return None;
+    }
+    let conv = sys.parent()?;
+    conv.file_name()?;
+    let brain = conv.parent()?;
+    if brain.file_name().and_then(|n| n.to_str()) != Some("brain") {
+        return None;
+    }
+    brain
+        .to_str()
+        .map(|s| s.trim_end_matches('/').to_string())
+        .filter(|s| !s.is_empty())
 }
 
 fn discover_conversation(conv_dir: &Path, conv_id: &str) -> Option<SourceFile> {

@@ -245,3 +245,247 @@ fn discovery_prefers_full_transcript_and_deduplicates_across_roots() {
     );
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn discovery_supports_nested_app_data_containers_and_ignores_siblings() {
+    let dir = temp_dir("nested");
+    let direct_root = dir.join("direct_brain");
+    let host_root = dir.join("agy_sessions");
+
+    // Nested full transcript inside `<session>/brain/<convId>`.
+    touch(
+        &host_root.join("sess-a/brain/conv-nested/.system_generated/logs/transcript_full.jsonl"),
+        20,
+    );
+    // Sibling credential/state files and unrelated subfolders must never be read or treated as sessions.
+    std::fs::write(host_root.join("sess-a/mcp_oauth_tokens.json"), b"{}").unwrap();
+    std::fs::write(host_root.join("sess-a/settings.json"), b"{}").unwrap();
+    touch(
+        &host_root
+            .join("sess-a/conversations/conv-ignored/.system_generated/logs/transcript_full.jsonl"),
+        5,
+    );
+    // Hidden session container is skipped.
+    touch(
+        &host_root
+            .join(".hidden-sess/brain/conv-hidden/.system_generated/logs/transcript_full.jsonl"),
+        5,
+    );
+    // Overlap between direct root and nested root prefers newer mtime.
+    touch(
+        &direct_root.join("conv-shared/.system_generated/logs/transcript_full.jsonl"),
+        100,
+    );
+    touch(
+        &host_root.join("sess-b/brain/conv-shared/.system_generated/logs/transcript.jsonl"),
+        10,
+    );
+    // Symlinked `brain` inside a session container must not be traversed.
+    #[cfg(unix)]
+    {
+        let target = dir.join("outside_brain");
+        touch(
+            &target.join("conv-symlink/.system_generated/logs/transcript_full.jsonl"),
+            5,
+        );
+        std::fs::create_dir_all(host_root.join("sess-sym")).unwrap();
+        std::os::unix::fs::symlink(&target, host_root.join("sess-sym/brain")).unwrap();
+    }
+
+    let adapter = AntigravityAdapter::new(vec![direct_root, host_root.clone()]);
+    let found = adapter.discover().unwrap();
+    let summary: Vec<(&str, &str, bool)> = found
+        .iter()
+        .map(|f| {
+            (
+                f.source_session_id.as_str(),
+                f.path.file_name().unwrap().to_str().unwrap(),
+                f.path.starts_with(&host_root),
+            )
+        })
+        .collect();
+    assert_eq!(
+        summary,
+        vec![
+            ("conv-nested", "transcript_full.jsonl", true),
+            ("conv-shared", "transcript.jsonl", true),
+        ]
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn session_local_brain_artifact_guard_ignores_scratch_writes() {
+    let dir = temp_dir("brain-guard");
+    let host_root = dir.join("custom-sessions");
+    let logs = host_root.join("sess-1/brain/conv-1/.system_generated/logs");
+    std::fs::create_dir_all(&logs).unwrap();
+    let path = logs.join("transcript_full.jsonl");
+    let brain_file = host_root.join("sess-1/brain/conv-1/scratch/tmp.md");
+    let brain_edit = host_root.join("sess-1/brain/conv-1/scratch/notes.md");
+
+    let content = format!(
+        concat!(
+            "{{\"step_index\":0,\"source\":\"USER_EXPLICIT\",\"type\":\"USER_INPUT\",\"status\":\"DONE\",\"created_at\":\"2026-11-18T05:00:00Z\",\"content\":\"<USER_REQUEST>\\ndraft notes\\n</USER_REQUEST>\"}}\n",
+            "{{\"step_index\":1,\"source\":\"MODEL\",\"type\":\"PLANNER_RESPONSE\",\"status\":\"DONE\",\"created_at\":\"2026-11-18T05:00:01Z\",\"tool_calls\":[",
+            "{{\"name\":\"write_file\",\"args\":{{\"Path\":{wf},\"Content\":\"line1\\nline2\\n\"}}}},",
+            "{{\"name\":\"edit_file\",\"args\":{{\"Path\":{ef},\"Target\":\"a\",\"Replacement\":\"b\\nc\"}}}}",
+            "]}}\n"
+        ),
+        wf = serde_json::to_string(&brain_file).unwrap(),
+        ef = serde_json::to_string(&brain_edit).unwrap(),
+    );
+    std::fs::write(&path, content).unwrap();
+
+    let out = parse(&source(path, "conv-1"), 0);
+    // No workspace tool paths outside `brain/`, so no SessionMeta cwd is inferred.
+    assert!(!out
+        .events
+        .iter()
+        .any(|e| matches!(e, IrEvent::SessionMeta { .. })));
+
+    let actions: Vec<&IrEvent> = out
+        .events
+        .iter()
+        .filter(|e| matches!(e, IrEvent::ToolAction { .. }))
+        .collect();
+    assert_eq!(
+        actions,
+        vec![
+            &IrEvent::ToolAction {
+                source_event_id: "step:1:tool:0".into(),
+                timestamp: "2026-11-18T05:00:01Z".parse().unwrap(),
+                kind: ToolKind::Other,
+                tool_name: "write_file".into(),
+                target: Some("tmp.md".into()),
+                summary: None,
+                diff_stat: None,
+            },
+            &IrEvent::ToolAction {
+                source_event_id: "step:1:tool:1".into(),
+                timestamp: "2026-11-18T05:00:01Z".parse().unwrap(),
+                kind: ToolKind::Other,
+                tool_name: "edit_file".into(),
+                target: Some("notes.md".into()),
+                summary: None,
+                diff_stat: None,
+            },
+        ]
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn update_steps_is_skipped_without_shifting_tool_outcomes() {
+    let dir = temp_dir("update-steps");
+    let logs = dir.join("conv-steps/.system_generated/logs");
+    std::fs::create_dir_all(&logs).unwrap();
+    let path = logs.join("transcript_full.jsonl");
+
+    let initial = concat!(
+        r#"{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-11-18T06:00:00Z","content":"<USER_REQUEST>\nrun check\n</USER_REQUEST>"}"#,
+        "\n",
+        r#"{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-18T06:00:01Z","tool_calls":[{"name":"update_steps","args":{"steps":[{"title":"Check code","status":"in_progress"}]}},{"name":"run_command","args":{"CommandLine":"cargo test"}}]}"#,
+        "\n",
+        r#"{"step_index":2,"source":"MODEL","type":"GENERIC","status":"DONE","created_at":"2026-11-18T06:00:02Z","content":"OK"}"#,
+        "\n"
+    );
+    std::fs::write(&path, initial).unwrap();
+
+    let first = parse(&source(path.clone(), "conv-steps"), 0);
+    assert_eq!(first.skipped_lines, 1);
+    assert!(!first
+        .events
+        .iter()
+        .any(|e| matches!(e, IrEvent::ToolOutcome { .. })));
+
+    let appended = concat!(
+        r#"{"step_index":3,"source":"MODEL","type":"GENERIC","status":"DONE","created_at":"2026-11-18T06:00:03Z","content":"Command exited with code 1.\n\nCommand output:\ntest failed\n"}"#,
+        "\n"
+    );
+    std::fs::write(&path, format!("{initial}{appended}")).unwrap();
+
+    let second = parse(&source(path.clone(), "conv-steps"), first.new_offset);
+    assert_eq!(
+        second.events,
+        vec![IrEvent::ToolOutcome {
+            tool_source_id: "step:1:tool:1".into(),
+            is_error: true,
+            diff_stat: None,
+            output_summary: Some("test failed".into()),
+        }]
+    );
+
+    // Full parse from 0 produces the same ToolAction and paired ToolOutcome.
+    let full = parse(&source(path, "conv-steps"), 0);
+    assert!(full.events.iter().any(|e| matches!(
+        e,
+        IrEvent::ToolAction {
+            source_event_id,
+            tool_name,
+            ..
+        } if source_event_id == "step:1:tool:1" && tool_name == "run_command"
+    )));
+    assert!(full.events.iter().any(|e| matches!(
+        e,
+        IrEvent::ToolOutcome {
+            tool_source_id,
+            is_error: true,
+            ..
+        } if tool_source_id == "step:1:tool:1"
+    )));
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn edit_file_batch_edits_counts_lines_in_full_and_compact() {
+    let dir = temp_dir("batch-edits");
+    let logs = dir.join("conv-edits/.system_generated/logs");
+    std::fs::create_dir_all(&logs).unwrap();
+
+    let full_path = logs.join("transcript_full.jsonl");
+    let full_content = concat!(
+        r#"{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-11-18T07:00:00Z","content":"<USER_REQUEST>\nbatch edit\n</USER_REQUEST>"}"#,
+        "\n",
+        r#"{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-18T07:00:01Z","tool_calls":[{"name":"edit_file","args":{"Path":"/work/app/src/lib.rs","Edits":[{"Target":"old1","Replacement":"new1a\nnew1b"},{"Target":"old2a\nold2b","Replacement":"new2"}]}}]}"#,
+        "\n"
+    );
+    std::fs::write(&full_path, full_content).unwrap();
+    let full_out = parse(&source(full_path, "conv-edits"), 0);
+    assert!(full_out.events.contains(&IrEvent::ToolAction {
+        source_event_id: "step:1:tool:0".into(),
+        timestamp: "2026-11-18T07:00:01Z".parse().unwrap(),
+        kind: ToolKind::FileEdit,
+        tool_name: "edit_file".into(),
+        target: Some("/work/app/src/lib.rs".into()),
+        summary: None,
+        diff_stat: Some(DiffStat {
+            added: 3,
+            removed: 3,
+        }),
+    }));
+
+    let compact_path = logs.join("transcript.jsonl");
+    let compact_content = concat!(
+        r#"{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-11-18T07:00:00Z","content":"<USER_REQUEST>\nbatch edit\n</USER_REQUEST>"}"#,
+        "\n",
+        r#"{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-18T07:00:01Z","tool_calls":[{"name":"edit_file","args":{"Path":"\"/work/app/src/lib.rs\"","Edits":"[{\"Target\":\"old1\",\"Replacement\":\"new1a\\nnew1b\"},{\"Target\":\"old2a\\nold2b\",\"Replacement\":\"new2\"}]"}}],"truncated_fields":["tool_calls"]}"#,
+        "\n"
+    );
+    std::fs::write(&compact_path, compact_content).unwrap();
+    let compact_out = parse(&source(compact_path, "conv-edits"), 0);
+    assert!(compact_out.events.contains(&IrEvent::ToolAction {
+        source_event_id: "step:1:tool:0".into(),
+        timestamp: "2026-11-18T07:00:01Z".parse().unwrap(),
+        kind: ToolKind::FileEdit,
+        tool_name: "edit_file".into(),
+        target: Some("/work/app/src/lib.rs".into()),
+        summary: None,
+        diff_stat: Some(DiffStat {
+            added: 3,
+            removed: 3,
+        }),
+    }));
+
+    std::fs::remove_dir_all(&dir).ok();
+}

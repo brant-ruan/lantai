@@ -56,8 +56,11 @@ Rules every adapter follows:
 Common mappings used by all adapters:
 
 - A **turn** starts at real human input only. Injected context (system reminders, environment
-  blocks, skill catalogs, task notifications, heartbeats) is stripped or skipped. Images and
-  attached files become `[image xN]` / `[file: name]`.
+  blocks, skill catalogs, task notifications, heartbeats, and multi-agent host carryover preambles
+  such as Orca's saved chat history / agent-switch context blocks stripped via
+  `aj_adapter::text::strip_host_context_prefix`) is stripped or skipped so only the current user
+  message is stored and used for fallback titles and digests. Images and attached files become
+  `[image xN]` / `[file: name]`.
 - **Tools** map to `ToolKind`: `bash_cmd`, `file_read`, `file_write`, `file_edit`, `web_search`,
   `web_fetch`, `mcp`, `subagent`, `other`. Search tools (grep, glob) are `other` with the pattern
   as the target. Writes and edits carry line counts.
@@ -170,11 +173,11 @@ Measured on AGY 2.0 and the Antigravity IDE.
 | Item | Format |
 | :--- | :--- |
 | Roots | `~/.gemini/antigravity/brain` and `~/.gemini/antigravity-ide/brain` (`AJ_ANTIGRAVITY_ROOT` replaces both) |
-| Sessions | `<convId>/.system_generated/logs/transcript_full.jsonl`, falling back to `transcript.jsonl` in the same folder |
+| Sessions | `<convId>/.system_generated/logs/transcript_full.jsonl`, falling back to `transcript.jsonl` in the same folder; also accepts per-session app-data containers (`<session>/brain/<convId>/.system_generated/logs/...`, as used by Orca's `agy acp --app-data-dir`) |
 | Full vs short | the full transcript has untruncated fields and native JSON arguments; the short one double-encodes `tool_calls[].args` values as JSON strings and truncates long text with `\n<truncated N bytes>` |
 | Line format | `{"step_index":N,"source":"…","type":"…","status":"…","created_at":"…"}`, UTC |
 | Turn start | `type == "USER_INPUT"` and `source == "USER_EXPLICIT"`: the text inside `<USER_REQUEST>…</USER_REQUEST>` (else strip `<ADDITIONAL_METADATA>` / `<USER_SETTINGS_CHANGE>`); `media` counts as images |
-| Output and tools | `PLANNER_RESPONSE` `content` → agent message; `tool_calls[]` → tool actions by meaning (thinking and internal scheduling tools ignored) |
+| Output and tools | `PLANNER_RESPONSE` `content` → agent message; `tool_calls[]` → tool actions by meaning (thinking, `update_steps` and internal scheduling tools ignored; `edit_file` counts lines for both `Target`/`Replacement` and batch `Edits`) |
 | Tool results | paired by position (FIFO) with the latest `PLANNER_RESPONSE`'s calls. AGY 2.0 uses `GENERIC` steps (exit code in the text `Command exited with code N`); the IDE uses typed steps (`VIEW_FILE`, `CODE_ACTION`, `GREP_SEARCH`, `RUN_COMMAND` with an integer `exit_code`, `LIST_DIRECTORY`…). `status == "RUNNING"` is a background run and yields no outcome; `ERROR` / `INVALID`, a non-empty `error` or a non-zero exit is a failure |
 | Token usage | every `PLANNER_RESPONSE` with `input_tokens` / `output_tokens` (`step:<idx>:usage`), whether or not it has visible content (most planning steps have none); `input_tokens` excludes cache; `model` appears occasionally and carries forward |
 | Skipped | `SYSTEM_MESSAGE`, `CHECKPOINT`, `ERROR_MESSAGE`, `CONVERSATION_HISTORY`, `KNOWLEDGE_ARTIFACTS` |
@@ -182,8 +185,13 @@ Measured on AGY 2.0 and the Antigravity IDE.
 Details:
 
 - **Artifacts are not code changes.** Writes that carry `ArtifactMetadata` or target the agent's
-  own `brain/` folders become `other` (target reduced to the file name, summary from
-  `ArtifactMetadata.Summary`); they do not count as changed files or feed folder inference.
+  own `brain/` folders (both the default roots and the parsed transcript's own `brain/` directory
+  under custom `--app-data-dir` roots) become `other` (target reduced to the file name, summary
+  from `ArtifactMetadata.Summary`); they do not count as changed files or feed folder inference.
+- **Per-session app-data containers:** when a root holds `<session>/brain/<convId>/...` (such as
+  Orca's `agy-sessions/`), discovery inspects only `<session>/brain/` and never lists or reads
+  sibling files (`mcp_oauth_tokens.json`, `antigravity-oauth-token*`, `settings.json`,
+  `conversation_summaries.db`).
 - **No explicit working directory.** It is inferred in order from the most frequent
   `run_command.Cwd`, then read/write tool paths (excluding `brain/`, `/tmp`, `/Library/` and other
   system or internal folders), then `Active Document` in `ADDITIONAL_METADATA`: the deepest
@@ -214,7 +222,7 @@ Measured on the DeepSeek Harness desktop app, session format version 4.
 | Token usage | `data.usage` of each `assistant/message` (`usage:<seq>`); `inputTokens` excludes cache; the four counts map directly |
 | Tools | `tool/call` (`callId`, `name`, JSON-string `arguments`): `bash` → `bash_cmd`; `read`, `read_image` → `file_read`; `grep` → `other`; `skill` → `other`; `write` → `file_write`; `edit` → `file_edit` (lines from `old_string` / `new_string`); `web_search`; `web_fetch`; `subagent` → `subagent`; everything else (`present`, `job_*`, `ask_user_question`…) → `other` |
 | Tool results | `tool/result` paired by `message.toolCallId`; `message.isError` marks failure |
-| Title | `session/title`, preferring source `user` over `provider` over `fallback`, last one within a level |
+| Title | `session/title`, preferring source `user` over `provider` over `fallback`, last one within a level; `fallback` titles matching a host context-carryover header (`is_host_context_title`) are skipped so Lantai falls back to the stripped first input |
 | Metadata | `cwd` from the first line; `parentSession` → `parent_session_id`; no Git branch or agent version |
 | Skipped | `step/*`, `job/*`, `request/*`, `system/message`, `web/deepseek-search-llm-request` (large), `session-log-deepseek/*`, `session/title-llm-request`, `session/end-seed`, `sandbox/mode`, `approval/policy`, `permission/preset`, `model/selection`, `workspace/changes`, `deliverables/presented`, `subagent/*`, `team/mode` |
 

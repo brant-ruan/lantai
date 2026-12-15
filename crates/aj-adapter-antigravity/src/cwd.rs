@@ -6,15 +6,26 @@
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
-/// True when `path` points inside an Antigravity artifact brain directory.
-pub fn is_internal_brain_path(path: &str) -> bool {
+/// True when `path` points inside an Antigravity artifact brain directory (either the default
+/// roots or the parsed session's own `brain/` directory under a custom `--app-data-dir`).
+pub fn is_internal_brain_path(path: &str, extra_brain_root: Option<&str>) -> bool {
     const BRAIN_DIRS: [&str; 2] = [
         "/.gemini/antigravity/brain",
         "/.gemini/antigravity-ide/brain",
     ];
-    BRAIN_DIRS
+    if BRAIN_DIRS
         .iter()
         .any(|dir| path.ends_with(dir) || path.contains(&format!("{dir}/")))
+    {
+        return true;
+    }
+    if let Some(root) = extra_brain_root
+        .map(|r| r.trim_end_matches('/'))
+        .filter(|r| !r.is_empty())
+    {
+        return path == root || path.starts_with(&format!("{root}/"));
+    }
+    false
 }
 
 /// True when `path` belongs to agent state, OS library folders, or temp dirs and must not be inferred as a workspace.
@@ -244,12 +255,31 @@ mod tests {
     #[test]
     fn excludes_brain_tmp_and_library_paths() {
         assert!(is_internal_brain_path(
-            "/Users/alice/.gemini/antigravity/brain/conv-1/plan.md"
+            "/Users/alice/.gemini/antigravity/brain/conv-1/plan.md",
+            None,
         ));
         assert!(is_internal_brain_path(
-            "/Users/alice/.gemini/antigravity-ide/brain"
+            "/Users/alice/.gemini/antigravity-ide/brain",
+            None,
         ));
-        assert!(!is_internal_brain_path("/Users/alice/pjts/app/brain/a.rs"));
+        assert!(!is_internal_brain_path(
+            "/Users/alice/pjts/app/brain/a.rs",
+            None,
+        ));
+
+        let extra = Some("/Users/alice/Library/Application Support/orca/agy-sessions/s1/brain");
+        assert!(is_internal_brain_path(
+            "/Users/alice/Library/Application Support/orca/agy-sessions/s1/brain",
+            extra,
+        ));
+        assert!(is_internal_brain_path(
+            "/Users/alice/Library/Application Support/orca/agy-sessions/s1/brain/conv-1/scratch/note.md",
+            extra,
+        ));
+        assert!(!is_internal_brain_path(
+            "/Users/alice/Library/Application Support/orca/agy-sessions/s1/brainstorm/a.rs",
+            extra,
+        ));
 
         let mut c = CwdCandidates::default();
         c.add_write_file("/Users/alice/.gemini/antigravity/brain/conv-1/plan.md");

@@ -14,6 +14,22 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+### Added
+
+- On-request discovery of known third-party host session folders in Settings → Agents and
+  `aj doctor` (initially Orca's Antigravity sessions folder), adding selected folders without
+  changing the agent's enabled switch and protecting their parent app folders in the folder guard.
+
+### Changed
+
+- Antigravity adapter now supports per-session `--app-data-dir` layouts (`<session>/brain/...`),
+  applies the artifact guard to the parsed session's own `brain/` directory, skips `update_steps`
+  UI calls, and counts line diffs for batch `edit_file` `Edits` calls.
+- Adapters strip multi-agent host carryover preambles (such as Orca's saved chat history and
+  agent-switch context wrappers) from user prompts before truncation and storage.
+- Settings → Agents hides healthy `"N sessions found"` lines on already-added folders, showing
+  session counts before adding and status lines only when a warning or compatibility note applies.
+
 ## [0.11.0] - 2026-12-14
 
 IR 1.0.0 · Schema 16.

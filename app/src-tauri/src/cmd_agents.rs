@@ -51,6 +51,18 @@ pub struct FolderVetDto {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct DiscoveredHostFolderDto {
+    pub host: String,
+    pub agent: String,
+    pub agent_name: String,
+    pub path: String,
+    pub already_added: bool,
+    pub agent_enabled: bool,
+    pub check: FolderCheckDto,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FolderCheckDto {
     /// `ok` | `missing` | `noSessions` | `unrecognized` | `unsupported`.
     pub verdict: &'static str,
@@ -278,6 +290,27 @@ pub fn check_agent_folder(
             .suggestion
             .map(|(p, _)| p.to_string_lossy().into_owned()),
     })
+}
+
+/// Look for known third-party app folders holding a supported agent's sessions.
+#[tauri::command(async)]
+pub fn find_host_folders(
+    state: tauri::State<'_, AppState>,
+) -> CmdResult<Vec<DiscoveredHostFolderDto>> {
+    let cfg = state.load_config()?;
+    let folders = cfg.folders();
+    Ok(aj_sources::discover_host_folders(&state.data_dir, &folders)
+        .into_iter()
+        .map(|d| DiscoveredHostFolderDto {
+            host: d.host,
+            agent: d.agent.as_str().to_string(),
+            agent_name: d.agent.product_name().to_string(),
+            path: d.shown.to_string_lossy().into_owned(),
+            already_added: d.already_read,
+            agent_enabled: cfg.agent(&d.agent).enabled,
+            check: check_dto(Ok(d.check)),
+        })
+        .collect())
 }
 
 /// Ask for a session folder to add; `None` when the user cancels.

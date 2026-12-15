@@ -286,6 +286,18 @@ export const zhHans = {
     suggestBody: (folder: string, n: number) => `${folder} 里有这个 Agent 的 ${n} 个会话。`,
     addSuggested: "添加会话文件夹",
     addChosen: "添加所选文件夹",
+    hostFolders: "其他应用中的会话",
+    hostFoldersTip:
+      "一些应用或 Agent IDE 会把支持的 Agent 的会话存放在自己的目录里。查找只按只读方式检查本机已知位置，在你点击添加之前不会改动任何设置，也不会自动开启对应 Agent。",
+    hostFoldersIntro:
+      "在本机查找其他应用（如 Orca）里存放的会话目录。你确认之前不会添加任何东西。",
+    findHostFolders: "查找目录",
+    findingHostFolders: "正在查找…",
+    findHostFoldersAgain: "重新查找",
+    noHostFoldersFound: "本机没有找到已知的第三方应用会话目录。",
+    hostFolderAdded: "已添加",
+    addHostFolder: "添加",
+    hostFolderAgentOff: (agent: string) => `${agent} 当前未启用，开启上方开关后才会扫描`,
   },
 
   appIcon: {

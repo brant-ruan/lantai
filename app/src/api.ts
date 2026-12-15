@@ -15,6 +15,7 @@ import type {
   MenuAction,
   LantaiStats,
   AgentSource,
+  DiscoveredHostFolder,
   FolderVet,
   DayBoundary,
   AppIcon,
@@ -192,6 +193,7 @@ export const api = {
     invoke<AgentSource[]>("set_agent_folders", { agent, roots, includeDefault }),
   checkAgentFolder: (agent: string, path: string) =>
     invoke<FolderVet>("check_agent_folder", { agent, path }),
+  findHostFolders: () => invoke<DiscoveredHostFolder[]>("find_host_folders"),
   chooseAgentFolder: (prompt: string, start: string | null) =>
     invoke<string | null>("choose_agent_folder", { prompt, start }),
   reorderProjects: (ids: number[], placement?: [number, number | null]) =>
