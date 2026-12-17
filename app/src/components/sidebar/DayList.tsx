@@ -27,7 +27,6 @@ export function DayList(props: DayListProps) {
     const ignored = d.slices === 0 && d.ignoredSlices > 0;
     return {
       key: d.localDate,
-      notes: d.notes,
       slices: d.slices,
       reportStatus: d.reportStatus,
       ignored,

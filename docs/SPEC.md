@@ -582,14 +582,21 @@ Markdown lists. Project sections are displayed in sidebar order without changing
 - **Daily, Weekly, Monthly, Quarterly, Projects, Statistics** (Cmd+1–6), **Year in review**
   (Cmd+7, see [Year in review](#year-in-review)) and **Search** (Cmd+F).
 - **Daily:** a 42-day calendar (swipe to change month) above a date list showing weekday,
-  unassigned count, active time, and a report status dot. Days whose slices are all ignored are
-  hidden unless asked for.
+  unassigned count, active time and a report status dot.
+  Days whose slices are all ignored are hidden unless asked for.
 - **Weekly:** a calendar with one row per week, week numbers shaded by activity, and a list of
   active weeks. **Monthly:** a 4 × 3 year heat map and a month list. **Quarterly:** the same
   year heat map read by rows, one row per quarter with a Q1–Q4 label shaded by activity (clicking
   a row opens the quarter), and a list of active quarters. All three have Report and Sessions
   tabs.
-- **Period lists:** clicking a date, week, month or quarter opens it. While the list has focus
+- **Period lists:** each row shows one figure: active time for a day, active days for a week,
+  reported and active weeks for a month, reported and active months for a quarter (the rest is
+  in the tooltip). Note counts are not shown; a period with only notes still has a row. While a report is out of date its status dot becomes a small refresh arrow in
+  the same colour. Staleness is checked in the background, only for the list on screen and only
+  after its data changed (a scan, an assignment, a generated report); each kind keeps its last
+  result, so switching lists shows it at once. At most one check runs per kind, ending on the
+  latest data. Clicking a date, week, month or
+  quarter opens it. While the list has focus
   (after a click), Up and Down open the row above or below, as a click would, and scroll it into
   view; they stop at the ends. Keys typed in a text field or the report editor are never taken.
 - **Batch report operations:** select dates, weeks, months or quarters in their sidebar lists with
@@ -1810,9 +1817,10 @@ so search and copy need no conversion.
   Show compact generation and session actions only when applicable. Keep links to missing
   lower-level reports when generation depends on them.
 - The sidebar lists a period with visible activity, a saved report or written notes of its own.
-  Count top-level note trees with content, excluding blank drafts. Removing the last item drops
-  the row without navigating away. Undo restores it. Notes alone show a count without activity
-  stats or an agent status. They never create activity in a longer period.
+  Only top-level note trees with content count, excluding blank drafts. Removing the last item
+  drops the row without navigating away. Undo restores it. A period with notes alone shows its
+  row without activity stats or an agent status; rows never show note counts. Notes never
+  create activity in a longer period.
 - **Project page:** every period's project notes and annotations can be edited in place, exactly as
   in the period's report. Project-page notes sit at the top; they belong to no period, are never
   sent to a model, and are not counted or searched.

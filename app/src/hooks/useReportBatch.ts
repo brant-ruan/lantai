@@ -6,6 +6,8 @@ import { useT } from "../i18n";
 import type { BatchItem, BatchPlan, GenStage, PeriodMode, ReportBatchMode, ReportBatchRun, ReportWarning } from "../types";
 import { errorText } from "../errors";
 import { isLayered } from "../dates";
+import { staleCandidates, staleKeys } from "../components/sidebar/staleReports";
+import { useStaleReports } from "./useStaleReports";
 
 interface BatchInputs {
   reportType: PeriodMode;
@@ -41,6 +43,7 @@ function layeredCoverage(plan: BatchPlan | null) {
 export function useReportBatch(inputs: BatchInputs) {
   const { reportType, periods, revision, setErrorMsg } = inputs;
   const ts = useT().reportBatchSummary;
+  const staleReports = useStaleReports(reportType, periods, revision);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [includeFinal, setIncludeFinal] = useState(false);
@@ -115,9 +118,7 @@ export function useReportBatch(inputs: BatchInputs) {
   };
 
   const quickSelectStale = () => perform(async () => {
-    const candidates = periods
-      .filter((p) => p.slices > 0 && p.reportStatus !== null)
-      .map((p) => p.key);
+    const candidates = staleCandidates(periods);
     setSelectMode(true);
     setSummary(null);
     if (candidates.length === 0) {
@@ -125,8 +126,7 @@ export function useReportBatch(inputs: BatchInputs) {
       setSummary(ts.noReports);
       return;
     }
-    const all = await api.planBatch(reportType, candidates, true);
-    const stale = all.items.filter((item) => item.stale && item.hasInputs).map((item) => item.periodKey);
+    const stale = staleKeys(await api.planBatch(reportType, candidates, true));
     setSelectedKeys(stale);
     if (stale.length === 0) setSummary(ts.allUpToDate);
   });
@@ -241,6 +241,7 @@ export function useReportBatch(inputs: BatchInputs) {
   });
 
   return {
+    staleReports,
     selectMode,
     selectedKeys,
     includeFinal,

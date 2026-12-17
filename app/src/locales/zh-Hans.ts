@@ -98,6 +98,7 @@ export const zhHans = {
     optional: "（可选）",
     reportStatus: (status: string | null) =>
       status === "final" ? "已定稿" : status === "draft" ? "草稿" : "尚未生成 Agent 报告",
+    staleReport: (status: string): string => `${status} · 已过期：生成后素材有变化`,
     generating: (stage: "stage1" | "stage2") =>
       stage === "stage2" ? "正在撰写报告…" : "正在摘要会话…",
   },
@@ -120,13 +121,13 @@ export const zhHans = {
     thisQuarter: "本季",
     weekStatsTitle: (days: number, slices: number, minutes: number) =>
       `活跃 ${days} 天，${slices} 个切片，活跃 ${minutes} 分钟`,
-    weekStats: (days: number, time: string) => `${days}天 · ${time}`,
+    weekStats: (days: number) => `${days}天`,
     monthStatsTitle: (reported: number, weeks: number, days: number, slices: number, minutes: number) =>
       `周报 ${reported}/${weeks}，活跃 ${days} 天，${slices} 个切片，活跃 ${minutes} 分钟`,
-    monthStats: (reported: number, weeks: number, time: string) => `${reported}/${weeks}周 · ${time}`,
+    monthStats: (reported: number, weeks: number) => `${reported}/${weeks}周`,
     quarterStatsTitle: (reported: number, months: number, days: number, slices: number, minutes: number) =>
       `月报 ${reported}/${months}，活跃 ${days} 天，${slices} 个切片，活跃 ${minutes} 分钟`,
-    quarterStats: (reported: number, months: number, time: string) => `${reported}/${months}月 · ${time}`,
+    quarterStats: (reported: number, months: number) => `${reported}/${months}月`,
   },
 
   calendar: {
@@ -172,7 +173,6 @@ export const zhHans = {
     ignoredTitle: (n: number) => `${n} 个已忽略的切片`,
     ignored: (n: number) => `${n} 已忽略`,
     statsTitle: (slices: number, minutes: number) => `${slices} 个切片，活跃 ${minutes} 分钟`,
-    notesTitle: (n: number) => `${n} 条手记`,
   },
 
   granularity: {

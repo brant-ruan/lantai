@@ -3,7 +3,6 @@
 import type { ReportBatch } from "../../hooks/useReportBatch";
 import { useT } from "../../i18n";
 import type { GenStage, MonthOverview, QuarterOverview, WeekOverview } from "../../types";
-import { formatMinutes } from "../../dates";
 import { ReportList } from "./ReportList";
 
 interface ListProps {
@@ -26,7 +25,6 @@ export function WeekList({ weeks, current, selected, ...props }: ListProps & { w
   const t = useT();
   const rows = weeks.map((w) => ({
     key: w.week,
-    notes: w.notes,
     slices: w.slices,
     reportStatus: w.reportStatus,
     label: (
@@ -44,7 +42,7 @@ export function WeekList({ weeks, current, selected, ...props }: ListProps & { w
           className="day-row-stats"
           title={t.sidebar.weekStatsTitle(w.activeDays, w.slices, w.activeMinutes)}
         >
-          {t.sidebar.weekStats(w.activeDays, formatMinutes(w.activeMinutes))}
+          {t.sidebar.weekStats(w.activeDays)}
         </span>
       </>
     ),
@@ -65,7 +63,6 @@ export function MonthList({ months, current, selected, ...props }: ListProps & {
   const t = useT();
   const rows = months.map((m) => ({
     key: m.month,
-    notes: m.notes,
     slices: m.slices,
     reportStatus: m.reportStatus,
     label: (
@@ -85,7 +82,7 @@ export function MonthList({ months, current, selected, ...props }: ListProps & {
             m.reportedWeeks, m.activeWeeks, m.activeDays, m.slices, m.activeMinutes,
           )}
         >
-          {t.sidebar.monthStats(m.reportedWeeks, m.activeWeeks, formatMinutes(m.activeMinutes))}
+          {t.sidebar.monthStats(m.reportedWeeks, m.activeWeeks)}
         </span>
       </>
     ),
@@ -110,7 +107,6 @@ export function QuarterList({
     const span = `${q.months[0]} ~ ${q.months[2]}`;
     return {
       key: q.quarter,
-      notes: q.notes,
       slices: q.slices,
       reportStatus: q.reportStatus,
       label: (
@@ -130,7 +126,7 @@ export function QuarterList({
               q.reportedMonths, q.activeMonths, q.activeDays, q.slices, q.activeMinutes,
             )}
           >
-            {t.sidebar.quarterStats(q.reportedMonths, q.activeMonths, formatMinutes(q.activeMinutes))}
+            {t.sidebar.quarterStats(q.reportedMonths, q.activeMonths)}
           </span>
         </>
       ),

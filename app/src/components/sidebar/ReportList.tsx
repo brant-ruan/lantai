@@ -15,7 +15,6 @@ import { StatusDot } from "./StatusDot";
 interface ReportListRow {
   key: string;
   slices: number;
-  notes: number;
   reportStatus: "draft" | "final" | null;
   ignored?: boolean;
   label: ReactNode;
@@ -45,6 +44,14 @@ export function ReportList({
   const selected = new Set(selectedKeys);
   const lastClicked = useRef<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const { keys: stale, signature: staleSignature, check: checkStale } = batch.staleReports;
+
+  // Only the list on screen checks, shortly after its data changed. Its last result is kept,
+  // so switching lists asks for nothing new.
+  useEffect(() => {
+    const timer = window.setTimeout(() => void checkStale(), 300);
+    return () => window.clearTimeout(timer);
+  }, [staleSignature, checkStale]);
 
   useEffect(() => {
     if (!escapeCloses || !selectMode || busy) return;
@@ -177,7 +184,7 @@ export function ReportList({
         </div>
         <div className="days-list" ref={listRef} tabIndex={-1} onKeyDown={onListKeyDown}>
           {rows.length === 0 && emptyText && <div className="sidebar-note">{emptyText}</div>}
-          {rows.map(({ key, ignored, label, meta, reportStatus, slices, notes }) => {
+          {rows.map(({ key, ignored, label, meta, reportStatus, slices }) => {
             const checked = selected.has(key);
             const classes = [
               "day-row-wrap",
@@ -215,12 +222,13 @@ export function ReportList({
                 >
                   {label}
                   <span className="day-row-meta">
-                    {notes > 0 && (
-                      <span className="day-row-notes" title={t.notesTitle(notes)}>{notes}</span>
-                    )}
                     {(slices > 0 || ignored) && meta}
                     {(slices > 0 || reportStatus || generating[key]) && (
-                      <StatusDot generating={generating[key]} reportStatus={reportStatus} />
+                      <StatusDot
+                        generating={generating[key]}
+                        reportStatus={reportStatus}
+                        stale={stale.has(key)}
+                      />
                     )}
                   </span>
                 </button>

@@ -432,7 +432,8 @@ What the code does not make obvious. The design behind each is in the spec.
   (`components/human/noteDrop.ts`, kept apart from the DOM work in `hooks/useNoteDrag.ts` for
   this), assignment menus (`projectOptions.ts`), project page ranges
   (`components/project/projectRange.ts`), stepping through the sidebar lists
-  (`components/sidebar/listStep.ts`), theme families and Auto (`themes.ts`) and which generation
+  (`components/sidebar/listStep.ts`), which rows to check for and mark as out of date
+  (`components/sidebar/staleReports.ts`), theme families and Auto (`themes.ts`) and which generation
   warnings show (`components/report/generationWarnings.ts`), the year in review's layout
   (`components/year/yearLayout.ts`), how far its generation has come
   (`components/year/yearProgress.ts`) and IME key detection (`dom.ts`). Logic worth a test moves into a pure module first.

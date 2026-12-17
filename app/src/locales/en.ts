@@ -106,6 +106,7 @@ export const en = {
     optional: "(optional)",
     reportStatus: (status: string | null): string =>
       status === "final" ? "Final" : status === "draft" ? "Draft" : "No Agent report yet",
+    staleReport: (status: string): string => `${status} · out of date: its material changed since it was written`,
     generating: (stage: "stage1" | "stage2"): string =>
       stage === "stage2" ? "Writing report..." : "Summarizing sessions...",
   },
@@ -128,13 +129,13 @@ export const en = {
     thisQuarter: "This quarter",
     weekStatsTitle: (days: number, slices: number, minutes: number) =>
       `${plural(days, "active day", "active days")}, ${plural(slices, "slice", "slices")}, ${minutes} active minutes`,
-    weekStats: (days: number, time: string) => `${days}d · ${time}`,
+    weekStats: (days: number) => `${days}d`,
     monthStatsTitle: (reported: number, weeks: number, days: number, slices: number, minutes: number) =>
       `${reported}/${weeks} weekly reports, ${plural(days, "active day", "active days")}, ${plural(slices, "slice", "slices")}, ${minutes} active minutes`,
-    monthStats: (reported: number, weeks: number, time: string) => `${reported}/${weeks}w · ${time}`,
+    monthStats: (reported: number, weeks: number) => `${reported}/${weeks}w`,
     quarterStatsTitle: (reported: number, months: number, days: number, slices: number, minutes: number) =>
       `${reported}/${months} monthly reports, ${plural(days, "active day", "active days")}, ${plural(slices, "slice", "slices")}, ${minutes} active minutes`,
-    quarterStats: (reported: number, months: number, time: string) => `${reported}/${months}m · ${time}`,
+    quarterStats: (reported: number, months: number) => `${reported}/${months}m`,
   },
 
   calendar: {
@@ -191,7 +192,6 @@ export const en = {
     ignored: (n: number) => `${n} ignored`,
     statsTitle: (slices: number, minutes: number) =>
       `${plural(slices, "slice", "slices")}, ${minutes} active minutes`,
-    notesTitle: (n: number) => plural(n, "note", "notes"),
   },
 
   granularity: {

@@ -25,6 +25,9 @@ IR 1.0.0 · Schema 17.
 
 ### Added
 
+- The day, week, month and quarter lists mark reports that are out of date with a small
+  refresh arrow in place of the status dot, checked in the background after the data changes.
+
 - Session details group shared turns and repeated usage snapshots by source. Open the
   original conversation at a highlighted turn and return to the previous reading position.
 
@@ -41,6 +44,8 @@ IR 1.0.0 · Schema 17.
   agent-switch context wrappers) from user prompts before truncation and storage.
 - Settings → Agents hides healthy `"N sessions found"` lines on already-added folders, showing
   session counts before adding and status lines only when a warning or compatibility note applies.
+- The sidebar's period lists are simpler: weeks, months and quarters no longer show active
+  hours (still in the tooltip), and no list shows note counts.
 
 ### Fixed
 

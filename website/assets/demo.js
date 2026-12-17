@@ -593,8 +593,10 @@
     return mondayOf(addDays(first, (4 - weekday(first) + 7) % 7));
   }
 
-  function statusDot(status, job) {
+  // As in the app: a refresh arrow in the status colour while the report is out of date.
+  function statusDot(status, job, stale) {
     if (job) return '<span class="dm-dot generating ' + job + '" title="Generating"></span>';
+    if (status && stale) return '<svg class="dm-stale ' + status + '" viewBox="0 0 24 24" role="img" aria-label="Report: ' + status + ' · out of date"><title>Report: ' + status + ' · out of date</title><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>';
     return '<span class="dm-dot ' + (status || "none") + '" title="' + (status ? "Report: " + status : "No Agent report yet") + '"></span>';
   }
   // Both labels share one grid cell, so the badge keeps the width of the longer one when toggled.
@@ -848,17 +850,6 @@
     return '<button type="button" class="dm-row' + (active ? " active" : "") + '" data-act="' + act + '" ' + attrs + '><span class="dm-row-date">' + dateHtml + '</span><span class="dm-row-meta">' + metaHtml + "</span></button>";
   }
 
-  // Top-level notes and annotations for the selected period.
-  function noteCount(kind, key) {
-    var n = periodNotes(kind, key), c = (n.day || []).length;
-    Object.keys(n.projects || {}).forEach(function (k) {
-      var pn = n.projects[k];
-      c += (pn.top || []).length + (pn.bottom || []).length;
-      Object.keys(pn.ann || {}).forEach(function (i) { c += pn.ann[i].length; });
-    });
-    return c;
-  }
-
   function batchListHeader(kind, label) {
     var open = state.menu === "batch-list";
     var html = '<div class="dm-label-row"><span class="dm-label">' + label + '</span><div class="dm-menu-wrap">';
@@ -880,8 +871,7 @@
 
   function batchRow(kind, key, active, dateHtml, metaHtml, act, attrs) {
     var batch = state.batches[kind];
-    var nn = noteCount(kind, key);
-    var row = rowShell(active, dateHtml, (nn ? '<span class="dm-row-notes" title="' + nn + (nn === 1 ? " note" : " notes") + '">' + nn + "</span>" : "") + metaHtml, act, attrs + ' data-list-key="' + key + '"');
+    var row = rowShell(active, dateHtml, metaHtml, act, attrs + ' data-list-key="' + key + '"');
     if (!batch || batch.running) return row;
     var checked = batch.keys.indexOf(key) >= 0;
     return '<div class="dm-batch-row' + (checked ? ' selected' : '') + '"><input type="checkbox" aria-label="Select ' + key +
@@ -944,9 +934,9 @@
     for (var d = TODAY; d >= GRID_START; d = addDays(d, -1)) { var o = dayOverview(d); if (o) days.push(o); }
     var html = '<div class="dm-section dm-list-wrap">' + batchListHeader("daily", "Days") + '<div class="dm-list" data-scroll="days">';
     days.forEach(function (o) {
-      // As in the app: how many notes the person wrote, then time. (The narrow demo sidebar
-      // leaves unassigned sessions to the Sessions tab.)
-      var meta = '<span class="dm-stats" title="' + o.slices + (o.slices === 1 ? " session" : " sessions") + '">' + fmtMinutes(o.minutes) + "</span>" + statusDot(o.status, state.jobs["daily|" + o.date]);
+      // As in the app: active time, then the report status. (The narrow demo sidebar leaves
+      // unassigned sessions to the Sessions tab.)
+      var meta = '<span class="dm-stats" title="' + o.slices + (o.slices === 1 ? " session" : " sessions") + '">' + fmtMinutes(o.minutes) + "</span>" + statusDot(o.status, state.jobs["daily|" + o.date], staleness("daily", o.date));
       html += batchRow("daily", o.date, o.date === state.date, o.date.slice(5) + '<span class="dm-row-wd">' + (o.date === TODAY ? "Today" : WD_SHORT[weekday(o.date)]) + "</span>", meta, "day", 'data-date="' + o.date + '"');
     });
     return html + "</div></div>";
@@ -958,7 +948,7 @@
       var o = weekOverview(wk);
       if (!o) return;
       var sub = wk === CUR_WEEK ? "This week" : o.monday.slice(5) + " ~ " + addDays(o.monday, 6).slice(5);
-      var meta = (o.unassigned ? '<span class="dm-badge warn">' + o.unassigned + "</span>" : "") + '<span class="dm-stats">' + o.days + "d · " + fmtMinutes(o.minutes) + "</span>" + statusDot(o.status, state.jobs["weekly|" + wk]);
+      var meta = (o.unassigned ? '<span class="dm-badge warn">' + o.unassigned + "</span>" : "") + '<span class="dm-stats">' + o.days + "d</span>" + statusDot(o.status, state.jobs["weekly|" + wk], staleness("weekly", wk));
       html += batchRow("weekly", wk, wk === state.week, wk.slice(5) + '<span class="dm-row-wd">' + sub + "</span>", meta, "week", 'data-week="' + wk + '"');
     });
     return html + "</div></div>";
@@ -969,7 +959,7 @@
       var o = monthOverview(m);
       if (!o) return;
       var sub = m === CUR_MONTH ? "This month" : monthTitle(m).split(" · ")[1];
-      var meta = (o.unassigned ? '<span class="dm-badge warn">' + o.unassigned + "</span>" : "") + '<span class="dm-stats">' + o.reportedWeeks + "/" + o.activeWeeks + "w · " + fmtMinutes(o.minutes) + "</span>" + statusDot(o.status, state.jobs["monthly|" + m]);
+      var meta = (o.unassigned ? '<span class="dm-badge warn">' + o.unassigned + "</span>" : "") + '<span class="dm-stats">' + o.reportedWeeks + "/" + o.activeWeeks + "w</span>" + statusDot(o.status, state.jobs["monthly|" + m], staleness("monthly", m));
       html += batchRow("monthly", m, m === state.month, m + '<span class="dm-row-wd">' + sub + "</span>", meta, "month", 'data-month="' + m + '"');
     });
     return html + "</div></div>";
@@ -981,7 +971,7 @@
       if (!o) return;
       var ms = quarterMonths(q);
       var sub = q === CUR_QUARTER ? "This quarter" : ms[0].slice(5) + " ~ " + ms[2].slice(5);
-      var meta = (o.unassigned ? '<span class="dm-badge warn">' + o.unassigned + "</span>" : "") + '<span class="dm-stats">' + o.reportedMonths + "/" + o.activeMonths + "m · " + fmtMinutes(o.minutes) + "</span>" + statusDot(o.status, state.jobs["quarterly|" + q]);
+      var meta = (o.unassigned ? '<span class="dm-badge warn">' + o.unassigned + "</span>" : "") + '<span class="dm-stats">' + o.reportedMonths + "/" + o.activeMonths + "m</span>" + statusDot(o.status, state.jobs["quarterly|" + q], staleness("quarterly", q));
       html += batchRow("quarterly", q, q === state.quarter, q + '<span class="dm-row-wd">' + sub + "</span>", meta, "quarter", 'data-quarter="' + q + '"');
     });
     return html + "</div></div>";
