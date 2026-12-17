@@ -51,7 +51,13 @@ impl ClaudeAdapter {
     }
 }
 
+mod forks;
+
 impl SourceAdapter for ClaudeAdapter {
+    fn history_check(&self) -> Option<aj_adapter::HistoryCheck> {
+        Some(aj_adapter::HistoryCheck::MatchingOpening(forks::check))
+    }
+
     fn agent(&self) -> AgentId {
         AgentId::CLAUDE
     }

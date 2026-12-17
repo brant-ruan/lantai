@@ -379,8 +379,42 @@ folders: OpenCode reads each database on its own and fails only when none could 
   file holds records the adapter reads.
 - **Database sources** (OpenCode) keep many sessions in one file. The adapter gives each session a
   content `revision`; the core compares only that and reparses the whole session when it changes.
-- **Resumed and forked sessions** that copy history into a new file are deduplicated by
-  `source_event_id`.
+- **Resumed and forked sessions:** event IDs are unique only within a session. For adapters
+  that can verify copied history, scanning also compares candidates with matching turn openings
+  after ingestion, including unchanged files. Antigravity checks the older and newer transcripts
+  up to a common complete turn boundary. Only verified copied turns still represented in the
+  parent are removed. Keep the child session (even for a pure copy), link it to its parent and
+  reslice it atomically. Keep surviving turn indices and slice IDs, assignments, notes and saved
+  reports. Skip a repair that would discard an explicit slice choice. Never infer a project from
+  a fork alone. An ignored copy can disappear if its original is also explicitly ignored.
+  Claude Code can also rewrite the session ID but retain message UUIDs. Codex can replay
+  completed items and usage under new timestamps, or repeat just the parent's usage snapshot
+  at an explicit history boundary. Only the declaring adapter may waive timestamp equality.
+  Check stored content against the surviving ancestor, including nested forks. In the same
+  transaction, redirect saved report anchors to surviving turns and expand whole-slice citations
+  to all remaining sources. Carry generated section hashes through this change without
+  reclassifying edits. Preserve the historical input hashes so normal staleness checks apply.
+- **Shared history (schema 17):** keep each verified child turn or individual repeated usage
+  snapshot in `shared_history`, with its native opening or usage ID, redacted child IR and
+  a link to the surviving source session with the same event ID. Move links along when an
+  ancestor is itself consolidated. Only canonical events enter active turns, usage, search,
+  slices and report material. On replay, compare the complete redacted event group before
+  ingestion, including when the parent file is missing. A changed group is not suppressed.
+  Migration queues existing parent links for one verification against discovered transcripts
+  before normal ingestion. Missing source files stay pending; a parent never stored (outside the
+  backfill range) cannot hold removed copies, so its check completes with nothing to restore.
+  Like file failures, a failed history check is reported for that agent and never stops the
+  scan. Reconstructing a link for an already consolidated turn never changes its reports or
+  reassigns a project.
+  Expand a whole-slice anchor only once per set of sources. Keep ambiguous Antigravity
+  matches separate: a short identical exchange without rewritten conversation references
+  does not establish shared history. The session drawer labels shared turns and repeated
+  usage snapshots separately, across the session. Its turn list remains the day's unique work.
+  Group links by the original session and its current daily slice, resolving a usage snapshot
+  through its owning turn. Show the source title, date, time and effective project. The title
+  opens the first linked turn. Each turn link opens and highlights that turn in the drawer.
+  Back retraces source visits, preserving the reading position and unsaved note, and then
+  refreshes the page it returns to. Closing the drawer clears this history. Source navigation never changes the selected day.
 - **Backfill:** the first scan reads files modified within the last N days (default 90).
 - **Triggers:** opening the app, manual refresh, and a timer.
 - **Self-invocation:** every prompt Lantai sends starts with a fingerprint constant; scanned

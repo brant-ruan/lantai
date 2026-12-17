@@ -1,11 +1,13 @@
 // The session drawer: a slice's turns, digest, assignment and note, opened from lists and anchors.
 
 import { AssignmentPicker } from "../project/Picker";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { turnMarkdown, turnSummary } from "./turnSummary";
 import { AgentBadge } from "../AgentBadge";
 import { CopyButton } from "../CopyButton";
-import type { ProjectOption, SliceDetail, TurnDetail } from "../../types";
+import { SharedHistory } from "./SharedHistory";
+import type { DrawerPosition } from "../../hooks/useSliceDrawer";
+import type { ProjectOption, SharedSource, SliceDetail, TurnDetail } from "../../types";
 import { SplitHandle } from "../Resizable";
 import { formatDateTime, useLanguage, useT } from "../../i18n";
 import type { Messages } from "../../locales/en";
@@ -24,6 +26,10 @@ interface SliceDrawerProps {
   /** The model alias reports are generated with now (null when none is configured). */
   currentModel: string | null;
   onClose: () => void;
+  onFollow: (source: SharedSource, index: number, position: DrawerPosition) => void;
+  onBack?: () => void;
+  restore: DrawerPosition | null;
+  sourceError: boolean;
   onJumpToTurn: (turnIndex: number) => void;
   onSaveNote: (sessionId: number, note: string | null) => Promise<void>;
   onSetSliceIgnoreState: (
@@ -172,6 +178,10 @@ export function SliceDrawer({
   digesting,
   currentModel,
   onClose,
+  onFollow,
+  onBack,
+  restore,
+  sourceError,
   onJumpToTurn,
   onSaveNote,
   onSetSliceIgnoreState,
@@ -180,22 +190,31 @@ export function SliceDrawer({
 }: SliceDrawerProps) {
   const tr = useT();
   const td = tr.drawer;
-  const [noteDraft, setNoteDraft] = useState("");
+  const body = useRef<HTMLDivElement>(null);
+  const [noteDraft, setNoteDraft] = useState(restore?.noteDraft ?? detail?.slice.userNote ?? "");
+  const savedNote = useRef(detail?.slice.userNote);
   const turnRefs = useRef<Map<number, HTMLDivElement | null>>(new Map());
   const [turnView, setTurnView] = useTurnView();
 
   useEffect(() => {
-    setNoteDraft(detail?.slice.userNote ?? "");
+    if (savedNote.current !== detail?.slice.userNote) {
+      savedNote.current = detail?.slice.userNote;
+      setNoteDraft(detail?.slice.userNote ?? "");
+    }
   }, [detail?.slice.id, detail?.slice.userNote]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (restore && body.current) {
+      body.current.scrollTop = restore.scrollTop;
+      return;
+    }
     if (highlightTurn !== null && detail) {
       const el = turnRefs.current.get(highlightTurn);
       if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.scrollIntoView({ block: "start" });
       }
     }
-  }, [highlightTurn, detail]);
+  }, [highlightTurn, detail?.slice.id, restore]);
 
   const open = detail !== null || loading;
   useEffect(() => {
@@ -219,7 +238,12 @@ export function SliceDrawer({
         <SplitHandle onMouseDown={onResizeStart} label={td.resize} />
         <div className="drawer-inner">
           <div className="drawer-header">
-            <div>
+            {onBack && (
+              <button type="button" className="btn btn-secondary btn-sm drawer-back" onClick={onBack}>
+                {td.sourceBack}
+              </button>
+            )}
+            <div className="drawer-heading">
               <h3>
                 {detail
                   ? `S${detail.slice.id} · ${detail.slice.title}`
@@ -245,7 +269,14 @@ export function SliceDrawer({
           {loading || !detail ? (
             <div className="empty-state">{td.loadingDetails}</div>
           ) : (
-            <div className="drawer-body">
+            <div className="drawer-body" ref={body}>
+              <SharedHistory
+                sources={detail.sharedSources}
+                error={sourceError}
+                onFollow={(source, index) =>
+                  onFollow(source, index, { scrollTop: body.current?.scrollTop ?? 0, noteDraft })
+                }
+              />
               <div className="drawer-meta-grid">
                 {detail.detectedCwd && (
                   <div>

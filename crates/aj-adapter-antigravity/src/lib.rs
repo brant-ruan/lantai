@@ -15,6 +15,7 @@ use aj_ir::{AgentId, IrEvent};
 use anyhow::{Context, Result};
 
 mod cwd;
+mod forks;
 mod parse;
 
 use parse::{step_type, Parser, TOOL_RESULT_STEP_TYPES};
@@ -34,6 +35,10 @@ impl AntigravityAdapter {
 }
 
 impl SourceAdapter for AntigravityAdapter {
+    fn history_check(&self) -> Option<aj_adapter::HistoryCheck> {
+        Some(aj_adapter::HistoryCheck::MatchingOpening(forks::check))
+    }
+
     fn agent(&self) -> AgentId {
         AgentId::ANTIGRAVITY
     }

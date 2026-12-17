@@ -71,7 +71,42 @@ pub struct ParseOutput {
     pub skipped_lines: u64,
 }
 
+/// For formats with no explicit fork direction, decline ties and missing birth times.
+pub fn older_first<'a>(
+    a: &'a SourceFile,
+    b: &'a SourceFile,
+) -> Option<(&'a SourceFile, &'a SourceFile)> {
+    let birth = |file: &SourceFile| file.path.metadata().ok()?.created().ok();
+    match birth(a)?.cmp(&birth(b)?) {
+        std::cmp::Ordering::Less => Some((a, b)),
+        std::cmp::Ordering::Greater => Some((b, a)),
+        std::cmp::Ordering::Equal => None,
+    }
+}
+
+/// Verify candidate files, returning which one is the child and its copied turn openings.
+#[derive(Default, Debug)]
+pub struct CopiedHistory {
+    pub child: String,
+    pub openings: Vec<String>,
+    pub repeated_usage: Option<String>,
+    pub rewritten_times: bool,
+}
+
+type VerifyHistory = fn(&SourceFile, &SourceFile) -> Option<CopiedHistory>;
+
+pub enum HistoryCheck {
+    MatchingOpening(VerifyHistory),
+    /// Arguments are the declared parent followed by the child.
+    DeclaredParent(VerifyHistory),
+}
+
 pub trait SourceAdapter {
+    /// Only adapters that recognize forked transcripts need candidate matching.
+    fn history_check(&self) -> Option<HistoryCheck> {
+        None
+    }
+
     fn agent(&self) -> AgentId;
 
     /// Discover all source files.

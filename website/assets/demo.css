@@ -637,6 +637,8 @@ button.dm-status:hover { background: var(--dm-alt); }
 .dm-drawer-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
 .dm-drawer-body h5 { margin: 4px 0 0; font-size: 13px; }
 .dm-meta { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.dm-source-title { padding: 3px 0; color: var(--dm-accent); text-align: left; font-weight: 600; }
+.dm-source-title:hover { text-decoration: underline; }
 .dm-meta span { color: var(--dm-muted); font-weight: 600; }
 .dm-digest { background: var(--dm-alt); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
 .dm-digest h5 { margin: 0; }

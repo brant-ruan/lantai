@@ -101,7 +101,9 @@ fn migrate_recover_retry_and_append() {
         .zip(&fresh)
         .all(|(a, b)| a.0 != b.0 && a.1 != b.1));
     conn.execute_batch(
-        "ALTER TABLE logical_projects DROP COLUMN category_id;
+        "DROP TRIGGER active_turn_supersedes_copy; DROP TRIGGER active_usage_supersedes_copy; DROP TABLE shared_history;
+         DROP TABLE pending_history;
+         ALTER TABLE logical_projects DROP COLUMN category_id;
          ALTER TABLE logical_projects DROP COLUMN icon;
          DROP TABLE project_categories;
          ALTER TABLE source_files DROP COLUMN followup_revision;

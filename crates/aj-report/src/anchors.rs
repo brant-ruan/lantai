@@ -181,9 +181,68 @@ pub fn months_as_references(text: &str, label: impl Fn(&str, i64) -> String) -> 
     out
 }
 
+/// Retarget canonical citations without normalizing any surrounding user text.
+pub(crate) fn redirect(
+    markdown: &str,
+    turns: &aj_core::scan::Redirects,
+    slices: &std::collections::BTreeMap<i64, Vec<i64>>,
+) -> String {
+    // Expand adjacent slice references as one set. A surviving partial slice
+    // can itself be a target, so replacing it independently grows the list on replay.
+    static GROUP: OnceLock<Regex> = OnceLock::new();
+    let re = GROUP.get_or_init(|| Regex::new(r"(?:\[#S[0-9]+\])+|\[#S[0-9]+\.T[0-9]+\]").unwrap());
+    re.replace_all(markdown, |caps: &regex::Captures| {
+        let raw = &caps[0];
+        let refs = references(raw);
+        if let [(s, Some(t))] = refs.as_slice() {
+            return turns
+                .get(&(*s, *t))
+                .map(|(a, b)| format!("[#S{a}.T{b}]"))
+                .unwrap_or_else(|| raw.to_string());
+        }
+        if !refs.iter().any(|(id, _)| slices.contains_key(id))
+            || refs.len() != raw.matches("[#S").count()
+        {
+            return raw.to_string();
+        }
+        let mut expanded = BTreeSet::new();
+        let mut emitted = BTreeSet::new();
+        let mut out = String::new();
+        let mut stack: Vec<_> = refs.into_iter().rev().map(|(id, _)| (id, false)).collect();
+        while let Some((id, terminal)) = stack.pop() {
+            if let Some(ids) = slices.get(&id).filter(|_| !terminal) {
+                if expanded.insert(id) {
+                    stack.extend(ids.iter().rev().map(|&dst| (dst, dst == id)));
+                }
+            } else if emitted.insert(id) {
+                out.push_str(&format!("[#S{id}]"));
+            }
+        }
+        if out.is_empty() {
+            raw.to_string()
+        } else {
+            out
+        }
+    })
+    .into_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repeated_expansion_of_partial_and_nested_slices_is_stable() {
+        let turns = [((4, 0), (1, 0))].into();
+        let slices = [(4, vec![3, 4]), (3, vec![1, 2, 3])].into();
+        let text = "Intro [#S4][#S3] and [#S4.T0] [#S4.T8] [#S9][#S9]";
+        let once = redirect(text, &turns, &slices);
+        assert_eq!(
+            once,
+            "Intro [#S1][#S2][#S3][#S4] and [#S1.T0] [#S4.T8] [#S9][#S9]"
+        );
+        assert_eq!(redirect(&once, &turns, &slices), once);
+    }
 
     #[test]
     fn month_anchors_parse_leniently_and_render_canonically() {

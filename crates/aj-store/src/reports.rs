@@ -87,6 +87,33 @@ pub struct BatchStatusResult {
 }
 
 impl Store {
+    /// Run in the fork transaction. Read before writing so carried section hashes in
+    /// edited versions can be matched against their generated baselines.
+    pub fn citation_sources(&self) -> Result<Vec<(i64, String, Option<String>)>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id,markdown_content,input_manifest_json FROM report_versions")?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn redirect_citations(
+        &self,
+        id: i64,
+        markdown: &str,
+        manifest: Option<&str>,
+    ) -> Result<()> {
+        anyhow::ensure!(
+            !self.conn.is_autocommit(),
+            "citation repair requires a transaction"
+        );
+        self.conn.execute(
+            "UPDATE report_versions SET markdown_content=?2,input_manifest_json=?3 WHERE id=?1",
+            params![id, markdown, manifest],
+        )?;
+        Ok(())
+    }
+
     /// Global reports remain browsable when their source activity disappears.
     pub fn report_statuses(&self, kind: &str) -> Result<Vec<(String, ReportStatus)>> {
         let mut stmt = self.conn.prepare(

@@ -66,7 +66,13 @@ impl CodexAdapter {
     }
 }
 
+mod forks;
+
 impl SourceAdapter for CodexAdapter {
+    fn history_check(&self) -> Option<aj_adapter::HistoryCheck> {
+        Some(aj_adapter::HistoryCheck::DeclaredParent(forks::check))
+    }
+
     fn agent(&self) -> AgentId {
         AgentId::CODEX
     }
@@ -438,6 +444,14 @@ impl<'a> Parser<'a> {
     }
 }
 
+fn usage_id(info: &Value) -> Option<String> {
+    let total = info
+        .get("total_token_usage")?
+        .get("total_tokens")?
+        .as_u64()?;
+    Some(format!("usage:{total}"))
+}
+
 /// `token_count` carries the usage of the latest model call (`last_token_usage`) and a running
 /// total. The same snapshot can repeat, so the running total is the dedup key.
 fn token_count(
@@ -456,11 +470,7 @@ fn token_count(
             .unwrap_or(0)
     };
     let last = info.get("last_token_usage");
-    let Some(total) = info
-        .get("total_token_usage")
-        .and_then(|t| t.get("total_tokens"))
-        .and_then(Value::as_u64)
-    else {
+    let Some(source_event_id) = usage_id(info) else {
         out.skipped_lines += 1;
         return;
     };
@@ -478,7 +488,7 @@ fn token_count(
         return;
     }
     out.events.push(IrEvent::TokenUsage {
-        source_event_id: format!("usage:{total}"),
+        source_event_id,
         timestamp,
         model,
         usage,

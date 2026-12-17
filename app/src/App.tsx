@@ -895,6 +895,11 @@ export function App() {
         </main>
 
         <SliceDrawer
+          key={drawer.sliceId}
+          onFollow={drawer.follow}
+          onBack={drawer.back}
+          restore={drawer.restore}
+          sourceError={drawer.sourceError}
           width={drawerSize.value}
           onResizeStart={drawerSize.startDrag(
             (ev, startVal, startX) => startVal + (startX - ev.clientX),
@@ -918,7 +923,7 @@ export function App() {
             null
           }
           onClose={drawer.close}
-          onJumpToTurn={drawer.setHighlightTurn}
+          onJumpToTurn={drawer.jumpToTurn}
           onSaveNote={(sessionId, note) => mutate(() => api.setSessionNote(sessionId, note), true)}
           onSetSliceIgnoreState={(sliceId, state) =>
             mutate(() => api.setSliceIgnoreState(sliceId, state), true)

@@ -1,5 +1,10 @@
 //! Incremental scan: discover source files, parse from the cursor, ingest, reslice, assign projects.
 
+mod forks;
+mod shared;
+pub use forks::{reconcile_forks, RedirectReports, Redirects};
+pub use shared::backfill_shared_history;
+
 use aj_adapter::{ParseOutput, SourceAdapter, SourceFile};
 use aj_ir::{AgentId, IrEvent};
 use aj_store::{CursorRow, IngestStats, Recovery, SessionRow, Store};
@@ -45,6 +50,7 @@ pub fn scan<Tz: TimeZone>(
     cfg: &Config,
     tz: &Tz,
     opts: &ScanOptions,
+    redirect: RedirectReports,
 ) -> Result<ScanReport> {
     let mut report = ScanReport::default();
     let cutoff = opts.since_days.map(|d| Utc::now().timestamp() - d * 86_400);
@@ -60,6 +66,11 @@ pub fn scan<Tz: TimeZone>(
                 continue;
             }
         };
+        // History checks, like files, fail for one agent without stopping the scan.
+        let product = adapter.agent().product_name().to_owned();
+        if let Err(e) = backfill_shared_history(store, *adapter, &files) {
+            report.failures.push(format!("{product}: {e:#}"));
+        }
         let revision = i64::from(adapter.followup_revision());
         if revision > 0 {
             let available: std::collections::HashSet<_> =
@@ -70,10 +81,10 @@ pub fn scan<Tz: TimeZone>(
                 .filter(|id| !available.contains(id))
                 .count() as u64;
         }
-        for file in files {
+        for file in &files {
             report.files_seen += 1;
             // One failing file does not affect the others.
-            let mut attempt = || scan_file(store, *adapter, &file, cfg, tz, cutoff, &mut report);
+            let mut attempt = || scan_file(store, *adapter, file, cfg, tz, cutoff, &mut report);
             let result = attempt().or_else(|e| {
                 if e.is::<CursorChanged>() {
                     attempt()
@@ -87,6 +98,9 @@ pub fn scan<Tz: TimeZone>(
                     .failures
                     .push(format!("{}: {e:#}", file.path.display()));
             }
+        }
+        if let Err(e) = reconcile_forks(store, *adapter, &files, cfg, tz, redirect) {
+            report.failures.push(format!("{product}: {e:#}"));
         }
     }
     // Rules are evaluated once at the end: new sessions need it, and directories or rules of old sessions may have changed too.
@@ -127,8 +141,16 @@ fn scan_file<Tz: TimeZone>(
     else {
         return Ok(());
     };
+    let from_offset = if from_offset > 0
+        && adapter.history_check().is_some()
+        && store.only_shared_turns(&agent, &file.source_session_id)?
+    {
+        0
+    } else {
+        from_offset
+    };
     let reset = cursor.is_some() && from_offset == 0;
-    let history = if replay && from_offset > 0 {
+    let mut history = if replay && from_offset > 0 {
         Some(read_history(adapter, file, from_offset)?)
     } else {
         None
@@ -147,15 +169,18 @@ fn scan_file<Tz: TimeZone>(
         followup_revision: revision,
     };
     let errors = parsed.error_count + history.as_ref().map_or(0, |prefix| prefix.error_count);
-    let last_error = parsed
-        .last_error
-        .as_deref()
-        .or_else(|| history.as_ref()?.last_error.as_deref());
     let (stats, recovery, partial) = store.atomic(|store| {
         anyhow::ensure!(
             store.cursor(&agent, &file.source_session_id)? == cursor,
             CursorChanged
         );
+        if adapter.history_check().is_some() {
+            let saved = store.shared_events(&agent, &file.source_session_id)?;
+            shared::filter(&mut parsed.events, &saved);
+            if let Some(prefix) = &mut history {
+                shared::filter(&mut prefix.events, &saved);
+            }
+        }
         let (stats, recovery) = merge_events(
             store,
             &agent,
@@ -181,6 +206,10 @@ fn scan_file<Tz: TimeZone>(
         if partial {
             current.followup_revision = -revision;
         }
+        let last_error = parsed
+            .last_error
+            .as_deref()
+            .or_else(|| history.as_ref()?.last_error.as_deref());
         store.save_cursor(
             &agent,
             &file.source_session_id,
@@ -432,6 +461,7 @@ mod tests {
                 &Config::default(),
                 &Utc,
                 &ScanOptions::default(),
+                |_, _| unreachable!(),
             )
             .unwrap()
         };
@@ -468,6 +498,7 @@ mod tests {
                 &Config::default(),
                 &Utc,
                 &ScanOptions::default(),
+                |_, _| unreachable!(),
             )
             .unwrap()
         };

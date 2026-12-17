@@ -112,6 +112,9 @@
         var proj = projByKey[key];
         s.kind = key;
         s.num = num;
+        if (code === "B5") s.sharedSource = slices.find(function (item) {
+          return item.kind === "B" && item.num === 2;
+        });
         s.item = DATA.items[key][num];
         s.title = s.item.s;
         s.agent = proj.agents[num % proj.agents.length];
@@ -1323,9 +1326,18 @@
     if (!s) return "";
     var p = projById(s.projectId);
     var turns = turnsOf(s);
-    var html = '<div class="dm-backdrop" data-act="close-drawer"></div><aside class="dm-drawer" aria-label="Session details"><div class="dm-drawer-head"><div><h4>S' + s.id + " · " + esc(s.title) + '</h4><div class="dm-muted">' + agentBadge(s.agent) + " " + s.date + " · " + hhmm(s.start) + "-" + hhmm(s.end) + " · " + s.turns + ' turns</div></div><button type="button" class="dm-btn dm-btn-ghost dm-btn-sm" data-act="close-drawer">Close</button></div>';
+    var html = '<div class="dm-backdrop" data-act="close-drawer"></div><aside class="dm-drawer" aria-label="Session details"><div class="dm-drawer-head">' + (d.previous ? '<button type="button" class="dm-btn dm-btn-sm" data-act="source-back">← Back</button>' : "") + '<div><h4>S' + s.id + " · " + esc(s.title) + '</h4><div class="dm-muted">' + agentBadge(s.agent) + " " + s.date + " · " + hhmm(s.start) + "-" + hhmm(s.end) + " · " + s.turns + ' turns</div></div><button type="button" class="dm-btn dm-btn-ghost dm-btn-sm" data-act="close-drawer">Close</button></div>';
     html += '<div class="dm-drawer-body" data-scroll="drawer">';
-    html += '<div class="dm-meta"><div><span>Directory:</span> <code>' + esc(s.dir) + "</code></div>" + (s.branch ? "<div><span>Branch:</span> <code>" + esc(s.branch) + "</code></div>" : "") + "<div><span>Project:</span> " + (p ? esc(p.name) : "Unassigned") + "</div></div>";
+    html += '<div class="dm-meta">';
+    if (s.sharedSource) {
+      var source = s.sharedSource;
+      var project = projById(source.projectId);
+      var link = ' type="button" data-act="source-turn" data-slice="' + source.id + '" data-turn="';
+      html += "<div><strong>Shared history</strong><br>S" + source.id + " · " + source.date + " " + hhmm(source.start) + (project ? " · " + esc(project.name) : "") +
+        '<br><button class="dm-source-title"' + link + '1">' + esc(source.title) + ' ↗</button><br><span>2 turns in this session already counted at the source</span>' +
+        [1, 2].map(function (n) { return '<button class="dm-anchor"' + link + n + '">T' + n + "</button>"; }).join("") + "</div>";
+    }
+    html += '<div><span>Directory:</span> <code>' + esc(s.dir) + "</code></div>" + (s.branch ? "<div><span>Branch:</span> <code>" + esc(s.branch) + "</code></div>" : "") + "<div><span>Project:</span> " + (p ? esc(p.name) : "Unassigned") + "</div></div>";
     // Like the app's drawer: the main point as a finding, the details as changes, then the outcome.
     var point = function (text, turn) { return "<li>" + esc(text) + ' <button type="button" class="dm-anchor" data-act="turn" data-turn="' + turn + '">T' + turn + "</button></li>"; };
     html += '<div class="dm-digest"><h5>Slice digest</h5><div class="dm-muted">Written by opus · written ' + s.date + " " + hhmm(s.end + 12) + '</div><div><strong>Goal:</strong> ' + esc(s.item.s) + "</div>";
@@ -1622,6 +1634,17 @@
         state.drawer = { slice: s.id, turn: s.k };
         render();
         scrollDrawerToTurn();
+        return;
+      case "source-turn":
+        state.drawer.scrollTop = root.querySelector(".dm-drawer-body").scrollTop;
+        state.drawer = { previous: state.drawer, slice: Number(el.dataset.slice), turn: Number(el.dataset.turn) };
+        render();
+        scrollDrawerToTurn();
+        return;
+      case "source-back":
+        state.drawer = state.drawer.previous;
+        render();
+        root.querySelector(".dm-drawer-body").scrollTop = state.drawer.scrollTop;
         return;
       case "turn":
         state.drawer.turn = parseInt(el.getAttribute("data-turn"), 10);

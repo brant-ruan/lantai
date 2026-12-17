@@ -1,0 +1,2 @@
+{"parentUuid":null,"type":"user","sessionId":"root","uuid":"request-a","timestamp":"2026-04-02T09:00:00Z","message":{"role":"user","content":"Draft a plan"}}
+{"parentUuid":"request-a","type":"assistant","sessionId":"root","uuid":"answer-a","timestamp":"2026-04-02T09:00:05Z","message":{"role":"assistant","id":"msg-a","content":[{"type":"text","text":"Drafted"}],"usage":{"input_tokens":20,"output_tokens":5}}}

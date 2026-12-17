@@ -30,6 +30,7 @@ pub mod prompts;
 pub mod quarterly;
 pub mod report_io;
 pub mod rollup;
+pub mod scan;
 pub mod search;
 pub mod self_stats;
 pub mod sidebar;

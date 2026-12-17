@@ -239,6 +239,18 @@ What the code does not make obvious. The design behind each is in the spec.
   (`discover_host_folders`, called on request only from Settings → Agents and `aj doctor`) and feeds
   those paths into `Guard`'s protected set. Adding a folder goes through
   `aj_sources::vet_folder` first.
+- **Copied history:** `aj-core/src/scan/forks.rs` reconciles stored turns after scanning.
+  Compare only discovered transcripts through the adapter. Keep surviving turn indices stable
+  for report references and never reset cursors to remove copies. Shells use
+  `aj_report::scan` to redirect citations and generated section hashes in the repair transaction.
+  Codex can replay a parent's payloads at entirely different timestamps. Schema 17 stores
+  verified copies in `shared_history`. Keep their redacted event groups out of active ingestion
+  only on an exact replay with a surviving original. Backfill pending parent links through
+  discovered sources before ordinary scanning (a parent never stored completes the check;
+  backfill and reconcile errors go to `ScanReport::failures`, never abort the scan), without
+  changing cursors or old citations.
+  Resolve drawer links through `Store::shared_sources` at read time. A turn's current daily
+  slice can change after reslicing, and a usage snapshot points to its owning turn.
 - **Follow-ups:** a delivered `IrEvent::UserMessage` belongs to its current turn. Keep its
   source order even if its timestamp is earlier than a preceding tool. Historical replay uses
   `source_files.followup_revision` (negative for partial coverage), existing opening IDs and

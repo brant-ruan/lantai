@@ -13,7 +13,7 @@ use std::fmt;
 use anyhow::{bail, Result};
 use rusqlite::Connection;
 
-pub const SCHEMA_VERSION: i64 = 16;
+pub const SCHEMA_VERSION: i64 = 17;
 
 /// Human journal entries: day notes, project notes and annotations on generated report points
 /// (see `aj_store::human`), as the full schema creates them.
@@ -267,7 +267,8 @@ CREATE TABLE report_versions (
 );
 "#,
     human_nodes_sql!(),
-    include_str!("categories.sql")
+    include_str!("categories.sql"),
+    include_str!("shared_history.sql")
 );
 
 /// Language of everything written before reports had a language setting.
@@ -447,6 +448,14 @@ const MIGRATIONS: &[Migration] = &[
     Migration {
         from: 15,
         sql: include_str!("categories.sql"),
+    },
+    Migration {
+        from: 16,
+        sql: concat!(
+            include_str!("shared_history.sql"),
+            "INSERT INTO pending_history(session_id) SELECT id FROM sessions
+           WHERE parent_session_id IS NOT NULL AND agent IN ('claude','codex','antigravity');"
+        ),
     },
 ];
 

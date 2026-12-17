@@ -8,12 +8,13 @@ use std::collections::HashMap;
 use aj_adapter::SourceAdapter;
 use aj_core::dehydrate::dehydrate_slice;
 use aj_core::project::uncovered_path;
-use aj_core::scan::{scan, ScanOptions};
+use aj_core::scan::ScanOptions;
 use aj_core::slice::local_date;
 use aj_report::lang::Language;
 use aj_report::material;
 use aj_report::period::{Month, Quarter, Week};
 use aj_report::prompt_library::{self, KIND_DAILY, KIND_MONTHLY, KIND_QUARTERLY, KIND_WEEKLY};
+use aj_report::scan::scan;
 use aj_report::StoredDigest;
 use aj_store::{IgnoreState, SessionRow, SliceRow, Store, TurnItem};
 use anyhow::Context;
@@ -185,6 +186,19 @@ pub struct TurnDetailDto {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct SharedSourceDto {
+    pub session_id: i64,
+    pub slice_id: i64,
+    pub title: Option<String>,
+    pub date: String,
+    pub start: String,
+    pub project_name: Option<String>,
+    pub turns: Vec<i64>,
+    pub snapshots: Vec<i64>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SliceDetailDto {
     pub slice: SliceCardDto,
     pub detected_cwd: Option<String>,
@@ -202,6 +216,7 @@ pub struct SliceDetailDto {
     /// Whether the next report writes `digest` again even with the model that wrote it (the
     /// record or the digest prompt changed since).
     pub digest_outdated: bool,
+    pub shared_sources: Vec<SharedSourceDto>,
     pub turns: Vec<TurnDetailDto>,
 }
 
@@ -833,7 +848,28 @@ pub fn slice_detail(state: tauri::State<'_, AppState>, slice_id: i64) -> CmdResu
         });
     }
 
+    let shared_sources = store
+        .shared_sources(session.id)?
+        .into_iter()
+        .map(|source| SharedSourceDto {
+            session_id: source.session_id,
+            slice_id: source.slice_id,
+            title: source.title,
+            date: source.date,
+            start: source
+                .start
+                .with_timezone(&Local)
+                .format("%H:%M")
+                .to_string(),
+            project_name: source
+                .project_id
+                .and_then(|id| project_names.get(&id).cloned()),
+            turns: source.turns,
+            snapshots: source.snapshots,
+        })
+        .collect();
     Ok(SliceDetailDto {
+        shared_sources,
         slice: card,
         detected_cwd: session.detected_cwd,
         git_root: session.git_root,

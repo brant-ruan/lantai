@@ -1,0 +1,4 @@
+{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2025-05-03T23:50:00Z","content":"Draft a plan"}
+{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2025-05-03T23:51:00Z","content":"Saved in 11111111-1111-1111-1111-111111111111","input_tokens":20,"output_tokens":15}
+{"step_index":2,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2025-05-04T00:01:00Z","content":"Revise the plan"}
+{"step_index":3,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2025-05-04T00:02:00Z","content":"Revised","input_tokens":40,"output_tokens":5}

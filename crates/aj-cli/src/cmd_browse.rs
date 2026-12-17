@@ -5,8 +5,9 @@ use std::collections::BTreeMap;
 
 use aj_adapter::{CompatReason, Compatibility, SourceAdapter};
 use aj_core::dehydrate::dehydrate_slice;
-use aj_core::scan::{scan, ScanOptions};
+use aj_core::scan::ScanOptions;
 use aj_report::material::UNASSIGNED;
+use aj_report::scan::scan;
 use aj_report::StoredDigest;
 use aj_sources::{FolderVerdict, Refusal, RootOrigin, Skip};
 use aj_store::{SessionRow, SliceRow, TurnItem};

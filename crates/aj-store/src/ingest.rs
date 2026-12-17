@@ -298,6 +298,15 @@ fn opening(tx: &Connection, session_id: i64, source_event_id: &str) -> Result<Op
         .optional()?)
 }
 
+pub(super) fn fallback_title(user_prompt: &str) -> String {
+    let first_line = user_prompt
+        .lines()
+        .find(|l| !l.trim().is_empty())
+        .unwrap_or("")
+        .trim();
+    first_line.chars().take(60).collect()
+}
+
 fn insert_turn(
     tx: &Connection,
     session_id: i64,
@@ -320,12 +329,7 @@ fn insert_turn(
     if inserted > 0 {
         stats.new_turns += 1;
         // Without an explicit title, use the beginning of the first input.
-        let first_line = user_prompt
-            .lines()
-            .find(|l| !l.trim().is_empty())
-            .unwrap_or("")
-            .trim();
-        let fallback: String = first_line.chars().take(60).collect();
+        let fallback = fallback_title(user_prompt);
         tx.execute(
             "UPDATE sessions SET fallback_title = COALESCE(fallback_title, NULLIF(?2, '')) WHERE id = ?1",
             params![session_id, fallback],

@@ -255,7 +255,19 @@ export interface TurnDetail {
   entries: TurnEntry[];
 }
 
+export interface SharedSource {
+  sessionId: number;
+  sliceId: number;
+  title: string | null;
+  date: string;
+  start: string;
+  projectName: string | null;
+  turns: number[];
+  snapshots: number[];
+}
+
 export interface SliceDetail {
+  sharedSources: SharedSource[];
   slice: SliceCard;
   detectedCwd: string | null;
   gitRoot: string | null;

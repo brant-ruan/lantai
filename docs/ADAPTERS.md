@@ -109,6 +109,9 @@ Details:
 - **Skipping without parsing:** lines starting with `{"type":"` are side records (only
   `custom-title` is useful; the known ones are skipped, unseen ones are counted as unknown);
   message records start with `{"parentUuid":`.
+- **Rewritten forks:** some copies change `sessionId` on every message. For matching opening
+  UUIDs and times, compare complete parsed turns including responses and usage. Distinct
+  creation times identify the older source.
 - **Forked sessions are common** (about two thirds of files in one sample). A forked file starts
   with history copied from the original session, and those records keep the original
   `sessionId` and `uuid`. The adapter skips records whose `sessionId` differs from the file name
@@ -160,9 +163,11 @@ Details:
   `send_user_message_async_question`, …). A message queued until the run ends gets its own
   run (`queue`), so it opens a turn. Only `turn_id` is used; `thread_id` always equals the
   session. A `task_started` before the previous run closed starts a new run.
-- **Forks and segments:** cumulative counters include the parent thread, but per-call deltas are
-  stored, so a fork counts only the calls in its own file. Stored totals match each file's final
-  cumulative count.
+- **Forks and segments:** a declared fork without `history_base` can replay completed items
+  and token snapshots with rewritten timestamps. Match the ordered item and usage payloads
+  with the named parent through a complete turn boundary. With `history_base`, check the first
+  usage snapshot against the last one before the parent's exclusive ordinal. A repeated
+  snapshot costs no tokens. Never drop a turn just because counters match.
 - Codex's own worktrees (`~/.codex/worktrees/<id>/<repo>`) are not mapped back to the main
   repository yet; path and remote rules handle them like any folder.
 
@@ -196,6 +201,12 @@ Details:
   `run_command.Cwd`, then read/write tool paths (excluding `brain/`, `/tmp`, `/Library/` and other
   system or internal folders), then `Active Document` in `ADDITIONAL_METADATA`: the deepest
   common ancestor covering 80% of paths, rejecting shallow ones such as `/Users/<name>`.
+- **Forks:** a new conversation can copy earlier steps and rewrite references to its own
+  conversation UUID. Compare complete records in order, normalizing only the respective
+  conversation IDs. Require distinct file creation times, matching user input and assistant
+  activity, and divergence at explicit user turns (or a complete copy ending at a turn
+  boundary). Require a rewritten self UUID, or a substantial trace with multiple completed
+  responses and tool results. Leave short ambiguous, partial and mid-turn matches alone.
 - **Two roots:** conversations are deduplicated by `<convId>`, keeping the newest file and
   preferring the full transcript on equal times.
 - **Prefiltering and resuming:** only the first 512 bytes of lines starting with
