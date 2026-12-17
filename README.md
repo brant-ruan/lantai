@@ -168,6 +168,8 @@ Lantai reads the sessions of these agents:
 
 - **Turning agents on.** Claude Code is on by default. Turn the others on in **Settings → Agents**, which shows whether each agent was found on your machine and whether its data is in a version Lantai reads.
 - **Sessions somewhere else** (a moved home folder, a synced drive, `CLAUDE_CONFIG_DIR` or `CODEX_HOME`): add the folder in the same place. Lantai checks it with that agent's reader first, asks before adding a folder that doesn't look like the agent's sessions, and refuses folders that keep credentials next to sessions, such as your home folder or `~/.dsh`. Added folders are read along with the defaults unless you turn the defaults off.
+- **Sessions kept by other apps.** Some apps keep an agent's sessions in a folder of their own; Orca, for example, keeps Antigravity's. Under **Sessions in other apps** in the same place, **Find folders** looks for the ones Lantai knows, checks each with the agent's reader and adds only the ones you choose.
+- **Forked sessions are counted once.** When a new session copies earlier turns from another, Lantai counts that work once, under the original session. The new session's details show where the shared turns came from and open the original turn.
 - **Read only.** Lantai never changes these folders. OpenCode keeps its sessions in a database, so Lantai copies it into its own cache and reads the copy.
 
 ## Models for writing reports

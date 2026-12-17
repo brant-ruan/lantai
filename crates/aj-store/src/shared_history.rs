@@ -83,9 +83,10 @@ impl Store {
     }
 
     pub fn pending_history(&self, agent: &AgentId) -> Result<Vec<(String, String)>> {
-        let mut stmt=self.conn.prepare(
+        let mut stmt = self.conn.prepare(
             "SELECT s.parent_session_id,s.source_session_id FROM pending_history h
-             JOIN sessions s ON s.id=h.session_id WHERE s.agent=?1 AND s.parent_session_id IS NOT NULL",
+             JOIN sessions s ON s.id=h.session_id
+             WHERE s.agent=?1 AND s.parent_session_id IS NOT NULL",
         )?;
         let rows = stmt.query_map([agent.as_str()], |r| Ok((r.get(0)?, r.get(1)?)))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -94,7 +95,7 @@ impl Store {
     pub fn finish_history_check(&self, agent: &AgentId, child: &str) -> Result<()> {
         self.conn.execute(
             "DELETE FROM pending_history WHERE session_id=(
-           SELECT id FROM sessions WHERE agent=?1 AND source_session_id=?2)",
+               SELECT id FROM sessions WHERE agent=?1 AND source_session_id=?2)",
             params![agent.as_str(), child],
         )?;
         Ok(())
@@ -127,7 +128,8 @@ impl Store {
         self.conn.execute(
             "INSERT OR REPLACE INTO shared_history(session_id,source_event_id,original_turn_id,events_json)
              SELECT ?1,source_event_id,id,?3 FROM turns WHERE id=?2 AND session_id<>?1",
-            params![child,original,serde_json::to_string(events)?])?;
+            params![child, original, serde_json::to_string(events)?],
+        )?;
         Ok(())
     }
 
@@ -135,7 +137,8 @@ impl Store {
         self.conn.execute(
             "INSERT OR REPLACE INTO shared_history(session_id,source_event_id,original_usage_id,events_json)
              SELECT ?1,source_event_id,id,?3 FROM token_usage WHERE id=?2 AND session_id<>?1",
-            params![child,original,serde_json::to_string(event)?])?;
+            params![child, original, serde_json::to_string(event)?],
+        )?;
         Ok(())
     }
 
@@ -147,10 +150,11 @@ impl Store {
         )?;
         self.conn.execute(
             "UPDATE shared_history SET original_usage_id=(
-               SELECT dst.id FROM token_usage src JOIN token_usage dst ON dst.source_event_id=src.source_event_id
+               SELECT dst.id FROM token_usage src
+               JOIN token_usage dst ON dst.source_event_id=src.source_event_id
                WHERE src.id=original_usage_id AND dst.turn_id=?2)
              WHERE original_usage_id IN (SELECT id FROM token_usage WHERE turn_id=?1)",
-            params![old,new],
+            params![old, new],
         )?;
         Ok(())
     }
@@ -180,11 +184,14 @@ impl Store {
             return Ok(0);
         };
         let mut count = 0;
-        let mut stmt=self.conn.prepare(&format!("{} SELECT t.id FROM turns t
-            WHERE t.session_id IN (SELECT id FROM lineage) AND t.session_id<>?1 AND t.source_event_id=?3
-              AND t.user_prompt=?4 AND (?5 OR t.started_at=?6)
-              AND NOT EXISTS (SELECT 1 FROM turns WHERE session_id=?1 AND source_event_id=?3)
-            ORDER BY t.session_id=?2 DESC LIMIT 1",crate::forks::LINEAGE))?;
+        let mut stmt = self.conn.prepare(&format!(
+            "{} SELECT t.id FROM turns t
+             WHERE t.session_id IN (SELECT id FROM lineage) AND t.session_id<>?1
+               AND t.source_event_id=?3 AND t.user_prompt=?4 AND (?5 OR t.started_at=?6)
+               AND NOT EXISTS (SELECT 1 FROM turns WHERE session_id=?1 AND source_event_id=?3)
+             ORDER BY t.session_id=?2 DESC LIMIT 1",
+            crate::forks::LINEAGE
+        ))?;
         for (key, group) in &events.turns {
             let Some(IrEvent::TurnStart {
                 user_prompt,
@@ -216,16 +223,27 @@ impl Store {
             let IrEvent::TokenUsage { usage, model, .. } = event else {
                 continue;
             };
-            let target=self.conn.query_row(
-                "SELECT id FROM token_usage WHERE session_id=?2 AND source_event_id=?3 AND model IS ?4
-                 AND input_tokens=?5 AND output_tokens=?6 AND cache_read_tokens=?7 AND cache_write_tokens=?8
-                 AND NOT EXISTS(SELECT 1 FROM token_usage WHERE session_id=?1 AND source_event_id=?3)",
-                params![
-                    cid,pid,key,model,usage.input_tokens as i64,usage.output_tokens as i64,
-                    usage.cache_read_tokens as i64,usage.cache_write_tokens as i64,
-                ],
-                |r|r.get(0),
-            ).optional()?;
+            let target = self
+                .conn
+                .query_row(
+                    "SELECT id FROM token_usage WHERE session_id=?2 AND source_event_id=?3
+                     AND model IS ?4 AND input_tokens=?5 AND output_tokens=?6
+                     AND cache_read_tokens=?7 AND cache_write_tokens=?8
+                     AND NOT EXISTS(SELECT 1 FROM token_usage
+                                    WHERE session_id=?1 AND source_event_id=?3)",
+                    params![
+                        cid,
+                        pid,
+                        key,
+                        model,
+                        usage.input_tokens as i64,
+                        usage.output_tokens as i64,
+                        usage.cache_read_tokens as i64,
+                        usage.cache_write_tokens as i64,
+                    ],
+                    |r| r.get(0),
+                )
+                .optional()?;
             if let Some(id) = target {
                 self.archive_usage(cid, id, event)?;
                 count += 1;

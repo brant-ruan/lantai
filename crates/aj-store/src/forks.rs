@@ -28,7 +28,7 @@ impl Store {
         declared: bool,
     ) -> Result<Vec<(String, String)>> {
         let sql = if declared {
-            "WITH RECURSIVE ancestors(child,id,parent) AS (
+            format!("WITH RECURSIVE ancestors(child,id,parent) AS (
              SELECT c.id,p.id,p.parent_session_id FROM sessions c JOIN sessions p
                ON c.agent=p.agent AND c.parent_session_id=p.source_session_id WHERE c.agent=?1
              UNION SELECT a.child,p.id,p.parent_session_id FROM ancestors a JOIN sessions p
@@ -36,9 +36,8 @@ impl Store {
              SELECT DISTINCT c.parent_session_id,c.source_session_id FROM ancestors a JOIN sessions c ON c.id=a.child
              WHERE EXISTS (SELECT 1 FROM turns x JOIN turns y ON x.source_event_id=y.source_event_id
                  AND x.user_prompt=y.user_prompt WHERE x.session_id=c.id AND y.session_id=a.id)
-             OR EXISTS (SELECT 1 FROM token_usage x JOIN token_usage y ON x.source_event_id=y.source_event_id
-                 WHERE x.session_id=c.id AND y.session_id=a.id AND x.output_tokens=y.output_tokens
-                 AND x.input_tokens=y.input_tokens AND x.cache_read_tokens=y.cache_read_tokens AND x.cache_write_tokens=y.cache_write_tokens)"
+             OR EXISTS (SELECT 1 FROM token_usage x JOIN token_usage y ON {}
+                 WHERE x.session_id=c.id AND y.session_id=a.id)", same_usage("x", "y"))
         } else {
             "WITH openings AS MATERIALIZED (
                SELECT s.id, s.source_session_id AS source, t.source_event_id AS event, t.started_at
@@ -46,8 +45,9 @@ impl Store {
              )
              SELECT DISTINCT a.source,b.source FROM openings a JOIN openings b
                ON a.event=b.event AND a.started_at=b.started_at AND a.id<b.id"
+                .to_owned()
         };
-        let mut stmt = self.conn.prepare(sql)?;
+        let mut stmt = self.conn.prepare(&sql)?;
         let rows = stmt.query_map([agent.as_str()], |r| Ok((r.get(0)?, r.get(1)?)))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
@@ -81,12 +81,17 @@ impl Store {
             ..Default::default()
         };
         if let Some((event, snapshot)) = events.usage.first_key_value() {
-            let pair=tx.query_row(
-                "SELECT c.id,p.id FROM token_usage c JOIN token_usage p ON p.source_event_id=c.source_event_id
-                 WHERE c.session_id=?1 AND p.session_id=?2 AND c.source_event_id=?3 AND p.model IS c.model
-                  AND p.input_tokens=c.input_tokens AND p.output_tokens=c.output_tokens
-                  AND p.cache_read_tokens=c.cache_read_tokens AND p.cache_write_tokens=c.cache_write_tokens",
-                params![cid,pid,event],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,i64>(1)?))).optional()?;
+            let pair = tx
+                .query_row(
+                    &format!(
+                        "SELECT c.id,p.id FROM token_usage c JOIN token_usage p ON {}
+                         WHERE c.session_id=?1 AND p.session_id=?2 AND c.source_event_id=?3",
+                        same_usage("c", "p")
+                    ),
+                    params![cid, pid, event],
+                    |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)),
+                )
+                .optional()?;
             let Some((old, new)) = pair else {
                 return Ok(None);
             };
@@ -142,8 +147,8 @@ impl Store {
             {
                 let count: i64 = tx.query_row(
                     "SELECT COUNT(*) FROM turns WHERE session_id=?1 AND turn_index BETWEEN ?2 AND ?3",
-                    params![cid,slice.start_turn_index,slice.end_turn_index],
-                    |r|r.get(0),
+                    params![cid, slice.start_turn_index, slice.end_turn_index],
+                    |r| r.get(0),
                 )?;
                 if count == affected as i64 {
                     return Ok(None);
@@ -173,6 +178,15 @@ impl Store {
         )?;
         Ok(Some(repair))
     }
+}
+
+/// The same usage snapshot in two token_usage rows aliased `a` and `b`.
+fn same_usage(a: &str, b: &str) -> String {
+    format!(
+        "{a}.source_event_id={b}.source_event_id AND {a}.model IS {b}.model
+         AND {a}.input_tokens={b}.input_tokens AND {a}.output_tokens={b}.output_tokens
+         AND {a}.cache_read_tokens={b}.cache_read_tokens AND {a}.cache_write_tokens={b}.cache_write_tokens"
+    )
 }
 
 // Require stored activity to be covered even after file rewrites. Only adapter-verified

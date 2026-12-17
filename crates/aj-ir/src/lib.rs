@@ -292,6 +292,16 @@ pub enum IrEvent {
     Unknown { raw_type: String },
 }
 
+impl IrEvent {
+    /// What the session did, as opposed to metadata (titles, session details) and unknown records.
+    pub fn is_activity(&self) -> bool {
+        !matches!(
+            self,
+            IrEvent::SessionTitle { .. } | IrEvent::SessionMeta { .. } | IrEvent::Unknown { .. }
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

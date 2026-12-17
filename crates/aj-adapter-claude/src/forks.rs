@@ -10,14 +10,7 @@ pub(super) fn check(a: &SourceFile, b: &SourceFile) -> Option<CopiedHistory> {
         if out.error_count != 0 || out.new_offset != file.size {
             return None;
         }
-        out.events.retain(|e| {
-            !matches!(
-                e,
-                IrEvent::SessionMeta { .. }
-                    | IrEvent::SessionTitle { .. }
-                    | IrEvent::Unknown { .. }
-            )
-        });
+        out.events.retain(IrEvent::is_activity);
         Some(out.events)
     };
     let openings = shared(&events(parent)?, &events(child)?);

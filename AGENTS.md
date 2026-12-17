@@ -237,8 +237,9 @@ What the code does not make obvious. The design behind each is in the spec.
   never one that contains an agent's default folder (credentials sit next to sessions there) or
   touches Lantai's data directory; do not loosen it. `aj-sources` also embeds `known_hosts.toml`
   (`discover_host_folders`, called on request only from Settings → Agents and `aj doctor`) and feeds
-  those paths into `Guard`'s protected set. Adding a folder goes through
-  `aj_sources::vet_folder` first.
+  those paths into `Guard`'s protected set. A folder the user picks goes through
+  `aj_sources::vet_folder` first; a known host folder is already checked by
+  `discover_host_folders`, and the guard still applies when folders are resolved.
 - **Copied history:** `aj-core/src/scan/forks.rs` reconciles stored turns after scanning.
   Compare only discovered transcripts through the adapter. Keep surviving turn indices stable
   for report references and never reset cursors to remove copies. Shells use
@@ -433,8 +434,8 @@ What the code does not make obvious. The design behind each is in the spec.
   (`components/project/projectRange.ts`), stepping through the sidebar lists
   (`components/sidebar/listStep.ts`), theme families and Auto (`themes.ts`) and which generation
   warnings show (`components/report/generationWarnings.ts`), the year in review's layout
-  (`components/year/yearLayout.ts`) and how far its generation has come
-  (`components/year/yearProgress.ts`). Logic worth a test moves into a pure module first.
+  (`components/year/yearLayout.ts`), how far its generation has come
+  (`components/year/yearProgress.ts`) and IME key detection (`dom.ts`). Logic worth a test moves into a pure module first.
 - **Tauri commands** that touch the database or call a model are `#[tauri::command(async)]` or
   `async fn`: synchronous commands run on the main thread in Tauri v2, and a query or a wait on the
   write lock (`busy_timeout` of 15 seconds) would freeze the UI. Only commands that need the main

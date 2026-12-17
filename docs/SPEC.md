@@ -62,19 +62,22 @@ crates/
   aj-adapter/             SourceAdapter trait and shared helpers: line reading, zstd that
                           tolerates an incomplete last frame, text (tag stripping, truncation),
                           json (string fields, edit line counts), limits (truncation lengths),
-                          the session folders a user configured (`FolderSettings`)
+                          the session folders a user configured (`FolderSettings`), the
+                          interface for verifying copied fork history (`HistoryCheck`)
   aj-adapter-<agent>/     one adapter per agent: claude, codex, antigravity, dsh (DeepSeek
                           Harness), workbuddy, opencode
   aj-sources/             per agent: session folders (environment, configured, default) and
                           checking a folder, detection, adapter construction; the only map from
-                          agent to adapter
-  aj-store/               SQLite persistence, migrations, queries, statistics queries
-  aj-core/                scanning, slicing, dehydration, redaction, statistics (including the
-                          year's numbers); projects split
+                          agent to adapter; known third-party host folders (`known_hosts.toml`)
+  aj-store/               SQLite persistence, migrations, queries, statistics queries, shared
+                          fork history
+  aj-core/                scanning (including fork reconciliation), slicing, dehydration,
+                          redaction, statistics (including the year's numbers); projects split
                           into rule matching (pure), Git detection (read only) and assignment
   aj-report/              digests, report generation and batches, the year's narrative,
                           engines, configuration and keys, prompt library, anchors, export,
-                          search, project roll-ups, Lantai's own statistics, human journal
+                          search, project roll-ups, Lantai's own statistics, human journal,
+                          scanning that redirects saved citations after fork repairs
   aj-backup/              backup archives (export, validation, restore) and upgrading the
                           database after one
   aj-update/              update check against GitHub Releases: parsing and comparison (pure)

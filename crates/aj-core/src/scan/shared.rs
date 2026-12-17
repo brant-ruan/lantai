@@ -16,13 +16,6 @@ fn opening(event: &IrEvent) -> Option<&str> {
     }
 }
 
-fn activity(event: &IrEvent) -> bool {
-    !matches!(
-        event,
-        IrEvent::SessionTitle { .. } | IrEvent::SessionMeta { .. } | IrEvent::Unknown { .. }
-    )
-}
-
 pub(super) fn capture(
     adapter: &dyn SourceAdapter,
     file: &SourceFile,
@@ -33,7 +26,7 @@ pub(super) fn capture(
     if parsed.error_count != 0 || parsed.new_offset != file.size {
         return Ok(shared);
     }
-    parsed.events.retain(activity);
+    parsed.events.retain(IrEvent::is_activity);
     parsed.events.iter_mut().for_each(redact_event);
     if let Some(id) = &copy.repeated_usage {
         if let Some(snapshot) = parsed
@@ -65,9 +58,9 @@ pub(super) fn filter(events: &mut Vec<IrEvent>, saved: &SharedEvents) {
     for group in events.chunk_by(|_, b| opening(b).is_none()) {
         let shared = opening(&group[0])
             .and_then(|id| saved.turns.get(id))
-            .is_some_and(|original| group.iter().filter(|e| activity(e)).eq(original));
+            .is_some_and(|original| group.iter().filter(|e| e.is_activity()).eq(original));
         for event in group {
-            drop[offset] = shared && activity(event)
+            drop[offset] = shared && event.is_activity()
                 || matches!(event,IrEvent::TokenUsage{source_event_id,..} if saved.usage.get(source_event_id)==Some(event));
             offset += 1;
         }
