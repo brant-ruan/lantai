@@ -3,14 +3,18 @@
 What Lantai does today, what comes next, and what was set aside. The design of what exists is in
 [SPEC.md](SPEC.md); the formats of each agent are in [ADAPTERS.md](ADAPTERS.md).
 
-## Where it stands (0.11.0)
+## Where it stands (0.12.0)
 
 - **Sources:** Claude Code, Codex CLI, Antigravity, DeepSeek Harness, WorkBuddy and OpenCode 1.x,
   read into one versioned IR, with a compatibility check per source; agents are named by open
   identifiers, and `aj export` writes the IR exchange format. Extra session folders per agent
   (Settings → Agents, `[agents.<key>] roots`), checked with the agent's adapter before they are
   added; folders that hold credentials next to sessions, or Lantai's own data, are refused. A
-  session seen through two folders is read once.
+  session seen through two folders is read once. Known third-party host folders (such as Orca's
+  Antigravity sessions) are found on request.
+- **Forked sessions:** history a fork copies from its parent is verified and recorded once, in
+  Claude Code, Codex and Antigravity; the session drawer links shared turns to the original
+  conversation, and report citations follow the original activity.
 - **Models:** any OpenAI-compatible endpoint (with presets, local servers included), or the Claude
   Code and Codex CLIs, found on request and run with the fewest tools each allows; no model is
   built in. Reasoning effort and temperature per alias; digests and reports record which model
@@ -22,7 +26,8 @@ What Lantai does today, what comes next, and what was set aside. The design of w
   each task led by what was decided, found out or produced, its points ordered by importance;
   digests that separate decisions, findings and changes; cached digests (kept per report
   language), staleness detection and per-project updates, with failed digests retried and their
-  reports marked updatable; batch generation in every sidebar list; a notice when a generation
+  reports marked updatable; batch generation in every sidebar list, which also marks reports
+  that are out of date; a notice when a generation
   had to work around something; several prompts per report type, with the program's own prompts
   readable; Chinese and English reports.
 - **Human journal:** day notes, project notes, annotations on report points, project-page notes;
