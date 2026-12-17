@@ -2,6 +2,7 @@
 // Settings. The app's WebView shows no `window.confirm`, so every confirmation goes through this.
 
 import { useEffect, useId, type ReactNode } from "react";
+import { isImeKey } from "../dom";
 
 export function ConfirmModal({
   title,
@@ -19,7 +20,7 @@ export function ConfirmModal({
   // Escape closes this dialog only, not a modal underneath (Settings): listen first and stop it.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.isComposing || document.querySelector(".picker-layer")) return;
+      if (e.key !== "Escape" || isImeKey(e) || document.querySelector(".picker-layer")) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       onClose();

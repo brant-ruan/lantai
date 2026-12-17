@@ -188,6 +188,10 @@ What the code does not make obvious. The design behind each is in the spec.
   - "Annotate" and × float over the line end; do not turn them back into a column, or spacing
     and wrapping differ between source filters. "Expand details" controls both the report
     outline and note folding (`hooks/useDetailsToggle.ts`).
+  - IME keys in WebKit: WebKit fires `compositionend` before the confirming `keydown`, leaving
+    `isComposing` false while `keyCode` is still `229`. Guard keyboard handlers with `isImeKey`
+    (`dom.ts`); `HumanBlocks.tsx` also defers clearing its `compositionend` flag by a tick so
+    confirming Enter / Escape / Backspace stays inside the editor.
 - **Copy:** the copy buttons build Markdown synchronously on click
   (`components/human/journalMarkdown.ts`; clipboard writes cannot follow an `await`). Where notes
   go is computed in `components/human/layout.ts`, shared by `HumanLayer.tsx`, `ProjectNotes.tsx`

@@ -11,6 +11,7 @@
 // editing where it was.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
+import { isImeKey } from "../../dom";
 import type { HumanJournal } from "../../hooks/useHumanJournal";
 import type { HumanNode } from "../../types";
 import { HumanMarkdown, insideCodeFence, type JournalLinkHandlers } from "./HumanMarkdown";
@@ -54,6 +55,31 @@ function HumanBlock({ node, journal, ...links }: BlockProps) {
   const handled = useRef(false);
   // Set when the block leaves the screen, so a blur that follows does not delete or save it.
   const leaving = useRef(false);
+  // Tracks IME composition across the WebKit quirk where `compositionend` fires right before
+  // the confirming `keydown` in the same event turn.
+  const composing = useRef(false);
+  const compositionEndTimer = useRef<number | null>(null);
+  const resetComposition = () => {
+    if (compositionEndTimer.current !== null) {
+      window.clearTimeout(compositionEndTimer.current);
+      compositionEndTimer.current = null;
+    }
+    composing.current = false;
+  };
+  const onCompositionStart = () => {
+    if (compositionEndTimer.current !== null) {
+      window.clearTimeout(compositionEndTimer.current);
+      compositionEndTimer.current = null;
+    }
+    composing.current = true;
+  };
+  const onCompositionEnd = () => {
+    if (compositionEndTimer.current !== null) window.clearTimeout(compositionEndTimer.current);
+    compositionEndTimer.current = window.setTimeout(() => {
+      compositionEndTimer.current = null;
+      composing.current = false;
+    }, 0);
+  };
   const latest = useRef({ editing, draft, body: node.body, journal });
   latest.current = { editing, draft, body: node.body, journal };
 
@@ -71,6 +97,7 @@ function HumanBlock({ node, journal, ...links }: BlockProps) {
     }
     return () => {
       leaving.current = true;
+      resetComposition();
       const { editing: wasEditing, draft: text, body, journal: j } = latest.current;
       if (!wasEditing) return;
       interrupted = {
@@ -134,7 +161,7 @@ function HumanBlock({ node, journal, ...links }: BlockProps) {
   };
 
   const onKeyDown = async (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.nativeEvent.isComposing) return;
+    if (composing.current || isImeKey(e)) return;
     const el = e.currentTarget;
     if (e.key === "Enter" && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) {
       if (insideCodeFence(el.value, el.selectionStart)) return;
@@ -178,6 +205,7 @@ function HumanBlock({ node, journal, ...links }: BlockProps) {
   };
 
   const onBlur = async () => {
+    resetComposition();
     if (leaving.current) return;
     setEditing(false);
     if (handled.current) {
@@ -213,6 +241,8 @@ function HumanBlock({ node, journal, ...links }: BlockProps) {
             value={draft}
             placeholder={t.placeholder}
             onChange={(e) => setDraft(e.target.value)}
+            onCompositionStart={onCompositionStart}
+            onCompositionEnd={onCompositionEnd}
             onKeyDown={(e) => void onKeyDown(e)}
             onBlur={() => void onBlur()}
           />

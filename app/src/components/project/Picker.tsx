@@ -1,6 +1,7 @@
 // Searchable pickers escape clipping in scrollable lists and modal forms.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { isImeKey } from "../../dom";
 import { useT } from "../../i18n";
 import { useDirectory } from "./Directory";
 
@@ -26,7 +27,7 @@ export function Picker({
   useEffect(() => {
     if (!box) return;
     const key = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape" && !ev.isComposing) {
+      if (ev.key === "Escape" && !isImeKey(ev)) {
         ev.stopImmediatePropagation();
         ev.preventDefault();
         setBox(null);
@@ -100,7 +101,7 @@ export function ProjectChoices({
           value={q}
           onChange={(e) => set(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+            if (e.key === "Enter" && !isImeKey(e)) {
               e.preventDefault();
               if (projects[0]) choose(projects[0].id);
             }

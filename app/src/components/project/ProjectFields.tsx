@@ -2,6 +2,7 @@
 import { SmileIcon } from "./TreeIcons";
 import { Picker } from "./Picker";
 import { useState } from "react";
+import { isImeKey } from "../../dom";
 import { useT } from "../../i18n";
 import { label, isEmoji } from "../../projectTree";
 import { readItem, storeItem } from "../../storage";
@@ -115,6 +116,7 @@ export function EmojiPicker({
                 else query(s);
               }}
               onKeyDown={(e) => {
+                if (isImeKey(e)) return;
                 if (e.key === "Enter") e.preventDefault();
               }}
             />

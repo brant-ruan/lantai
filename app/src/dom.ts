@@ -12,6 +12,23 @@ export function isTextInput(target: EventTarget | null): boolean {
   );
 }
 
+/** Keyboard event fields needed to detect an active IME composition. */
+export interface ImeKeyEvent {
+  isComposing: boolean;
+  key: string;
+  keyCode: number;
+}
+
+/**
+ * Whether a keyboard event belongs to an IME composition.
+ * WebKit fires `compositionend` before the confirming `keydown` (bug #165004), so
+ * `isComposing` is already false there while `keyCode` is still 229 (`VK_PROCESSKEY`).
+ */
+export function isImeKey(e: ImeKeyEvent | { nativeEvent: ImeKeyEvent }): boolean {
+  const ev = "nativeEvent" in e ? e.nativeEvent : e;
+  return ev.isComposing || ev.key === "Process" || ev.keyCode === 229;
+}
+
 /** Whether a modal dialog is open (it owns Escape then). */
 export function modalOpen(): boolean {
   return document.querySelector(".modal-backdrop") !== null;

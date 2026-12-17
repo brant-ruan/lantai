@@ -30,6 +30,12 @@ stored data or exported IR is affected:
 - Settings → Agents hides healthy `"N sessions found"` lines on already-added folders, showing
   session counts before adding and status lines only when a warning or compatibility note applies.
 
+### Fixed
+
+- Pressing Enter (or Escape / Backspace) to confirm or cancel IME composition in human journal
+  blocks, pickers, search and dialogs no longer exits editing or triggers shortcuts in WebKit,
+  where `compositionend` fires before the confirming `keydown`.
+
 ## [0.11.0] - 2026-12-14
 
 IR 1.0.0 · Schema 16.

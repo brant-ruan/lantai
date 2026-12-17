@@ -6,7 +6,7 @@
 import { useDirectory, ProjectOptions } from "./project/Directory";
 import { useEffect, useMemo, useRef } from "react";
 import { AgentBadge } from "./AgentBadge";
-import { modalOpen } from "../dom";
+import { isImeKey, modalOpen } from "../dom";
 import { useLanguage, useT, weekdayName } from "../i18n";
 import type { SearchView as SearchState } from "../hooks/useSearchView";
 import type {
@@ -62,7 +62,7 @@ export function SearchView({
   useEffect(() => {
     if (drawerOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || modalOpen()) return;
+      if (e.key !== "Escape" || isImeKey(e) || modalOpen()) return;
       e.preventDefault();
       onExit();
     };
@@ -142,6 +142,7 @@ export function SearchView({
             spellCheck={false}
             onChange={(e) => update({ query: e.target.value })}
             onKeyDown={(e) => {
+              if (isImeKey(e)) return;
               // A search field clears itself on Escape; keep the query, leave the view instead.
               if (e.key === "Escape") e.preventDefault();
               if (e.key === "Enter") void search.refresh();

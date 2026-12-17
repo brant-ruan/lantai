@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../../api";
+import { isImeKey } from "../../dom";
 import { useT } from "../../i18n";
 import { readItem, storeItem } from "../../storage";
 import type { ExportResult } from "../../types";
@@ -86,7 +87,7 @@ export function ExportModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !isImeKey(e)) onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);

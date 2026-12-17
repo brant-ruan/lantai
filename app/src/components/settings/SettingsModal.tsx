@@ -1,6 +1,7 @@
 // The settings window: its sections and the pages each one shows.
 
 import { useEffect, useState } from "react";
+import { isImeKey } from "../../dom";
 import { DENSITY_OPTIONS } from "../../themes";
 import type {
   DensityId,
@@ -264,7 +265,7 @@ export function SettingsModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !isImeKey(e)) {
         setResetNotice(false);
         onClose();
       }

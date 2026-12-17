@@ -5,6 +5,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { HumanJournal } from "./useHumanJournal";
+import { isImeKey } from "../dom";
 import { setPointerDrag } from "./pointerDrag";
 
 /** Containers whose empty space (the element itself, not its text) can start a drag. */
@@ -125,7 +126,7 @@ export function useNoteMarquee(journal: HumanJournal, enabled: boolean): React.R
     };
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.isComposing || editing()) return;
+      if (isImeKey(e) || editing()) return;
       const j = ref.current;
       if ((e.key === "Backspace" || e.key === "Delete") && j.selected.size > 0) {
         e.preventDefault();
