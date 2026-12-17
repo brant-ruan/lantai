@@ -14,6 +14,8 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-17
+
 IR 1.0.0 · Schema 17.
 
 ### Breaking
@@ -27,10 +29,8 @@ IR 1.0.0 · Schema 17.
 
 - The day, week, month and quarter lists mark reports that are out of date with a small
   refresh arrow in place of the status dot, checked in the background after the data changes.
-
 - Session details group shared turns and repeated usage snapshots by source. Open the
   original conversation at a highlighted turn and return to the previous reading position.
-
 - On-request discovery of known third-party host session folders in Settings → Agents and
   `aj doctor` (initially Orca's Antigravity sessions folder), adding selected folders without
   changing the agent's enabled switch and protecting their parent app folders in the folder guard.
@@ -51,14 +51,11 @@ IR 1.0.0 · Schema 17.
 
 - Replaying a verified fork no longer duplicates activity when its parent file disappears
   or repeatedly expands report citations. Short, ambiguous Antigravity matches stay separate.
-
 - Scans remove verified replays in Codex and Claude Code forks, including repeated Codex
   usage snapshots. Saved report citations follow the original activity across nested forks.
-
 - Scanning now removes verified copies of earlier turns in Antigravity forks, including
   previously imported history. Unique branch activity, project assignments and saved edits
   are retained.
-
 - Pressing Enter (or Escape / Backspace) to confirm or cancel IME composition in human journal
   blocks, pickers, search and dialogs no longer exits editing or triggers shortcuts in WebKit,
   where `compositionend` fires before the confirming `keydown`.
@@ -597,7 +594,8 @@ The first public release. IR 0.3.0 · Schema 11.
   off by default; when on, Lantai only reads GitHub's public release list and never downloads or
   installs anything.
 
-[Unreleased]: https://github.com/brant-ruan/lantai/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/brant-ruan/lantai/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/brant-ruan/lantai/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/brant-ruan/lantai/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/brant-ruan/lantai/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/brant-ruan/lantai/compare/v0.8.0...v0.9.0
