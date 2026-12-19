@@ -3,6 +3,8 @@
 //! installs the native menu bar, wires shared state and registers command handlers.
 
 mod app_icon;
+#[cfg(target_os = "macos")]
+mod close_window;
 mod cmd_agents;
 mod cmd_appearance;
 mod cmd_backup;
@@ -38,6 +40,8 @@ use tauri::{Manager, Runtime};
 /// Bring the existing main window to the front: show it if hidden, restore it if minimized.
 pub(crate) fn focus_main_window<R: Runtime>(app: &tauri::AppHandle<R>) {
     if let Some(window) = app.get_webview_window("main") {
+        #[cfg(target_os = "macos")]
+        let _ = window.run_on_main_thread(close_window::reopen);
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
@@ -63,7 +67,9 @@ pub fn run() {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {
                     api.prevent_close();
-                    let _ = window.hide();
+                    if let Err(error) = close_window::hide_when_windowed(window) {
+                        eprintln!("Could not hide the main window: {error}");
+                    }
                 }
             }
             #[cfg(not(target_os = "macos"))]

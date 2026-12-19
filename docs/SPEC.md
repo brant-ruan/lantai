@@ -654,7 +654,9 @@ Markdown lists. Project sections are displayed in sidebar order without changing
 ### Running
 
 A macOS app, single instance (launching again brings the window back). Closing the window hides
-it; the app stays in the Dock and generation continues; Cmd+Q quits. The native menu
+it, keeping the app in the Dock and generation running. In full screen, Close first leaves the
+full-screen Space and hides the window only once macOS confirms the transition. Reopening
+during the transition keeps the window visible. Cmd+Q quits. The native menu
 (`menu.rs`) replaces Tauri's default and therefore lists every standard item (Edit, Hide,
 Minimize, Full Screen); custom items are sent to the front end as `menu-action` events. Shortcuts
 are defined only on the menu, except keys that cannot be accelerators without breaking text

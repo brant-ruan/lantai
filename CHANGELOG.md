@@ -16,6 +16,8 @@ stored data or exported IR is affected:
 
 ### Fixed
 
+- Closing the main window from full screen on macOS now leaves the full-screen Space before
+  hiding the window, avoiding a black screen. Running reports continue in the background.
 - Project cards with only human notes now open the project report at the same daily, weekly,
   monthly or quarterly granularity. The link also appears in the people-only view.
 - Removed the vertical bar beside note-only card titles so they align with generated report titles.

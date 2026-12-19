@@ -297,7 +297,10 @@ What the code does not make obvious. The design behind each is in the spec.
   default and only read the public GitHub Releases API.
 - **Running:** `shell_env.rs` imports the login shell's environment so the app finds `claude` when
   launched from Finder. The app is single instance, and `tauri dev` shares the identifier
-  (`me.wohin.lantai`) with installed builds, so only one can run at a time.
+  (`me.wohin.lantai`) with installed builds, so only one can run at a time. On macOS, hiding a
+  full-screen window can leave a black Space. `close_window.rs` waits for AppKit's exit
+  notification because Tauri can report windowed before the animation finishes. Route reopen
+  requests through `focus_main_window` to cancel a pending hide.
 - **Native menu:** `menu.rs` replaces Tauri's default menu entirely, so Edit, Hide, Minimize, Full
   Screen and other standard items must be listed there; without Edit, Cmd+C/V/Z stop working in
   inputs. Custom items send `menu-action` events handled by `hooks/useMenuActions.ts`. Shortcuts
