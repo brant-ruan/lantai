@@ -3,7 +3,7 @@
 What Lantai does today, what comes next, and what was set aside. The design of what exists is in
 [SPEC.md](SPEC.md); the formats of each agent are in [ADAPTERS.md](ADAPTERS.md).
 
-## Where it stands (0.12.0)
+## Where it stands (0.12.1)
 
 - **Sources:** Claude Code, Codex CLI, Antigravity, DeepSeek Harness, WorkBuddy and OpenCode 1.x,
   read into one versioned IR, with a compatibility check per source; agents are named by open
@@ -32,7 +32,8 @@ What Lantai does today, what comes next, and what was set aside. The design of w
   readable; Chinese and English reports.
 - **Human journal:** day notes, project notes, annotations on report points, project-page notes;
   marks where a person edited the model's text; source filter (both, agent only, human only);
-  copy as Markdown.
+  copy as Markdown. Project cards with only human notes link to the project page at the
+  same time granularity, including in the human-only view.
 - **Quarterly reports:** written from monthly reports as monthly ones are from weekly ones, with
   their own view (the year heat map read by quarter rows), batches, project-page granularity and
   `aj report quarterly`.
