@@ -14,6 +14,10 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-19
+
+IR 1.0.0 · Schema 17 (unchanged from 0.12.0, no action needed when upgrading from that version).
+
 ### Fixed
 
 - Closing the main window from full screen on macOS now leaves the full-screen Space before
@@ -602,7 +606,8 @@ The first public release. IR 0.3.0 · Schema 11.
   off by default; when on, Lantai only reads GitHub's public release list and never downloads or
   installs anything.
 
-[Unreleased]: https://github.com/brant-ruan/lantai/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/brant-ruan/lantai/compare/v0.12.1...HEAD
+[0.12.1]: https://github.com/brant-ruan/lantai/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/brant-ruan/lantai/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/brant-ruan/lantai/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/brant-ruan/lantai/compare/v0.9.0...v0.10.0
