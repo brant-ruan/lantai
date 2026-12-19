@@ -282,6 +282,5 @@ body.is-pointer-dragging .report-content * { pointer-events: none !important; }
 .human-quote::after { content: "\201D"; }
 .human-context { margin-bottom: 6px; }
 .human-context > .human-blocks { margin-left: 30px; }
-.section-accent-bar.is-human { background: var(--human); }
 
 .human-project-menu { max-height: 280px; overflow-y: auto; }

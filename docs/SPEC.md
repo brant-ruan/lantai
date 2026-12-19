@@ -1804,8 +1804,9 @@ so search and copy need no conversion.
   any active project, including projects without sessions that day, which then appear as a card at
   the end); "+ day note" at the end of the day-note area when it exists; "+ project note" on a
   project card's title row when hovered, offering top or bottom. Notes can be written before any
-  report exists. Every project card links to the project's Report tab at the current
-  granularity, including cards with only notes and cards in the people-only view.
+  report exists. All project cards use the same title alignment and link to the project's
+  Report tab at the current granularity, including cards with only notes and cards in the
+  people-only view.
 - **Dragging:** press a note's bullet and move about 4 px. The block moves with its children; if it
   is part of a selection, the selection moves in display order. Drop zones are the top and bottom
   groups of a card (dashed placeholders when empty), never between report points; the drop line's

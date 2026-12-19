@@ -18,6 +18,7 @@ stored data or exported IR is affected:
 
 - Project cards with only human notes now open the project report at the same daily, weekly,
   monthly or quarterly granularity. The link also appears in the people-only view.
+- Removed the vertical bar beside note-only card titles so they align with generated report titles.
 
 ## [0.12.0] - 2026-12-17
 

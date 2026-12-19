@@ -240,14 +240,6 @@ button.status-badge:hover { background: var(--surface-alt); }
   color: var(--text);
 }
 
-.section-accent-bar {
-  width: 3px;
-  height: 14px;
-  border-radius: 2px;
-  background: var(--accent);
-  flex-shrink: 0;
-}
-
 .report-section-body > *:first-child {
   margin-top: 0;
 }

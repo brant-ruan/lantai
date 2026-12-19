@@ -105,9 +105,8 @@ export function useHumanLayer({
   );
 
   const card = (key: string, title: string, body: React.ReactNode, project: ProjectRef | null) => (
-    <section key={key} className="report-section-card human-card">
+    <section key={key} className="report-section-card">
       <div className="report-section-head">
-        <span className="section-accent-bar is-human" />
         <h2 title={project ? tree.path(project.name) : undefined}>
           {project ? tree.display(project.name) : title}
         </h2>
