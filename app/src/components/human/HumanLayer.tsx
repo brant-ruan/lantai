@@ -16,7 +16,6 @@ import { HumanBlocks } from "./HumanBlocks";
 import {
   AddNoteButton,
   AnnotateButton,
-  HeaderAddNote,
   OrphanedAnnotations,
 } from "./parts";
 import type { JournalLinkHandlers } from "./HumanMarkdown";
@@ -39,8 +38,6 @@ export interface HumanLayer {
   sectionTop: (heading: string, headingLine: number) => React.ReactNode;
   /** A project section's notes at its end. */
   sectionFooter: (heading: string, headingLine: number) => React.ReactNode;
-  /** "+ Note" for the header of a project's section (nothing for other headings). */
-  sectionAddNote: (heading: string) => React.ReactNode;
   /** Cards for projects with notes but no generated section. */
   afterSections: React.ReactNode;
   /** Everything people wrote, with the annotated points as faint context. */
@@ -52,6 +49,7 @@ export function useHumanLayer({
   projects,
   markdown,
   links,
+  projectActions,
 }: {
   journal: HumanJournal;
   /** All projects, in the user's order. */
@@ -59,6 +57,7 @@ export function useHumanLayer({
   /** The displayed report version or just the period heading. */
   markdown: string;
   links: JournalLinkHandlers;
+  projectActions: (projectId: number) => React.ReactNode;
 }): HumanLayer {
   const t = useT().human;
   const tree = useDirectory();
@@ -105,15 +104,6 @@ export function useHumanLayer({
     </div>
   );
 
-  const addNoteFor = (project: ProjectRef | null) =>
-    project && (
-      <HeaderAddNote
-        onAdd={(position) =>
-          void journal.create({ type: "projectNote", projectId: project.id, position })
-        }
-      />
-    );
-
   const card = (key: string, title: string, body: React.ReactNode, project: ProjectRef | null) => (
     <section key={key} className="report-section-card human-card">
       <div className="report-section-head">
@@ -121,7 +111,7 @@ export function useHumanLayer({
         <h2 title={project ? tree.path(project.name) : undefined}>
           {project ? tree.display(project.name) : title}
         </h2>
-        <div className="report-section-action">{addNoteFor(project)}</div>
+        {project && <div className="report-section-action">{projectActions(project.id)}</div>}
       </div>
       <div className="report-section-body">{body}</div>
     </section>
@@ -248,8 +238,6 @@ export function useHumanLayer({
       topNotes(sections.find((x) => x.headingLine === headingLine)?.project ?? null),
     sectionFooter: (_heading, headingLine) =>
       projectNotes(sections.find((x) => x.headingLine === headingLine)?.project ?? null, headingLine),
-    sectionAddNote: (heading) =>
-      addNoteFor(sections.find((s) => s.heading === heading)?.project ?? null),
     afterSections: humanOnlyCards,
     humanOnly,
   };

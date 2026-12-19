@@ -14,6 +14,11 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+### Fixed
+
+- Project cards with only human notes now open the project report at the same daily, weekly,
+  monthly or quarterly granularity. The link also appears in the people-only view.
+
 ## [0.12.0] - 2026-12-17
 
 IR 1.0.0 · Schema 17.

@@ -34,6 +34,7 @@ import { isLayered } from "../../dates";
 import { useHumanJournal } from "../../hooks/useHumanJournal";
 import { useNoteMarquee } from "../../hooks/useNoteMarquee";
 import { useHumanLayer } from "../human/HumanLayer";
+import { HeaderAddNote } from "../human/parts";
 import { periodMarkdown } from "../human/journalMarkdown";
 import { SourceFilterPills, useSourceFilter } from "../human/SourceFilter";
 
@@ -72,7 +73,7 @@ interface ReportPanelProps {
     force: boolean;
   }) => Promise<ExportResult>;
   onSelectAnchor: AnchorClickHandler;
-  onOpenProject?: (name: string) => void;
+  onOpenProject: (projectId: number) => void;
   /** Open a part of this period that has no report yet: a week of a month, a month of a
    * quarter. */
   onOpenPart?: (key: string) => void;
@@ -184,13 +185,30 @@ export function ReportPanel({
     onNotesChanged,
   );
   const markdown = currentVersion?.markdown ?? reportState?.title ?? `# ${date}`;
+  const showHuman = sourceFilter !== "agent";
+  const projectActions = (projectId: number) => (
+    <>
+      {showHuman && (
+        <HeaderAddNote
+          onAdd={(position) => void journal.create({ type: "projectNote", projectId, position })}
+        />
+      )}
+      <button
+        type="button"
+        className="btn btn-ghost btn-xs"
+        onClick={() => onOpenProject(projectId)}
+      >
+        {t.openProjectReport}
+      </button>
+    </>
+  );
   const human = useHumanLayer({
     journal,
     projects,
     markdown,
     links: { onSelectAnchor, onOpenPeriod },
+    projectActions,
   });
-  const showHuman = sourceFilter !== "agent";
   // What the copy button copies: the text on screen under the current source filter.
   const copyText = () =>
     tree.markdown(
@@ -551,21 +569,8 @@ export function ReportPanel({
                 sectionTop={showHuman ? human.sectionTop : undefined}
                 sectionFooter={showHuman ? human.sectionFooter : undefined}
                 sectionAction={(heading) => {
-                  const name = tree.headingProject(heading)?.name;
-                  return (
-                    <>
-                      {showHuman && human.sectionAddNote(heading)}
-                      {name && onOpenProject && (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-xs"
-                          onClick={() => onOpenProject(name)}
-                        >
-                          {t.openProjectReport}
-                        </button>
-                      )}
-                    </>
-                  );
+                  const project = tree.headingProject(heading);
+                  return project && projectActions(project.id);
                 }}
                 headerAction={
                   <div className="report-doc-action-row">

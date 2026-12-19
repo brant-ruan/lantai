@@ -388,11 +388,9 @@ export function App() {
     if (showReport) project.setPane("rollup");
   };
   // From a day, week, month or quarter report: the project's roll-up at that same granularity.
-  const openProjectReport = (name: string, granularity: PeriodMode) => {
-    const proj = projectsOverview?.projects.find((p) => p.name === name);
-    if (!proj) return;
+  const openProjectReport = (projectId: number, granularity: PeriodMode) => {
     project.setGranularity(granularity);
-    openProject(proj.id, true);
+    openProject(projectId, true);
   };
 
   // ---- Actions ----------------------------------------------------------
@@ -564,7 +562,7 @@ export function App() {
         kind={mode}
         date={wb.date}
         scopeKey={`${mode}:${period}`}
-        onOpenProject={(name) => openProjectReport(name, mode)}
+        onOpenProject={(id) => openProjectReport(id, mode)}
         onOpenPart={isLayered(mode) ? (key) => openPeriodKey(key) : undefined}
         workspaceSwitcher={switcher}
         reportState={view.reportState}
