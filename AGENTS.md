@@ -20,6 +20,16 @@ Machine-specific notes (local toolchain, the model used for testing) go in `AGEN
 which is not committed. Read it when present; it wins on conflicts. Personal information and
 personal configuration must only go there, never into the repository.
 
+## Session format review
+
+**Last review date:** 2026-12-20
+
+At the start of a work session, check how many days have passed since the date above. If it
+has been at least 14 days, remind the owner once in that session to review together whether
+any supported agent's session format has changed and whether its adapter still reads it
+correctly (see [docs/ADAPTERS.md](docs/ADAPTERS.md)). Wait for the owner to agree before
+starting the review. Update the date only after completing the review, even if nothing changed.
+
 ## The evening review
 
 Curating a day's journal is an interactive process, not a button: the user first sees the day's
