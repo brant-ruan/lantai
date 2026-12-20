@@ -1,5 +1,4 @@
-// A project's progress gathered from its sections in daily or weekly reports, with its notes,
-// for one period on the project page.
+// A project's report sections and notes over the selected range of days, weeks, months or quarters.
 
 import { useDirectory } from "../project/Directory";
 import React, { useEffect, useMemo, useState } from "react";
@@ -21,13 +20,12 @@ import { detailsToggle, useNoteFolds } from "../../hooks/useDetailsToggle";
 import { OutlineToggle } from "../report/OutlineToggle";
 import { ReportCanvas } from "../report/ReportCanvas";
 import { CopyButton } from "../CopyButton";
-import { SortIcon } from "../icons";
+import { NoteAddIcon, SortIcon } from "../icons";
 import { ArchivedBanner, ProjectMenu, type ProjectMenuActions } from "./ProjectMenu";
 import { RangeSelect } from "./RangeSelect";
 import { useProjectNotes } from "../human/ProjectNotes";
 import { useHumanJournal } from "../../hooks/useHumanJournal";
 import { useNoteMarquee } from "../../hooks/useNoteMarquee";
-import { NoteAddIcon } from "../icons";
 import { SourceFilterPills, useSourceFilter } from "../human/SourceFilter";
 import { rollupMarkdown } from "../human/journalMarkdown";
 import { pageNotesOf, PERIOD_KIND } from "../human/layout";
@@ -44,14 +42,14 @@ interface ProjectRollupPanelProps {
     anchorMode: "keep" | "footnotes" | "strip";
     force: boolean;
   }) => Promise<ExportResult>;
-  /** Open the daily or weekly report of a period key. */
+  /** Open the source report for this period. */
   onJumpToPeriod: (period: string) => void;
   /** Open a day or week named in a note. */
   onOpenPeriod?: (key: string) => void;
   menu: ProjectMenuActions;
   onSelectAnchor: AnchorClickHandler;
   onError: (message: string) => void;
-  /** After a change that may add or remove a note of a period (the sidebar counts them). */
+  /** Refresh the sidebar when a period may gain or lose its last note. */
   onNotesChanged?: () => void;
 }
 

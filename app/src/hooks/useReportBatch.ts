@@ -6,13 +6,13 @@ import { useT } from "../i18n";
 import type { BatchItem, BatchPlan, GenStage, PeriodMode, ReportBatchMode, ReportBatchRun, ReportWarning } from "../types";
 import { errorText } from "../errors";
 import { isLayered } from "../dates";
-import { staleCandidates, staleKeys } from "../components/sidebar/staleReports";
-import { useStaleReports } from "./useStaleReports";
+import { staleCandidates, type StaleCandidateRow } from "../components/sidebar/staleReports";
+import { findStale, useStaleReports } from "./useStaleReports";
 
 interface BatchInputs {
   reportType: PeriodMode;
   revision: number;
-  periods: { key: string; slices: number; reportStatus: "draft" | "final" | null }[];
+  periods: StaleCandidateRow[];
   prompt: string;
   engine: string;
   generating: Record<string, GenStage>;
@@ -126,7 +126,7 @@ export function useReportBatch(inputs: BatchInputs) {
       setSummary(ts.noReports);
       return;
     }
-    const stale = staleKeys(await api.planBatch(reportType, candidates, true));
+    const stale = await findStale(reportType, candidates);
     setSelectedKeys(stale);
     if (stale.length === 0) setSummary(ts.allUpToDate);
   });

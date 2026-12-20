@@ -577,6 +577,11 @@ expands or collapses everything, for both the agents' outline and the person's n
 width can be set in settings or by dragging the document's edges. Storage and export stay plain
 Markdown lists. Project sections are displayed in sidebar order without changing what is stored.
 
+When switching periods, projects, time ranges or granularities, show the workbench and report
+together once both match the selection. A refresh of the same selection keeps the current view
+available. A late response or background refresh for a previous selection must never replace the
+current view or let an action apply to a different report from the one on screen.
+
 ### Views
 
 - **Daily, Weekly, Monthly, Quarterly, Projects, Statistics** (Cmd+1–6), **Year in review**
@@ -591,14 +596,14 @@ Markdown lists. Project sections are displayed in sidebar order without changing
   tabs.
 - **Period lists:** each row shows one figure: active time for a day, active days for a week,
   reported and active weeks for a month, reported and active months for a quarter (the rest is
-  in the tooltip). Note counts are not shown; a period with only notes still has a row. While a report is out of date its status dot becomes a small refresh arrow in
+  in the tooltip). A period with only notes still has a row. Rows omit note counts.
+  While a report is out of date its status dot becomes a small refresh arrow in
   the same colour. Staleness is checked in the background, only for the list on screen and only
   after its data changed (a scan, an assignment, a generated report); each kind keeps its last
   result, so switching lists shows it at once. At most one check runs per kind, ending on the
-  latest data. Clicking a date, week, month or
-  quarter opens it. While the list has focus
-  (after a click), Up and Down open the row above or below, as a click would, and scroll it into
-  view; they stop at the ends. Keys typed in a text field or the report editor are never taken.
+  latest data even if a previous check failed. Clicking a date, week, month or quarter opens
+  it and focuses the list. Up and Down then open the neighbouring row and scroll it into view,
+  stopping at either end. These shortcuts leave text fields and the report editor alone.
 - **Batch report operations:** select dates, weeks, months or quarters in their sidebar lists with
   checkboxes, Cmd-click or Shift-click. Each list offers quick picks for drafts, stale reports and
   periods without a report. The date list also offers this week and this month.
@@ -964,16 +969,20 @@ after them, so reports describe what was done, changed and found, and never say 
 "blocked", "next steps" and the like. This rule is in `report_rules.md`, which the program always
 appends; user prompts cannot remove it.
 
-Summaries are always built bottom up, each level cached, each consuming only the level below:
+Daily and weekly reports share cached material. A weekly report needs no daily reports.
 
 ```text
-turns → chunk digests → slice digests (previous day as background; live slices update)
-      → per-project daily clusters (project_briefs)
-      → daily report (per-project sections, structure check)
-      → weekly report (per-project threads) → monthly report (from weekly reports)
-      → quarterly report (from monthly reports)
-      → project page (sections extracted from reports)
+turns → chunk digests → slice digests → daily clusters per project when needed (project_briefs)
+
+slice digests or clusters ┬→ daily report (per-project sections)
+                          └→ weekly report (per-project threads) → monthly report
+
+monthly reports ┬→ quarterly report
+                └→ year in review
 ```
+
+Live slices update as new turns arrive. Digests can use the previous day as background.
+The project page extracts sections from daily, weekly, monthly or quarterly reports.
 
 - **Clustering** (`brief.rs`): a project with five or more slices in a day is first clustered into
   topics (JSON: title, points with a kind and anchors, slice IDs). Clustering selects rather than
@@ -1047,11 +1056,11 @@ changed. Nothing regenerates by itself. CLI: `aj report daily --update`.
 
 1. Classify projects as unchanged, changed, new or gone. A changed prompt changes all.
 2. Unchanged sections are copied verbatim, including edits.
-3. Changed and new projects go to the model in one call that returns only their sections. If a
-   changed section was edited by the user, the edited version goes along as "the previous version;
-   keep the user's changes".
+3. Daily reports send the changed and new projects together. Weekly, monthly and quarterly
+   reports send one writing request per affected project. For a changed section the user edited,
+   the model receives the edited version and is asked to keep edits the material still supports.
 4. Gone projects lose their section.
-5. The program checks anchors in newly written daily sections against each project's own
+5. The program checks anchors in newly written sections against each project's own
    material. It joins sections in project order, rewrites the title, and saves a new version.
 
 Daily, weekly, monthly and quarterly reports share versions, manifests, staleness and Update in
@@ -1191,7 +1200,7 @@ generated during the week, a weekly report costs one writing request per project
 
 1. A week belongs to the month of its Thursday (`Week::month`, `Month::weeks`).
 2. Material: each week's current weekly section for the project, without the stats line. Weeks
-   with activity but no weekly report are listed as `unreported_weeks`, and the UI suggests
+   with activity but no weekly report are listed in `unreported_parts`, and the UI suggests
    generating them first.
 3. One request per project merges the same work across weeks into tasks, written like a weekly
    report but more general: one top-level point per task with the month's conclusion or main
@@ -1212,7 +1221,7 @@ as monthly reports read only weekly ones.
 1. A quarter is three months by their key (`2026-Q4`: October to December; `Quarter::months`).
    Its weeks are its months' weeks, so a week across a quarter boundary follows `Week::month`.
 2. Material: each month's current monthly section for the project, without the stats line.
-   Months with activity but no monthly report are listed as `unreported_months`, and the UI
+   Months with activity but no monthly report are listed in `unreported_parts`, and the UI
    suggests generating them first. A quarter with some usable monthly sections can run with
    partial coverage; one with none is skipped.
 3. One request per project merges the same work across months into threads, more general than a

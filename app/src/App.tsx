@@ -237,7 +237,7 @@ export function App() {
     } else if (viewMode === "quarterly") {
       await quarterly.refresh(quarterly.selected);
     } else if (viewMode === "projects" && project.selectedId !== null) {
-      await project.refresh(project.selectedId);
+      await project.refresh();
     } else if (viewMode === "stats") {
       await stats.refresh(stats.range, stats.includeIgnored);
     } else if (viewMode === "search") {
@@ -332,7 +332,7 @@ export function App() {
 
   useEffect(() => {
     if (viewMode === "projects" && project.selectedId !== null) {
-      void runAction(() => project.refresh(project.selectedId!));
+      void runAction(project.refresh);
     }
   }, [viewMode, project.selectedId, project.refresh, runAction]);
 
@@ -542,7 +542,7 @@ export function App() {
   const renderPeriod = (mode: PeriodMode, view: PeriodView) => {
     const wb = view.workbench;
     if (!wb) return null;
-    const period = view.selected;
+    const period = wb.date;
     const hasSessions = wb.slices.length > 0;
     const switcher = hasSessions && (
       <WorkspaceTabs
@@ -560,8 +560,7 @@ export function App() {
     return (
       <ReportPanel
         kind={mode}
-        date={wb.date}
-        scopeKey={`${mode}:${period}`}
+        date={period}
         onOpenProject={(id) => openProjectReport(id, mode)}
         onOpenPart={isLayered(mode) ? (key) => openPeriodKey(key) : undefined}
         workspaceSwitcher={switcher}
@@ -783,12 +782,15 @@ export function App() {
         renderPeriod(viewMode, periodViews[viewMode])
       );
     if (content) return content;
+    const selected = viewMode === "projects" ? project.selectedId : periodViews[viewMode].selected;
     return (
       <section className="panel">
         <div className="empty-state">
-          {viewMode === "projects"
-            ? tr.workspace.selectProject
-            : tr.workspace.selectPeriod(viewMode)}
+          {selected && !errorMsg
+            ? tr.common.loading
+            : viewMode === "projects"
+              ? tr.workspace.selectProject
+              : tr.workspace.selectPeriod(viewMode)}
         </div>
       </section>
     );

@@ -35,8 +35,9 @@ starting the review. Update the date only after completing the review, even if n
 Curating a day's journal is an interactive process, not a button: the user first sees the day's
 sessions laid out (details in a drawer on demand), creates or picks projects and assigns sessions
 to them, ignores what does not matter, and only then generates. A project is a concept the user
-creates once and keeps using; rules, regexes or a model may suggest assignments, the user
-confirms. Report prompts can be saved, edited and set as default, for users to refine over time.
+creates once and keeps using. The user confirms suggestions from rules or a model and can
+choose to have specific rules assign sessions automatically. Users can save and refine report prompts
+and choose a default.
 
 ## Two top principles
 
@@ -153,8 +154,8 @@ What the code does not make obvious. The design behind each is in the spec.
   versions and saving a user's edit are `aj_report::versions`; `aj` prints reports in the same
   display form (`versions::display_text`). Stage 1's worker pool is `stage1.rs`;
   only the main thread touches the database. Titles come from `structure::report_title` (rewritten
-  on validation and on read; the model's title is dropped); weekly and monthly stats lines (`> `)
-  come from `report_io::stats_line`. Every kind checks each new section's anchors against that
+  on validation and on read; the model's title is dropped); weekly, monthly and quarterly stats
+  lines (`> `) come from `report_io::stats_line`. Every kind checks each new section's anchors against that
   project's slices only (`report_io::verify_sections`) before splicing in sections kept by Update.
   What a generation worked around is a typed `aj_report::Warning`; the app shows the ones a
   reader needs (`components/report/generationWarnings.ts`, `hooks/useGenerationWarnings.ts`) above
@@ -278,6 +279,10 @@ What the code does not make obvious. The design behind each is in the spec.
   each with its own cancel flag; `report-progress` events carry the key. The registry and the job
   thread are `app/src-tauri/src/report_jobs.rs`; what report commands send is `report_dto.rs`.
   `Store::open` sets a 15-second `busy_timeout` so concurrent writers wait.
+- **View loading:** `hooks/useViewData.ts` keeps each workbench and report together. Key period
+  actions by the loaded workbench date. A project selection also includes its granularity and
+  actual range dates, since the same export key can cover different dates after a rollover.
+  A background refresh for a different selection must not supersede the active request.
 - **Sidebar report batches:** `useReportBatch` owns each view's selection and queue, and
   `aj_report::batch` plans from the same inputs as single reports. Monthly (quarterly) generation
   requires usable weekly (monthly) sections, and editing or generating a report one level down can

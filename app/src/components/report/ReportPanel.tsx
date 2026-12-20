@@ -44,7 +44,6 @@ interface ReportPanelProps {
   /** The period: a date, a week, month or quarter key. */
   date: string;
   kind?: PeriodMode;
-  scopeKey: string;
   workspaceSwitcher?: React.ReactNode;
   reportState: ReportState | null;
   prompts: PromptOption[];
@@ -81,14 +80,13 @@ interface ReportPanelProps {
   /** Open a day or a week linked from a note. */
   onOpenPeriod?: (key: string) => void;
   onError: (message: string) => void;
-  /** After a note was added or removed (the sidebar counts them). */
+  /** Refresh the sidebar when a period may gain or lose its last note. */
   onNotesChanged?: () => void;
 }
 
 export function ReportPanel({
   date,
   kind = "daily",
-  scopeKey,
   workspaceSwitcher,
   reportState,
   prompts,
@@ -175,7 +173,7 @@ export function ReportPanel({
     setExportOpen(false);
     setMode("preview");
     setExpandCmd({ expandAll: false, seq: 0 });
-  }, [scopeKey, versions.length]);
+  }, [kind, date, versions.length]);
 
   const [sourceFilter, chooseSourceFilter] = useSourceFilter();
   const journal = useHumanJournal(

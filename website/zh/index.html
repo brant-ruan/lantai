@@ -138,12 +138,12 @@
         <div class="step reveal">
           <div class="num">1</div>
           <h3>收拢</h3>
-          <p>兰台增量读取各个 Agent 的会话文件，按天切分长会话。你把它们放进自己建好的项目，忽略无关的；规则和模型给出建议，由你确认。</p>
+          <p>兰台增量读取会话，按天切分长会话。你可以逐条确认项目归属，也可以批量移动会话，忽略无关的内容。</p>
         </div>
         <div class="step reveal">
           <div class="num">2</div>
           <h3>起草</h3>
-          <p>每个会话先压缩成带缓存的摘要，模型再按项目起草报告：核心结论在前，细节与锚点在后。周报、月报和季报逐级在下一级报告的基础上汇总。</p>
+          <p>日报和周报共用缓存的会话摘要。即使没写日报，也能直接生成周报。月报汇总各周的周报，季报再汇总各月的月报。</p>
         </div>
         <div class="step reveal">
           <div class="num">3</div>
@@ -166,7 +166,7 @@
         <div class="feature">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="m8 12 3 3 5-6"/></svg>
           <h3>你来归类，模型起草</h3>
-          <p>项目可以放进可折叠的类别，设置的 Emoji 也会出现在报告标题中。目录、远程仓库规则或模型给出建议，你接受后才归入。可以框选多个会话，一次移动或忽略。</p>
+          <p>项目可以按类别折叠，也可以用 Emoji 标识。你可以让规则只建议项目，或直接自动归类。模型给出的建议由你确认。</p>
         </div>
         <div class="feature">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
@@ -175,8 +175,8 @@
         </div>
         <div class="feature">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16"/><path d="M20 20.5V16h-4.5"/></svg>
-          <h3>你写的字经得起重写</h3>
-          <p>点 Update 只重写有变化的项目。你的笔记永远不会被改动，你改过的 Agent 原文也原样保留，并带有修订标记。</p>
+          <h3>重写报告，笔记照旧</h3>
+          <p>更新会保留笔记和未变的章节。重写有变化的章节时，模型会参考你的修订，尽量保留仍有依据的改动。</p>
         </div>
         <div class="feature">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
@@ -186,12 +186,12 @@
         <div class="feature">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
           <h3>报告和会话一起搜</h3>
-          <p>一个搜索框，查得到某件事是哪天、在哪个项目做的，也找得到会话里的命令、报错，以及在 Claude Code、Codex 和 DeepSeek Harness 执行期间追加的指令。点开原来的轮次，还能跳转到引用它的报告。</p>
+          <p>搜到命令或报错后，可以跳转到引用它的报告。搜索也涵盖 Claude Code、Codex 和 DeepSeek Harness 执行期间追加的指令。</p>
         </div>
         <div class="feature">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 20.5h16"/><path d="M7 17v-5M12 17V7M17 17v-8"/></svg>
           <h3>工作统计看板</h3>
-          <p>活跃时长（并行会话只算一次）、连续活跃天数、常用工具、每天的工作节律，以及各模型的 Token 用量与缓存命中率。</p>
+          <p>查看活跃时长、连续活跃天数、常用工具和每天的工作节律，了解缓存命中率，比较各模型的 Token 用量。多个会话同时进行时，重叠的时间只算一次。</p>
         </div>
       </div>
       <div class="agents reveal">

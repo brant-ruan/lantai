@@ -71,14 +71,14 @@ Writing the journal is meant to be a short evening ritual, not a one-click black
 
 **① Gather**
 
-Lantai reads each agent's session files incrementally and splits long sessions by day. You put the day's sessions into projects you created and ignore the noise; rules and the model suggest, you confirm.
+Lantai reads each agent's session files incrementally and splits long sessions by day. Review project suggestions, assign sessions in bulk and ignore anything you want to leave out.
 
 </td>
 <td width="33%" valign="top">
 
 **② Draft**
 
-Each session is condensed into a cached digest, and the model drafts the report by project: key points first, details and anchors below. Weekly, monthly and quarterly reports build on the level below.
+Daily and weekly reports share cached session digests. You can write a weekly report without daily reports. Monthly reports draw on weeks, quarterly reports on months.
 
 </td>
 <td width="33%" valign="top">
@@ -97,9 +97,10 @@ flowchart LR
   B --> C["Daily slices<br/>+ projects"]
   C -->|redact · digest| D["Cached digests"]
   D --> E["Daily report"]
-  E --> F["Weekly report"]
+  D --> F["Weekly report"]
   F --> G["Monthly report"]
   G --> Q["Quarterly report"]
+  G --> Y["Year in review"]
   H["Your notes"] -.- E
   H -.- F
   H -.- G
@@ -113,7 +114,7 @@ flowchart LR
 <td width="50%" valign="top">
 
 ### You sort, the model drafts
-Group projects in collapsible categories and choose emoji to identify them in reports. Directory and remote rules or the model suggest where sessions belong, but nothing is filed until you accept. Move or ignore many sessions at once.
+Group projects in collapsible categories and give them emoji. Rules can suggest a project or assign sessions automatically. You decide which model suggestions to accept.
 
 </td>
 <td width="50%" valign="top">
@@ -126,8 +127,8 @@ Conclusions carry anchors like `[#S12.T5]` that open the exact turn they came fr
 <tr>
 <td valign="top">
 
-### Your words survive every rewrite
-Kept working after the report was written? **Update** rewrites only the projects that changed. Your notes are never touched, and your edits to the agent's text stay put and stay marked.
+### Your notes survive every rewrite
+**Update** keeps your notes and copies unchanged sections word for word. When a section changes, the model sees your edits and is asked to preserve those the new material supports.
 
 </td>
 <td valign="top">
@@ -304,7 +305,7 @@ Run `aj <command> --help` for every option.
 
 ### Shape the prompts
 
-The prompt decides a report's structure, length and tone. Built-in prompts for daily, weekly, monthly and quarterly reports and the year in review can be edited in **Settings → Prompts**, or kept as several variants on the command line (`aj prompt new mine --from standard`, then `aj prompt default mine`). Anchor rules and the "stick to the material" instructions are appended by the program, so editing a prompt can't break traceability. The program's own prompts (digests, task clusters, the report rules, the year in review's project reviews and rules) are listed read only below them, and `aj prompt show --internal digest` prints one. Every report version saves the prompt it was written with, and because digests are cached, trying a new prompt costs a single model call.
+The prompt decides a report's structure, length and tone. Built-in prompts for daily, weekly, monthly and quarterly reports and the year in review can be edited in **Settings → Prompts**, or kept as several variants on the command line (`aj prompt new mine --from standard`, then `aj prompt default mine`). Anchor rules and the "stick to the material" instructions are appended by the program, so editing a prompt can't break traceability. The program's own prompts (digests, task clusters, the report rules, the year in review's project reviews and rules) are listed read only below them, and `aj prompt show --internal digest` prints one. Each version records its prompt. Changing the writing prompt lets you reuse cached digests. Weekly, monthly and quarterly reports still need a writing request per project.
 
 ### Settings file
 

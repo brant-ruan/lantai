@@ -2,6 +2,7 @@
 // per granularity (each counted in its own unit), and the loaded workbench and rollup.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useViewData } from "./useViewData";
 import { api } from "../api";
 import type {
   ProjectRangeKey,
@@ -28,8 +29,6 @@ export function useProjectView(today: string) {
     (next: ProjectRangeKey) => setRanges((prev) => ({ ...prev, [granularity]: next })),
     [granularity],
   );
-  const [workbench, setWorkbench] = useState<ProjectWorkbench | null>(null);
-  const [rollup, setRollup] = useState<ProjectRollup | null>(null);
   const [pane, setPane] = useState<ProjectPane>("rollup");
   const [manage, setManage] = useState<ProjectManage>(null);
   /** Open a management card; it lives on the sessions tab. */
@@ -43,29 +42,23 @@ export function useProjectView(today: string) {
     [today, range, granularity],
   );
 
-  const refresh = useCallback(
-    async (projectId: number) => {
-      const [pwb, r] = await Promise.all([
-        api.projectWorkbench(projectId, params.sinceDate, params.untilDate),
-        api.getProjectRollup({
-          projectId,
-          periodKey: params.periodKey,
-          granularity,
-          sinceDate: params.sinceDate,
-          untilDate: params.untilDate,
-        }),
+  // The export key alone does not change when a rolling range moves to the next day.
+  const key = selectedId === null ? null : JSON.stringify([selectedId, granularity, params]);
+  const { data, load } = useViewData<{ workbench: ProjectWorkbench; rollup: ProjectRollup }>(key);
+  const refresh = useCallback(async () => {
+    if (key === null || selectedId === null) return;
+    await load(key, async () => {
+      const [workbench, rollup] = await Promise.all([
+        api.projectWorkbench(selectedId, params.sinceDate, params.untilDate),
+        api.getProjectRollup({ projectId: selectedId, granularity, ...params }),
       ]);
-      setWorkbench(pwb);
-      setRollup(r);
-    },
-    [params, granularity],
-  );
+      return { workbench, rollup };
+    });
+  }, [load, key, selectedId, params, granularity]);
 
   const clear = useCallback(() => {
     setSelectedId(null);
     setManage(null);
-    setWorkbench(null);
-    setRollup(null);
   }, []);
 
   return {
@@ -75,8 +68,8 @@ export function useProjectView(today: string) {
     setRange,
     granularity,
     setGranularity,
-    workbench,
-    rollup,
+    workbench: data?.workbench ?? null,
+    rollup: data?.rollup ?? null,
     pane,
     setPane,
     manage,

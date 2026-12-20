@@ -14,6 +14,13 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+### Fixed
+
+- Switching periods or projects while a report loads can no longer pair a previous report
+  with the new selection's actions. Late responses also respect the selected project range.
+- Sidebar report status checks now pick up newer data even when an earlier check fails.
+- Website footer links wrap on narrow screens so the page fits the viewport.
+
 ## [0.12.1] - 2026-12-19
 
 IR 1.0.0 · Schema 17 (unchanged from 0.12.0, no action needed when upgrading from that version).

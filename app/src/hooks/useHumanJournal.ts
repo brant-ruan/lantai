@@ -50,14 +50,14 @@ const EMPTY: HumanView = { nodes: [], placements: [] };
 
 /**
  * `reloadKey` changes whenever the report version on screen changes, since annotation
- * placements depend on it. `onCountChanged` runs after a change that may add or remove a
- * top-level note (the sidebar shows their number).
+ * placements depend on it. `onNotesChanged` runs after a change that may add or remove
+ * a notes-only period in the sidebar.
  */
 export function useHumanJournal(
   scope: HumanScope,
   reloadKey: string,
   onError: (message: string) => void,
-  onCountChanged?: () => void
+  onNotesChanged?: () => void
 ): HumanJournal {
   const [view, setView] = useState<HumanView>(EMPTY);
   const [focusId, setFocusId] = useState<number | null>(null);
@@ -78,7 +78,7 @@ export function useHumanJournal(
         try {
           const result = await task();
           // A save can finish after navigation. Refresh its original list even then.
-          if (changed) onCountChanged?.();
+          if (changed) onNotesChanged?.();
           return result;
         } catch (e) {
           onError(errorText(e));
@@ -88,7 +88,7 @@ export function useHumanJournal(
       queue.current = next;
       return next.then((r) => (scopeRef.current === started ? r : null));
     },
-    [scopeKey, onError, onCountChanged],
+    [scopeKey, onError, onNotesChanged],
   );
 
   // Reload when the scope or the report version changes. A reload of the same scope keeps the

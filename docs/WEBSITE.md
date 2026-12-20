@@ -19,7 +19,7 @@ of it, mostly developers. The page has three jobs, in order:
 the record can be automated, the meaning cannot; one journal, two hands; and this is an attempt at
 how people and agents can work together, not an answer. "Respecting the person" is shown through
 mechanisms that exist (human writing stored apart and never touched by regeneration, edit marks
-and the source filter, reports that describe without judging, assignments confirmed by the user),
+and the source filter, reports that describe without judging, user control over automatic assignment),
 not slogans. The page does not go into details such as which notes become report material.
 
 **Copy:** short, concrete, no hype ("AI-powered", "revolutionary"). Say "agents", not "coding

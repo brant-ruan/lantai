@@ -3,10 +3,20 @@
 // data changed (a scan, an assignment, a generated report). A check takes a second or more, so
 // at most one runs per kind and it ends on the latest data.
 
-import { useCallback, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { api } from "../api";
-import { staleCandidates, staleKeys, type StaleCandidateRow } from "../components/sidebar/staleReports";
+import {
+  staleCandidates,
+  staleChecker,
+  staleKeys,
+  type StaleCandidateRow,
+} from "../components/sidebar/staleReports";
 import type { PeriodMode } from "../types";
+
+// Both the sidebar marks and the batch picker include final reports.
+export async function findStale(kind: PeriodMode, candidates: string[]) {
+  return staleKeys(await api.planBatch(kind, candidates, true));
+}
 
 export interface StaleReports {
   keys: ReadonlySet<string>;
@@ -25,30 +35,10 @@ export function useStaleReports(
   const [keys, setKeys] = useState<ReadonlySet<string>>(() => new Set());
   const latest = useRef({ candidates, signature });
   latest.current = { candidates, signature };
-  // Signature of the result shown or being computed.
-  const checked = useRef<string | null>(null);
-  const running = useRef(false);
-
-  const check = useCallback(async () => {
-    if (running.current) return; // The running loop picks up the latest data.
-    running.current = true;
-    try {
-      while (checked.current !== latest.current.signature) {
-        const { candidates, signature } = latest.current;
-        checked.current = signature;
-        const found = candidates.length > 0
-          ? staleKeys(await api.planBatch(kind, candidates, true))
-          : [];
-        // Newer data is checked next; showing this result first would only flicker.
-        if (latest.current.signature === signature) setKeys(new Set(found));
-      }
-    } catch {
-      // Keep the last marks (they only hint) and try again on the next request.
-      checked.current = null;
-    } finally {
-      running.current = false;
-    }
-  }, [kind]);
+  const check = useMemo(
+    () => staleChecker(() => latest.current, (keys) => findStale(kind, keys), setKeys),
+    [kind],
+  );
 
   return { keys, signature, check };
 }

@@ -1,6 +1,5 @@
 // Shared sidebar report rows, multi-selection controls and batch actions. While the row list
-// has focus, Up / Down open the neighbouring row (one of the two key handlers outside the
-// native menu; see AGENTS.md, "Native menu").
+// has focus, Up / Down open the neighbouring row.
 
 import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { isTextInput, modalOpen } from "../../dom";
@@ -11,11 +10,9 @@ import { DropdownMenu } from "../DropdownMenu";
 import { arrowStep, stepKey } from "./listStep";
 import { ReportBatchBar } from "./ReportBatchBar";
 import { StatusDot } from "./StatusDot";
+import type { StaleCandidateRow } from "./staleReports";
 
-interface ReportListRow {
-  key: string;
-  slices: number;
-  reportStatus: "draft" | "final" | null;
+interface ReportListRow extends StaleCandidateRow {
   ignored?: boolean;
   label: ReactNode;
   meta: ReactNode;
