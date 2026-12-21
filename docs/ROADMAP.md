@@ -5,8 +5,11 @@ What Lantai does today, what comes next, and what was set aside. The design of w
 The [runtime performance results](PERFORMANCE.md) cover all four optimization phases,
 including the remaining costs and the limits of the measurements.
 
-## Where it stands (0.12.1)
+## Where it stands (0.12.2)
 
+- **Responsiveness:** The sidebar shares daily activity across periods and validates
+  cached slice hashes for background checks. Navigation and search reuse unchanged
+  rows. Report actions follow the loaded period or project range during navigation.
 - **Sources:** Claude Code, Codex CLI, Antigravity, DeepSeek Harness, WorkBuddy and OpenCode 1.x,
   read into one versioned IR, with a compatibility check per source; agents are named by open
   identifiers, and `aj export` writes the IR exchange format. Extra session folders per agent
