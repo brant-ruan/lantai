@@ -3,6 +3,7 @@
 // width while the report stays in view; the document stays centred, so it grows on both sides.
 // Double-clicking an edge restores the default.
 import React, { useRef, useState } from "react";
+import { useResizeDrag } from "../../hooks/useResizeDrag";
 import { useT } from "../../i18n";
 import { resetReportWidth, setReportWidth, useReportWidth } from "../../hooks/useReportWidth";
 
@@ -12,6 +13,7 @@ export function ReportCanvas({ children }: { children: React.ReactNode }) {
   const contentRef = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
 
+  const resize = useResizeDrag();
   const startDrag = (side: -1 | 1) => (down: React.MouseEvent) => {
     const content = contentRef.current;
     if (down.button !== 0 || !content) return;
@@ -23,20 +25,10 @@ export function ReportCanvas({ children }: { children: React.ReactNode }) {
     const startWidth = Math.min(width, room);
     const startX = down.clientX;
     setDragging(true);
-    document.body.style.userSelect = "none";
-    document.body.style.cursor = "col-resize";
-    const onMove = (ev: MouseEvent) => {
-      setReportWidth(startWidth + side * 2 * (ev.clientX - startX));
-    };
-    const onUp = () => {
-      setDragging(false);
-      document.body.style.userSelect = "";
-      document.body.style.cursor = "";
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-    };
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
+    resize(
+      (ev) => setReportWidth(startWidth + side * 2 * (ev.clientX - startX)),
+      () => setDragging(false),
+    );
   };
 
   const handle = (side: -1 | 1) => (

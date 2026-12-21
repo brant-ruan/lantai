@@ -5,7 +5,7 @@ import { AssignmentPicker } from "../project/Picker";
 import { useState } from "react";
 import { useT } from "../../i18n";
 import type { ProjectOption, SliceCard } from "../../types";
-import { assignableProjects } from "../../projectOptions";
+import { assignmentOptions } from "../../projectOptions";
 
 const PLACEHOLDER = "";
 const NONE_VALUE = "__none__";
@@ -84,7 +84,7 @@ export function BatchBar({
       </button>
       {anyActive && (
         <AssignmentPicker
-          items={assignableProjects(projects)}
+          options={assignmentOptions(projects)}
           value={PLACEHOLDER}
           disabled={busy}
           title={t.moveTitle}

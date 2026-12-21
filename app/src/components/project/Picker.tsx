@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { isImeKey } from "../../dom";
 import { useT } from "../../i18n";
+import type { assignmentOptions } from "../../projectOptions";
 import { useDirectory } from "./Directory";
 
 export function Picker({
@@ -125,7 +126,7 @@ export function ProjectChoices({
   );
 }
 export function AssignmentPicker({
-  items,
+  options,
   value,
   title,
   actions,
@@ -133,7 +134,7 @@ export function AssignmentPicker({
   disabled,
   placeholder,
 }: {
-  items: { id: number; name: string }[];
+  options: ReturnType<typeof assignmentOptions>;
   value: string;
   title: string;
   actions: [string, string][];
@@ -142,7 +143,7 @@ export function AssignmentPicker({
   placeholder?: string;
 }) {
   const tree = useDirectory(),
-    current = items.find((p) => String(p.id) === value);
+    current = options.current(value);
   const button = current
     ? tree.display(current.name)
     : (actions.find(([v]) => v === value)?.[1] ?? placeholder ?? title);
@@ -157,7 +158,7 @@ export function AssignmentPicker({
           <>
             <ProjectChoices
               current={current?.id}
-              items={items}
+              items={options.choices(current?.id)}
               choose={(id) => choose(String(id))}
             />
             <div className="dropdown-sep" />

@@ -232,6 +232,82 @@ The matcher retains compiled rules and up to U directory results for one pass.
 The sidebar still walks visible list data to apply selection and status. Reusing labels
 does not make the entire render constant time.
 
-For phase 4, sorted row bounds could reduce rectangle hit testing from a full
-scan to two binary searches plus the intersecting rows. Include the cost of maintaining
-bounds and selection order when measuring that approach.
+## Phase 4 measurements
+
+The baseline was `6bf7fdf`. An isolated 1040 × 720 WKWebView loaded production
+React components, app CSS and synthetic data. Each run used a fresh, nonpersistent
+view. The host was a small native test window. These measurements exclude Tauri
+IPC, database searches, real journal data and full application startup.
+
+### Interaction
+
+The table gives the median of three runs per build. A timer dispatched input
+between animation callbacks. Navigation and search forced a synchronous React
+render and layout. Drag times include event dispatch and a layout read, with
+queued work reflected in the next-frame measurement. Each run changed the
+selected date and query 36 times, sent eight moves per resize step for 36
+steps, then scrolled 60 px per step with six moves for 32 steps. Timing
+resolution was 1 ms. The last column measures time to the next animation
+callback including a layout read, an approximation of responsiveness.
+It cannot establish when pixels reached the display.
+
+| Interaction | Mean synchronous time before → after | Synchronous p95 | Next frame with layout p95 |
+| --- | --- | --- | --- |
+| Navigate 1,095 days | 3.81 → 2.33 ms | 5 → 3 ms | 33 → 33 ms |
+| Type with 200 previous report hits | 1.31 → 0.36 ms | 2 → 1 ms | 36 → 33 ms |
+| Resize via the drawer splitter hook | <1 → <1 ms | 1 → <1 ms | 34 → 34 ms |
+| Select across 800 rows with 75 projects | 3.84 → 1.16 ms | 4 → 1 ms | 30 → 31 ms |
+
+Only runs with one identifiable new WebContent process were used. Sampling
+CPU time and resident memory every ~120 ms across the whole sequence gave
+these medians. Samples can miss brief peaks. Scheduling varied, including one
+baseline run with a 67 ms selection p95. The window usually ran at ~30 Hz.
+
+| Process | CPU time before → after | Sampled peak RSS before → after |
+| --- | --- | --- |
+| Native test host | 0.31 → 0.30 s | 100.6 → 100.6 MiB |
+| WebContent | 2.03 → 1.21 s | 266.7 → 165.1 MiB |
+
+All runs ended at width 587 px and selected IDs 1 through 38 in order. Row
+bounds reads fell from 153,600 to 1,042. The median count of intervals over
+50 ms while selecting stayed at one per 32 steps. The median worst selection
+step including layout was 58 ms before and 62 ms after. Entering batch mode
+still mounts 800 checkboxes. Reduced CPU cost did not eliminate that pause.
+A separate stress test dispatching directly inside animation callbacks could
+charge the previous frame's pending layout to the next input. Keep the timer
+boundary when comparing dispatch times.
+
+During development, queueing React updates inside an animation callback
+added a frame of resize lag. Committing within the callback restored the
+new width by the next frame for all 18 single-move probes. Starting selection
+immediately lets React begin mounting controls before processing later moves
+together. WebKit checks also exercised focus, arrow keys, Shift ranges, fresh
+click callbacks, archived menu choices, release before a frame, blur,
+switching lists mid-drag and scrolling at an edge.
+
+### Scaling
+
+- For N session rows in document order, a binary search skips the rows above
+  the box. Measuring the K vertically overlapping rows costs O(log N + K)
+  live bounds reads per frame. DOM enumeration and ordering selected IDs
+  still cost O(N). A drag across every row still takes linear work.
+- With six moves followed by an immediate release, the old code read 600,
+  2,400 and 4,800 bounds at N = 100, 400 and 800. For ten selected rows the
+  new counts were 36, 40 and 42. At N = 800, selecting one, ten or fifty
+  rows took 24, 42 or 122 reads. The order and strict edge tests are covered
+  against the previous exhaustive predicate.
+- With P projects, filtering choices and finding labels for N assignment
+  buttons previously cost O(N × P). The shared index uses O(P) space and
+  takes expected O(P + N) work including label lookups. Filtering the menu
+  costs O(P) when opened. An archived choice stays in its original position.
+- Over 21 synchronous date changes at 90, 365 and 1,095 days the median
+  times were 1, 2 and 3 ms before, below timer resolution, 1 and 1 ms after.
+  The sidebar still traverses all rows. Keeping them mounted preserves
+  focus, range selection and scroll targets. No virtualization was added.
+- Release Rust microbenchmarks used 11 warm runs, changing one input at a
+  time. For 10,000 misses with 1, 10 and 100 compiled rules, remote matching
+  took 2.14, 1.70 and 2.17 ms and title regex matching took 0.20, 1.17 and
+  8.20 ms (medians). Regex misses still check every pattern. With 1, 10,
+  100 and 1,000 stored versions, 1,000 current-version reads took 20.68,
+  17.23, 17.17 and 15.81 ms. Neither lookup by remote nor reading the
+  current version showed growth that warranted a new index.

@@ -1,6 +1,7 @@
 // Resizable layout: a remembered, clamped size and the drag handle that changes it.
 
 import { useCallback, useEffect, useState } from "react";
+import { useResizeDrag } from "../hooks/useResizeDrag";
 import { useT } from "../i18n";
 import { readNumber, storeItem } from "../storage";
 
@@ -19,29 +20,18 @@ export function useResizableValue(
     storeItem(storageKey, String(value));
   }, [storageKey, value]);
 
+  const resize = useResizeDrag();
   const startDrag = useCallback(
     (computeNext: (ev: MouseEvent, startValue: number, startX: number) => number) =>
       (downEv: React.MouseEvent) => {
         downEv.preventDefault();
         const startX = downEv.clientX;
-        const startValue = value;
-        document.body.style.userSelect = "none";
-        document.body.style.cursor = "col-resize";
-
-        const onMove = (moveEv: MouseEvent) => {
-          const raw = computeNext(moveEv, startValue, startX);
+        resize((moveEv) => {
+          const raw = computeNext(moveEv, value, startX);
           setValue(Math.min(max, Math.max(min, raw)));
-        };
-        const onUp = () => {
-          document.body.style.userSelect = "";
-          document.body.style.cursor = "";
-          window.removeEventListener("mousemove", onMove);
-          window.removeEventListener("mouseup", onUp);
-        };
-        window.addEventListener("mousemove", onMove);
-        window.addEventListener("mouseup", onUp);
+        });
       },
-    [value, min, max],
+    [value, min, max, resize],
   );
 
   const reset = useCallback(() => {

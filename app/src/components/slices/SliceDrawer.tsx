@@ -12,7 +12,7 @@ import { SplitHandle } from "../Resizable";
 import { formatDateTime, useLanguage, useT } from "../../i18n";
 import type { Messages } from "../../locales/en";
 import { modelName } from "../../modelName";
-import { assignableProjects } from "../../projectOptions";
+import { assignmentOptions } from "../../projectOptions";
 import { TurnMarkdown, TurnViewPills, useTurnView, type TurnView } from "./TurnMarkdown";
 
 interface SliceDrawerProps {
@@ -297,7 +297,7 @@ export function SliceDrawer({
                   <label>
                     {td.projectOverride}
                     <AssignmentPicker
-                      items={assignableProjects(projects, detail.slice.projectOverrideId)}
+                      options={assignmentOptions(projects)}
                       value={String(detail.slice.projectOverrideId ?? "")}
                       title={td.projectOverride}
                       actions={[["", td.followSession]]}

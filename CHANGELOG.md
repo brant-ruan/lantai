@@ -16,6 +16,10 @@ stored data or exported IR is affected:
 
 ### Changed
 
+- Daily navigation and search typing reuse unchanged rows. Session selection
+  measures fewer rows, project menus share a lookup table across the list,
+  and dragging a splitter or report edge combines moves within a frame.
+
 - Sidebar checks reuse validated slice hashes. Report batches group nearby refreshes,
   and changing statistics filters avoids repeating report coverage work. Agent
   compatibility checks run when opening Agents settings.

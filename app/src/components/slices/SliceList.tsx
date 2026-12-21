@@ -10,9 +10,10 @@ import type { ProjectOption, SliceCard } from "../../types";
 import { BatchBar } from "./BatchBar";
 import { SliceRow } from "./SliceRow";
 import { MarqueeRect } from "../MarqueeRect";
+import { useStableEvent } from "../../hooks/useStableEvent";
 import { useSliceSelection } from "../../hooks/useSliceSelection";
 import { useT } from "../../i18n";
-import { assignableProjects } from "../../projectOptions";
+import { assignmentOptions } from "../../projectOptions";
 
 interface SliceListProps {
   date: string;
@@ -227,16 +228,19 @@ export function SliceList({
     closeNewProject();
   };
 
+  const options = useMemo(() => assignmentOptions(projects), [projects]);
+  const ignore = useStableEvent(onToggleSliceIgnore);
+  const accept = useStableEvent(onAcceptSuggestion);
+  const assign = useStableEvent(handleAssignSelect);
+  const open = useStableEvent((e: React.MouseEvent, id: number) => {
+    if (!selection.onRowClick(e, id)) onOpenSlice(id);
+  });
   const rowProps = (slice: SliceCard) => ({
     slice,
     showDate,
     opened: selectedSliceId === slice.id,
     checked: selectedSet.has(slice.id),
     selecting,
-    onToggleChecked: () => selection.toggle(slice.id),
-    onClick: (e: React.MouseEvent) => {
-      if (!selection.onRowClick(e, slice.id)) onOpenSlice(slice.id);
-    },
   });
 
   const filterPill = (key: Filter, label: string, disabled = false) => (
@@ -394,7 +398,12 @@ export function SliceList({
             {shownFilter === "ignored" ? (
               <div className="slice-group">
                 {ignoredSlices.map((slice) => (
-                  <SliceRow key={slice.id} {...rowProps(slice)}>
+                  <SliceRow
+                    key={slice.id}
+                    {...rowProps(slice)}
+                    onToggleChecked={() => selection.toggle(slice.id)}
+                    onClick={(e) => open(e, slice.id)}
+                  >
                     <button
                       type="button"
                       className="btn btn-secondary btn-xs"
@@ -422,56 +431,18 @@ export function SliceList({
                     </span>
                     <span className="muted-line">{items.length}</span>
                   </div>
-                  {items.map((slice) => {
-                    const selectVal =
-                      slice.projectId !== null
-                        ? String(slice.projectId)
-                        : slice.assignmentSource === "manual"
-                          ? NONE_VALUE
-                          : UNASSIGN_VALUE;
-                    return (
-                      <SliceRow key={slice.id} {...rowProps(slice)}>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-xs slice-hover-action"
-                          onClick={() => void onToggleSliceIgnore(slice)}
-                          title={t.ignoreTitle}
-                        >
-                          {t.ignore}
-                        </button>
-                        {slice.projectId === null &&
-                          slice.suggestedProjectId !== null && (
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-xs"
-                            title={
-                              slice.suggestionReason
-                                ? t.suggestion(slice.suggestionSource, slice.suggestionReason)
-                                : undefined
-                            }
-                            onClick={() => void onAcceptSuggestion([slice.sessionId])}
-                          >
-                            ✓{" "}
-                            {slice.suggestedProjectName && tree.display(slice.suggestedProjectName)}
-                          </button>
-                        )}
-                        <AssignmentPicker
-                          items={assignableProjects(projects, slice.projectId)}
-                          value={selectVal}
-                          title={t.assignTitle}
-                          actions={[
-                            [NEW_PROJECT_VALUE, t.newProject],
-                            ...(slice.projectOverrideId !== null
-                              ? [[FOLLOW_SESSION_VALUE, t.followSession] as [string, string]]
-                              : []),
-                            [UNASSIGN_VALUE, t.unassigned],
-                            [NONE_VALUE, t.noProject],
-                          ]}
-                          onChange={(v) => void handleAssignSelect(slice, v)}
-                        />
-                      </SliceRow>
-                    );
-                  })}
+                  {items.map((slice) => (
+                    <ActiveSliceRow
+                      key={slice.id}
+                      {...rowProps(slice)}
+                      toggle={selection.toggle}
+                      open={open}
+                      options={options}
+                      assign={assign}
+                      onToggleSliceIgnore={ignore}
+                      onAcceptSuggestion={accept}
+                    />
+                  ))}
                 </div>
               ))
             )}
@@ -482,3 +453,71 @@ export function SliceList({
     </section>
   );
 }
+
+type ActiveRowProps = Pick<SliceListProps, "onToggleSliceIgnore" | "onAcceptSuggestion"> &
+  Pick<React.ComponentProps<typeof SliceRow>, "slice" | "showDate" | "opened" | "checked" | "selecting"> & {
+    options: ReturnType<typeof assignmentOptions>;
+    assign: (slice: SliceCard, value: string) => Promise<void>;
+    toggle: (id: number) => void;
+    open: (e: React.MouseEvent, id: number) => void;
+  };
+
+const ActiveSliceRow = React.memo(function ActiveSliceRow({
+  slice, options, assign, toggle, open, onToggleSliceIgnore, onAcceptSuggestion, ...row
+}: ActiveRowProps) {
+  const t = useT().sliceList;
+  const tree = useDirectory();
+  const selectVal =
+    slice.projectId !== null
+      ? String(slice.projectId)
+      : slice.assignmentSource === "manual"
+        ? NONE_VALUE
+        : UNASSIGN_VALUE;
+  return (
+    <SliceRow
+      {...row}
+      slice={slice}
+      onToggleChecked={() => toggle(slice.id)}
+      onClick={(e) => open(e, slice.id)}
+    >
+      <button
+        type="button"
+        className="btn btn-ghost btn-xs slice-hover-action"
+        onClick={() => void onToggleSliceIgnore(slice)}
+        title={t.ignoreTitle}
+      >
+        {t.ignore}
+      </button>
+      {slice.projectId === null &&
+        slice.suggestedProjectId !== null && (
+        <button
+          type="button"
+          className="btn btn-secondary btn-xs"
+          title={
+            slice.suggestionReason
+              ? t.suggestion(slice.suggestionSource, slice.suggestionReason)
+              : undefined
+          }
+          onClick={() => void onAcceptSuggestion([slice.sessionId])}
+        >
+          ✓{" "}
+          {slice.suggestedProjectName && tree.display(slice.suggestedProjectName)}
+        </button>
+      )}
+      <AssignmentPicker
+        options={options}
+        value={selectVal}
+        title={t.assignTitle}
+        actions={[
+          [NEW_PROJECT_VALUE, t.newProject],
+          ...(slice.projectOverrideId !== null
+            ? [[FOLLOW_SESSION_VALUE, t.followSession] as [string, string]]
+            : []),
+          [UNASSIGN_VALUE, t.unassigned],
+          [NONE_VALUE, t.noProject],
+        ]}
+        onChange={(v) => void assign(slice, v)}
+      />
+    </SliceRow>
+  );
+});

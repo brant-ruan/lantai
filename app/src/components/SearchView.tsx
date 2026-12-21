@@ -4,7 +4,8 @@
 // Escape while open).
 
 import { useDirectory, ProjectOptions } from "./project/Directory";
-import { useEffect, useMemo, useRef } from "react";
+import { useStableEvent } from "../hooks/useStableEvent";
+import { memo, useEffect, useRef } from "react";
 import { AgentBadge } from "./AgentBadge";
 import { isImeKey, modalOpen } from "../dom";
 import { useLanguage, useT, weekdayName } from "../i18n";
@@ -53,7 +54,8 @@ export function SearchView({
   const t = useT();
   const tree = useDirectory();
   const s = t.search;
-  const { lang } = useLanguage();
+  const openReport = useStableEvent(onOpenReport);
+  const openSlice = useStableEvent(onOpenSlice);
   const { params, update, results, loading, error } = search;
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -75,20 +77,6 @@ export function SearchView({
     inputRef.current?.select();
   }, [search.focusSeq]);
 
-  const byDay = useMemo(() => {
-    const days: { date: string; slices: SliceSearchHit[] }[] = [];
-    for (const hit of results?.sessions ?? []) {
-      const last = days[days.length - 1];
-      if (last && last.date === hit.localDate) last.slices.push(hit);
-      else days.push({ date: hit.localDate, slices: [hit] });
-    }
-    return days;
-  }, [results]);
-
-  const turnCount = (results?.sessions ?? []).reduce(
-    (n, h) => n + h.turns.length,
-    0,
-  );
   const showReports = params.layer !== "sessions";
   const showSessions = params.layer !== "reports";
   const hasQuery = params.query.trim().length > 0;
@@ -96,38 +84,6 @@ export function SearchView({
     results &&
     (!showReports || results.reports.length === 0) &&
     (!showSessions || results.sessions.length === 0);
-
-  const reportLabel = (r: ReportRef) =>
-    `${t.reportKinds[r.kind] ?? r.kind} ${r.periodKey}`;
-
-  const citedBy = (refs: ReportRef[]) =>
-    refs.length > 0 && (
-      <span className="search-cited">
-        <span className="muted">{s.citedBy}</span>
-        {refs.map((r) => (
-          <button
-            key={`${r.kind}|${r.periodKey}`}
-            type="button"
-            className="search-chip"
-            title={s.openReport}
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenReport(r.kind, r.periodKey);
-            }}
-          >
-            {reportLabel(r)}
-          </button>
-        ))}
-      </span>
-    );
-
-  const fieldRows = (snippets: FieldSnippet[]) =>
-    snippets.map((sn, i) => (
-      <div key={i} className="search-field-row">
-        <span className="search-field">{s.fields[sn.field] ?? sn.field}</span>
-        <Snippet parts={sn.parts} />
-      </div>
-    ));
 
   return (
     <section className="panel search-panel">
@@ -236,119 +192,188 @@ export function SearchView({
         {!hasQuery && <div className="empty-state">{s.empty}</div>}
         {hasQuery && nothing && !loading && <div className="empty-state">{s.noResults}</div>}
 
-        {hasQuery && results && showReports && results.reports.length > 0 && (
-          <div className="search-group">
-            <h3 className="search-group-title">
-              {s.reports(results.reports.length)}
-            </h3>
-            {results.reports.map((hit, i) => (
-              <button
-                key={`${hit.kind}|${hit.periodKey}|${hit.section ?? ""}|${i}`}
-                type="button"
-                className="search-hit"
-                title={s.openReport}
-                onClick={() => onOpenReport(hit.kind, hit.periodKey)}
-              >
-                <div className="search-hit-head">
-                  <span className="badge">
-                    {t.reportKinds[hit.kind] ?? hit.kind}
-                  </span>
-                  <span className="search-period">
-                    {hit.periodKey}
-                    {hit.kind === "daily" && (
-                      <span className="muted"> {weekdayName(lang, hit.periodKey)}</span>
-                    )}
-                  </span>
-                  <span className="search-section">
-                    {hit.section ?? (hit.human ? t.human.dayNotes : s.header)}
-                  </span>
-                  {hit.human && <span className="badge badge-human">{s.note}</span>}
-                </div>
-                {hit.snippets.map((sn, j) => (
-                  <div key={j} className="search-field-row">
-                    <Snippet parts={sn} />
-                  </div>
-                ))}
-              </button>
-            ))}
-            {results.reportsTruncated && (
-              <div className="muted search-note">{s.reportsTruncated}</div>
-            )}
-          </div>
-        )}
-
-        {hasQuery && results && showSessions && results.sessions.length > 0 && (
-          <div className="search-group">
-            <h3 className="search-group-title">
-              {s.sessions(results.sessions.length, turnCount)}
-            </h3>
-            {byDay.map((day) => (
-              <div key={day.date} className="search-day">
-                <div className="search-day-title">
-                  {day.date} <span className="muted">{weekdayName(lang, day.date)}</span>
-                </div>
-                {day.slices.map((hit) => (
-                  <div key={hit.sliceId} className="search-slice">
-                    <button
-                      type="button"
-                      className="search-slice-head"
-                      onClick={() => onOpenSlice(hit.sliceId)}
-                    >
-                      <AgentBadge agent={hit.agent} name={hit.agentName} />
-                      <span className="search-slice-title">{hit.title || s.untitled}</span>
-                      <span className="muted">
-                        {hit.projectName ? tree.path(hit.projectName) : s.unassigned}
-                      </span>
-                      {hit.ignored && <span className="badge">{s.ignored}</span>}
-                      <span className="muted search-slice-id">S{hit.sliceId}</span>
-                    </button>
-                    {hit.titleSnippets.length > 0 && (
-                      <div className="search-turn search-turn-static">
-                        {fieldRows(hit.titleSnippets)}
-                      </div>
-                    )}
-                    {citedBy(hit.citedBy)}
-                    {hit.turns.map((turn) => (
-                      <div
-                        key={turn.turnIndex}
-                        role="button"
-                        tabIndex={0}
-                        className="search-turn"
-                        title={s.openTurn}
-                        onClick={() => onOpenSlice(hit.sliceId, turn.turnIndex)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter")
-                            onOpenSlice(hit.sliceId, turn.turnIndex);
-                        }}
-                      >
-                        <span className="search-turn-index">
-                          T{turn.turnIndex}
-                        </span>
-                        <div className="search-turn-body">
-                          {fieldRows(turn.snippets)}
-                          {citedBy(
-                            turn.citedBy.filter(
-                              (r) =>
-                                !hit.citedBy.some(
-                                  (c) =>
-                                    c.kind === r.kind &&
-                                    c.periodKey === r.periodKey,
-                                ),
-                            ),
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            ))}
-            {results.sessionsTruncated && (
-              <div className="muted search-note">{s.sessionsTruncated}</div>
-            )}
-          </div>
+        {hasQuery && results && (
+          <SearchHits
+            results={results}
+            showReports={showReports}
+            showSessions={showSessions}
+            path={tree.path}
+            onOpenReport={openReport}
+            onOpenSlice={openSlice}
+          />
         )}
       </div>
     </section>
   );
 }
+
+const SearchHits = memo(function SearchHits({
+  results, showReports, showSessions, path, onOpenReport, onOpenSlice,
+}: Pick<SearchViewProps, "onOpenReport" | "onOpenSlice"> & {
+  results: NonNullable<SearchState["results"]>;
+  showReports: boolean;
+  showSessions: boolean;
+  path: ReturnType<typeof useDirectory>["path"];
+}) {
+  const { lang, t } = useLanguage();
+  const s = t.search;
+  const byDay: { date: string; slices: SliceSearchHit[] }[] = [];
+  for (const hit of results.sessions) {
+    const last = byDay[byDay.length - 1];
+    if (last && last.date === hit.localDate) last.slices.push(hit);
+    else byDay.push({ date: hit.localDate, slices: [hit] });
+  }
+
+  const turnCount = results.sessions.reduce(
+    (n, h) => n + h.turns.length,
+    0,
+  );
+  const reportLabel = (r: ReportRef) =>
+    `${t.reportKinds[r.kind] ?? r.kind} ${r.periodKey}`;
+
+  const citedBy = (refs: ReportRef[]) =>
+    refs.length > 0 && (
+      <span className="search-cited">
+        <span className="muted">{s.citedBy}</span>
+        {refs.map((r) => (
+          <button
+            key={`${r.kind}|${r.periodKey}`}
+            type="button"
+            className="search-chip"
+            title={s.openReport}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenReport(r.kind, r.periodKey);
+            }}
+          >
+            {reportLabel(r)}
+          </button>
+        ))}
+      </span>
+    );
+
+  const fieldRows = (snippets: FieldSnippet[]) =>
+    snippets.map((sn, i) => (
+      <div key={i} className="search-field-row">
+        <span className="search-field">{s.fields[sn.field] ?? sn.field}</span>
+        <Snippet parts={sn.parts} />
+      </div>
+    ));
+
+  return (
+    <>
+      {showReports && results.reports.length > 0 && (
+        <div className="search-group">
+          <h3 className="search-group-title">
+            {s.reports(results.reports.length)}
+          </h3>
+          {results.reports.map((hit, i) => (
+            <button
+              key={`${hit.kind}|${hit.periodKey}|${hit.section ?? ""}|${i}`}
+              type="button"
+              className="search-hit"
+              title={s.openReport}
+              onClick={() => onOpenReport(hit.kind, hit.periodKey)}
+            >
+              <div className="search-hit-head">
+                <span className="badge">
+                  {t.reportKinds[hit.kind] ?? hit.kind}
+                </span>
+                <span className="search-period">
+                  {hit.periodKey}
+                  {hit.kind === "daily" && (
+                    <span className="muted"> {weekdayName(lang, hit.periodKey)}</span>
+                  )}
+                </span>
+                <span className="search-section">
+                  {hit.section ?? (hit.human ? t.human.dayNotes : s.header)}
+                </span>
+                {hit.human && <span className="badge badge-human">{s.note}</span>}
+              </div>
+              {hit.snippets.map((sn, j) => (
+                <div key={j} className="search-field-row">
+                  <Snippet parts={sn} />
+                </div>
+              ))}
+            </button>
+          ))}
+          {results.reportsTruncated && (
+            <div className="muted search-note">{s.reportsTruncated}</div>
+          )}
+        </div>
+      )}
+
+      {showSessions && results.sessions.length > 0 && (
+        <div className="search-group">
+          <h3 className="search-group-title">
+            {s.sessions(results.sessions.length, turnCount)}
+          </h3>
+          {byDay.map((day) => (
+            <div key={day.date} className="search-day">
+              <div className="search-day-title">
+                {day.date} <span className="muted">{weekdayName(lang, day.date)}</span>
+              </div>
+              {day.slices.map((hit) => (
+                <div key={hit.sliceId} className="search-slice">
+                  <button
+                    type="button"
+                    className="search-slice-head"
+                    onClick={() => onOpenSlice(hit.sliceId)}
+                  >
+                    <AgentBadge agent={hit.agent} name={hit.agentName} />
+                    <span className="search-slice-title">{hit.title || s.untitled}</span>
+                    <span className="muted">
+                      {hit.projectName ? path(hit.projectName) : s.unassigned}
+                    </span>
+                    {hit.ignored && <span className="badge">{s.ignored}</span>}
+                    <span className="muted search-slice-id">S{hit.sliceId}</span>
+                  </button>
+                  {hit.titleSnippets.length > 0 && (
+                    <div className="search-turn search-turn-static">
+                      {fieldRows(hit.titleSnippets)}
+                    </div>
+                  )}
+                  {citedBy(hit.citedBy)}
+                  {hit.turns.map((turn) => (
+                    <div
+                      key={turn.turnIndex}
+                      role="button"
+                      tabIndex={0}
+                      className="search-turn"
+                      title={s.openTurn}
+                      onClick={() => onOpenSlice(hit.sliceId, turn.turnIndex)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter")
+                          onOpenSlice(hit.sliceId, turn.turnIndex);
+                      }}
+                    >
+                      <span className="search-turn-index">
+                        T{turn.turnIndex}
+                      </span>
+                      <div className="search-turn-body">
+                        {fieldRows(turn.snippets)}
+                        {citedBy(
+                          turn.citedBy.filter(
+                            (r) =>
+                              !hit.citedBy.some(
+                                (c) =>
+                                  c.kind === r.kind &&
+                                  c.periodKey === r.periodKey,
+                              ),
+                          ),
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          ))}
+          {results.sessionsTruncated && (
+            <div className="muted search-note">{s.sessionsTruncated}</div>
+          )}
+        </div>
+      )}
+    </>
+  );
+});

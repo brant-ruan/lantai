@@ -589,6 +589,15 @@ Saved reports and notes can add rows after grouping. A note edit can refresh jus
 its own list. Workbench cards read their sessions in bounded batches. The drawer
 uses the same ordered turns and items for display, dehydrated size and digest checks.
 
+Sidebar navigation and search reuse unchanged rows while preserving focus and links.
+Session lists index project labels once per project list and filter the assignment
+choices when a menu opens, keeping the current archived project visible.
+Start session rectangle selection immediately so the first frame can show the
+batch controls. Combine subsequent moves and column resizing by animation
+frame and apply any pending movement on release. Session rows
+are in vertical document order, so the hit test can skip rows above the rectangle
+by binary search. Read current bounds on each pass to account for scrolling and reflow.
+
 ### Reading reports
 
 A report renders as a one-line title (written by the program), one card per project (with a link

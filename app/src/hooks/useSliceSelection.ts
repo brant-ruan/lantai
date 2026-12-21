@@ -7,6 +7,8 @@
 // `onMouseDown`, and renders `marquee` (content coordinates) as an overlay.
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { dragFrame } from "./dragFrame";
+import { sliceHits } from "./sliceHits";
 import { isTextInput, modalOpen } from "../dom";
 
 /** Pointer travel before a press becomes a rectangle drag instead of a click. */
@@ -46,7 +48,12 @@ export function useSliceSelection(orderedIds: number[], resetKey: unknown) {
   }, []);
 
   // A different day, week or project: slice ids no longer mean the same rows.
-  useEffect(clear, [resetKey, clear]);
+  const stopDrag = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    clear();
+    setMarquee(null);
+    return () => stopDrag.current?.();
+  }, [resetKey, clear]);
 
   // Rows that left the list (filter change, refresh) drop out of the selection.
   useEffect(() => {
@@ -120,6 +127,7 @@ export function useSliceSelection(orderedIds: number[], resetKey: unknown) {
       if ((down.target as HTMLElement).closest(NO_DRAG)) return;
       // No focus ring or text selection from the press; a plain click still fires.
       down.preventDefault();
+      stopDrag.current?.();
 
       const base = down.metaKey || down.ctrlKey || down.shiftKey ? selectedRef.current : [];
       const toContent = (x: number, y: number) => {
@@ -147,15 +155,12 @@ export function useSliceSelection(orderedIds: number[], resetKey: unknown) {
         const right = left + rect.width;
         const bottom = top + rect.height;
         const hits = new Set(base);
-        host.querySelectorAll<HTMLElement>("[data-slice-id]").forEach((el) => {
-          const r = el.getBoundingClientRect();
-          if (r.right > left && r.left < right && r.bottom > top && r.top < bottom) {
-            hits.add(Number(el.dataset.sliceId));
-          }
-        });
+        const rows = host.querySelectorAll<HTMLElement>("[data-slice-id]");
+        sliceHits(rows, { left, top, right, bottom }, (el) => hits.add(Number(el.dataset.sliceId)));
         setSelected(hits);
       };
 
+      const pending = dragFrame(update);
       const autoScroll = () => {
         const r = host.getBoundingClientRect();
         const dy =
@@ -163,7 +168,7 @@ export function useSliceSelection(orderedIds: number[], resetKey: unknown) {
         if (dy === 0) return;
         const before = host.scrollTop;
         host.scrollTop += dy;
-        if (host.scrollTop !== before) update();
+        if (host.scrollTop !== before) pending.schedule();
       };
 
       const onMove = (e: MouseEvent) => {
@@ -175,18 +180,30 @@ export function useSliceSelection(orderedIds: number[], resetKey: unknown) {
           document.body.classList.add("marquee-dragging");
           window.getSelection()?.removeAllRanges();
           scrollTimer = window.setInterval(autoScroll, 30);
+          // Give React time to mount all checkboxes before the first frame.
+          update();
+        } else {
+          pending.schedule();
         }
         e.preventDefault();
-        update();
       };
 
-      const onUp = () => {
+      const cancel = () => {
+        stopDrag.current = null;
+        pending.cancel();
+        window.removeEventListener("blur", onUp);
         window.removeEventListener("mousemove", onMove);
         window.removeEventListener("mouseup", onUp);
         if (scrollTimer !== null) window.clearInterval(scrollTimer);
+        if (dragging) document.body.classList.remove("marquee-dragging");
+      };
+
+      const onUp = (event: Event) => {
+        pending.flush();
+        cancel();
         if (!dragging) return;
-        document.body.classList.remove("marquee-dragging");
         setMarquee(null);
+        if (event.type === "blur") return;
         // A drag that ends on the row it started on would also fire that row's click.
         const swallow = (e: MouseEvent) => {
           e.stopPropagation();
@@ -196,6 +213,8 @@ export function useSliceSelection(orderedIds: number[], resetKey: unknown) {
         window.setTimeout(() => window.removeEventListener("click", swallow, true), 0);
       };
 
+      stopDrag.current = cancel;
+      window.addEventListener("blur", onUp);
       window.addEventListener("mousemove", onMove);
       window.addEventListener("mouseup", onUp);
     },

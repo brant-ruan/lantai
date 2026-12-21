@@ -304,6 +304,11 @@ What the code does not make obvious. The design behind each is in the spec.
   before running and drains `hooks/reportRefresh.ts` before leaving the running state.
   Startup and search use `agent_switches`. Only the Agents settings page needs
   `agent_sources` and its probes.
+- **Session selection:** Both session lists keep `data-slice-id` rows in a single
+  vertical column in DOM order. `hooks/sliceHits.ts` binary-searches live row bounds.
+  Revisit the search if rows ever overlap or wrap into columns. `hooks/dragFrame.ts`
+  commits queued movement inside the animation callback. Deferring that React update
+  adds one frame of lag in WebKit. Keep the release flush for short drags.
 - **Sidebar report batches:** `useReportBatch` owns each view's selection and queue, and
   `aj_report::batch` plans from the same inputs as single reports. Monthly (quarterly) generation
   requires usable weekly (monthly) sections, and editing or generating a report one level down can
