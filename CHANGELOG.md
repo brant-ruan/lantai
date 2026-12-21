@@ -14,6 +14,14 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+### Changed
+
+- The daily sidebar reuses weekday labels and avoids rebuilding them on each progress
+  update. Changing the report language refreshes the lists once.
+- Scans reuse compiled project rules and Git lookups. Batch assignment and ignore
+  changes are saved together, and returning several sessions to automatic assignment
+  runs the rules once for the batch.
+
 ### Fixed
 
 - Switching periods or projects while a report loads can no longer pair a previous report

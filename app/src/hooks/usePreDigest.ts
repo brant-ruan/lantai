@@ -33,12 +33,8 @@ export function usePreDigest({ allowed, workbench, engine, refreshDailyView, run
     void runAction(async () => setAgentSources(await api.agentSources()));
   }, [runAction]);
 
-  // Ticks every minute so live slices are picked up once they go quiet.
-  const [clock, setClock] = useState(() => Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setClock(Date.now()), 60_000);
-    return () => window.clearInterval(id);
-  }, []);
+  // Only wake the view while eligible live slices are waiting to go quiet.
+  const [tick, setTick] = useState(0);
 
   // The day's slices that still need a digest, judged by the backend as generating would judge
   // them for the model pre-digest uses (an outdated digest counts as none). Fetched again
@@ -67,14 +63,17 @@ export function usePreDigest({ allowed, workbench, engine, refreshDailyView, run
     // would be outdated by the next turn.
     const quietMs = workbench.quietMinutes * 60_000;
     const candidates = pendingSlices.slices.filter((s) => agents.has(s.agent));
-    const pending = candidates.find((s) => clock - Date.parse(s.endedAt) >= quietMs);
+    const now = Date.now();
+    const pending = candidates.find((s) => now - Date.parse(s.endedAt) >= quietMs);
     if (!pending) {
       setIdleStatus(
         candidates.length > 0
           ? t.waiting(candidates.length)
           : t.allCached,
       );
-      return;
+      if (candidates.length === 0) return;
+      const retry = window.setTimeout(() => setTick((n) => n + 1), 60_000);
+      return () => window.clearTimeout(retry);
     }
     const timer = window.setTimeout(() => {
       void (async () => {
@@ -93,7 +92,7 @@ export function usePreDigest({ allowed, workbench, engine, refreshDailyView, run
       })();
     }, 2500);
     return () => window.clearTimeout(timer);
-  }, [agents, paused, allowed, digesting, workbench, pendingSlices, engine, refreshDailyView, clock, t]);
+  }, [agents, paused, allowed, digesting, workbench, pendingSlices, engine, refreshDailyView, tick, t]);
 
   /** Apply new agent settings; a paused pre-digest gets another chance. */
   const updateAgentSources = (next: AgentSource[]) => {

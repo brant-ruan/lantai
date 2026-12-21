@@ -918,15 +918,15 @@ pub fn set_session_ignored(
 }
 
 #[tauri::command(async)]
-pub fn set_slice_ignore_state(
+pub fn set_slice_ignore_states(
     state: tauri::State<'_, AppState>,
-    slice_id: i64,
+    slice_ids: Vec<i64>,
     ignore_state: String,
 ) -> CmdResult<()> {
     let ignore_state = IgnoreState::parse_or_err(&ignore_state)?;
     let store = state.open_store()?;
     store
-        .set_slice_ignore_state(slice_id, ignore_state)
+        .set_slice_ignore_states(&slice_ids, ignore_state)
         .map_err(CmdError::from)
 }
 

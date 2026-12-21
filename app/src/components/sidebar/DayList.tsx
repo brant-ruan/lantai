@@ -1,5 +1,6 @@
 // Daily sidebar labels, stats and filters for the shared report list.
 
+import { useMemo } from "react";
 import type { ReportBatch } from "../../hooks/useReportBatch";
 import { useLanguage, weekdayName } from "../../i18n";
 import type { DayOverview, GenStage } from "../../types";
@@ -23,7 +24,7 @@ export function DayList(props: DayListProps) {
   const { days, today, currentWeek } = props;
   const { lang, t } = useLanguage();
   const td = t.dayList;
-  const rows = days.map((d) => {
+  const rows = useMemo(() => days.map((d) => {
     const ignored = d.slices === 0 && d.ignoredSlices > 0;
     return {
       key: d.localDate,
@@ -56,7 +57,7 @@ export function DayList(props: DayListProps) {
         </>
       ),
     };
-  });
+  }), [days, today, lang, t, td]);
 
   return (
     <ReportList

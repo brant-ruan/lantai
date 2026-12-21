@@ -1,13 +1,12 @@
 //! Applies rule matches to sessions: auto-apply rules assign directly, the rest become suggestions awaiting confirmation.
 
 use std::collections::HashSet;
-use std::path::Path;
 
-use aj_store::{AssignmentSource, RuleRow, SessionRow, Store, SuggestionSource};
+use aj_store::{AssignmentSource, SessionRow, Store, SuggestionSource};
 use anyhow::Result;
 
 use super::git;
-use super::matcher::{match_rules, MatchContext};
+use super::matcher::{MatchContext, RuleMatcher};
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct EvaluateStats {
@@ -21,19 +20,25 @@ pub struct EvaluateStats {
 
 /// The rules in effect: those of archived projects are paused.
 pub struct ActiveRules {
-    rules: Vec<RuleRow>,
+    matcher: RuleMatcher,
     archived: HashSet<i64>,
+    repositories: git::Repositories,
 }
 
 impl ActiveRules {
     pub fn load(store: &Store) -> Result<Self> {
         let archived: HashSet<i64> = store.archived_project_ids()?.into_iter().collect();
-        let rules = store
-            .rules()?
-            .into_iter()
-            .filter(|r| !archived.contains(&r.project_id))
-            .collect();
-        Ok(Self { rules, archived })
+        let matcher = RuleMatcher::new(
+            store
+                .rules()?
+                .into_iter()
+                .filter(|r| !archived.contains(&r.project_id)),
+        );
+        Ok(Self {
+            matcher,
+            archived,
+            repositories: git::Repositories::default(),
+        })
     }
 }
 
@@ -41,7 +46,7 @@ impl ActiveRules {
 /// are sessions a rule assigned to a project that has since been archived.
 pub fn evaluate_session(
     store: &Store,
-    active: &ActiveRules,
+    active: &mut ActiveRules,
     session: &SessionRow,
     cwd: Option<String>,
     stats: &mut EvaluateStats,
@@ -56,56 +61,65 @@ pub fn evaluate_session(
     {
         return Ok(());
     }
-    let rules = active.rules.as_slice();
     stats.evaluated += 1;
 
-    // Repository info can only be probed while the directory still exists; otherwise keep what was recorded before.
-    let mut git_root = session.git_root.clone();
-    let mut git_remote = session.git_remote.clone();
-    if let Some(cwd) = &cwd {
-        if let Some(root) = git::find_git_root(Path::new(cwd)) {
-            git_remote = git::read_remote(&root).or(git_remote);
-            git_root = Some(root.to_string_lossy().into_owned());
-        }
-        if git_root != session.git_root || git_remote != session.git_remote {
-            store.set_session_git(session.id, git_root.as_deref(), git_remote.as_deref())?;
-        }
+    let first_prompt = if active.matcher.needs_prompt() {
+        store.first_prompt(session.id)?
+    } else {
+        None
+    };
+    // A missing directory or remote must not erase earlier observations.
+    let repo = cwd
+        .as_deref()
+        .and_then(|path| active.repositories.get(path));
+    let git_root = repo
+        .map(|r| r.root.as_str())
+        .or(session.git_root.as_deref());
+    let git_remote = repo
+        .and_then(|r| r.remote.as_deref())
+        .or(session.git_remote.as_deref());
+    if git_root != session.git_root.as_deref() || git_remote != session.git_remote.as_deref() {
+        store.set_session_git(session.id, git_root, git_remote)?;
     }
+    let matched = active.matcher.best_match(&MatchContext {
+        cwd: cwd.as_deref(),
+        git_root,
+        git_remote,
+        title: session.title.as_deref(),
+        first_prompt: first_prompt.as_deref(),
+    });
 
-    let first_prompt = store.first_prompt(session.id)?;
-    let matched = match_rules(
-        rules,
-        &MatchContext {
-            cwd: cwd.as_deref(),
-            git_root: git_root.as_deref(),
-            git_remote: git_remote.as_deref(),
-            title: session.title.as_deref(),
-            first_prompt: first_prompt.as_deref(),
-        },
-    );
-
+    if session.assignment_source == AssignmentSource::Rule
+        && !matched.as_ref().is_some_and(|m| m.auto_apply)
+    {
+        store.unassign_rule(session.id)?;
+    }
     match matched {
         Some(m) if m.auto_apply => {
-            store.assign_by_rule(session.id, m.project_id)?;
             let already = session.assignment_source == AssignmentSource::Rule
                 && session.project_id == Some(m.project_id);
+            if !already || session.suggested_project_id.is_some() {
+                store.assign_by_rule(session.id, m.project_id)?;
+            }
             if !already {
                 stats.new_assignments += 1;
             }
         }
         Some(m) => {
-            // Previously assigned by an auto-apply rule, now only a suggestion: back to unassigned.
-            store.unassign_rule(session.id)?;
-            store.set_suggestion(
-                session.id,
-                Some((m.project_id, SuggestionSource::Rule, &m.reason)),
-            )?;
+            if session.suggested_project_id != Some(m.project_id)
+                || session.suggestion_source != Some(SuggestionSource::Rule)
+                || session.suggestion_reason.as_deref() != Some(&m.reason)
+            {
+                store.set_suggestion(
+                    session.id,
+                    Some((m.project_id, SuggestionSource::Rule, &m.reason)),
+                )?;
+            }
             if session.suggested_project_id != Some(m.project_id) {
                 stats.new_suggestions += 1;
             }
         }
         None => {
-            store.unassign_rule(session.id)?;
             // Clear only suggestions produced by rules; suggestions from the model are unaffected by rule changes.
             if session.suggestion_source == Some(SuggestionSource::Rule) {
                 store.set_suggestion(session.id, None)?;
@@ -121,11 +135,11 @@ pub fn evaluate_all(
     store: &Store,
     normalized_cwd: &dyn Fn(&SessionRow) -> Option<String>,
 ) -> Result<EvaluateStats> {
-    let active = ActiveRules::load(store)?;
+    let mut active = ActiveRules::load(store)?;
     let mut stats = EvaluateStats::default();
     for session in store.all_sessions()? {
         let cwd = normalized_cwd(&session);
-        evaluate_session(store, &active, &session, cwd, &mut stats)?;
+        evaluate_session(store, &mut active, &session, cwd, &mut stats)?;
     }
     Ok(stats)
 }
@@ -159,6 +173,21 @@ mod tests {
             .unwrap()
             .session_id;
         (store, sid)
+    }
+
+    fn second_session(store: &Store) -> i64 {
+        store
+            .ingest(
+                &AgentId::CLAUDE,
+                "s2",
+                &[IrEvent::TurnStart {
+                    source_event_id: "u2".into(),
+                    timestamp: "2026-11-16T02:00:00Z".parse().unwrap(),
+                    user_prompt: "Paper draft".into(),
+                }],
+            )
+            .unwrap()
+            .session_id
     }
 
     fn info(s: &SessionRow) -> Option<String> {
@@ -213,6 +242,87 @@ mod tests {
         evaluate_all(&store, &info).unwrap();
         let s = store.session(sid).unwrap().unwrap();
         assert_eq!((s.project_id, s.suggested_project_id), (None, None));
+    }
+
+    #[test]
+    fn returning_sessions_to_rules_uses_the_latest_rules_and_keeps_manual_choices() {
+        let (store, sid) = setup();
+        let other = second_session(&store);
+        let pid = store.create_project("Paper", None).unwrap();
+        store.assign_manual_batch(&[sid, other], None).unwrap();
+        let rule = store
+            .add_rule(
+                pid,
+                &NewRule {
+                    rule_type: "regex",
+                    target_field: Some("first_prompt"),
+                    pattern: "paper",
+                    auto_apply: false,
+                },
+            )
+            .unwrap();
+        store.clear_manual_batch(&[sid]).unwrap();
+        let stats = evaluate_all(&store, &info).unwrap();
+        assert_eq!((stats.evaluated, stats.new_suggestions), (1, 1));
+        assert_eq!(
+            store.session(other).unwrap().unwrap().assignment_source,
+            AssignmentSource::Manual
+        );
+        store.set_rule_auto_apply(rule, true).unwrap();
+        store.clear_manual_batch(&[sid, other]).unwrap();
+        assert_eq!(evaluate_all(&store, &info).unwrap().new_assignments, 2);
+        for id in [sid, other] {
+            let s = store.session(id).unwrap().unwrap();
+            assert_eq!((s.project_id, s.suggested_project_id), (Some(pid), None));
+        }
+    }
+
+    #[test]
+    fn a_shared_missing_directory_keeps_each_sessions_own_repository() {
+        let (store, sid) = setup();
+        let other = second_session(&store);
+        store
+            .set_session_git(sid, Some("/a"), Some("example.org/a/repo"))
+            .unwrap();
+        store
+            .set_session_git(other, Some("/b"), Some("example.org/b/repo"))
+            .unwrap();
+        let project = store.create_project("B", None).unwrap();
+        store
+            .add_rule(
+                project,
+                &NewRule {
+                    rule_type: "git_remote",
+                    target_field: None,
+                    pattern: "example.org/b/repo",
+                    auto_apply: true,
+                },
+            )
+            .unwrap();
+        let stats = evaluate_all(&store, &|_| Some("/nonexistent/removed/root".into())).unwrap();
+        assert_eq!(stats.new_assignments, 1);
+        assert_eq!(store.session(sid).unwrap().unwrap().project_id, None);
+        assert_eq!(
+            store.session(other).unwrap().unwrap().project_id,
+            Some(project)
+        );
+    }
+
+    #[test]
+    fn same_project_suggestions_still_update_source_and_reason() {
+        let (store, sid) = setup();
+        let pid = store.create_project("App", None).unwrap();
+        store
+            .set_suggestion(sid, Some((pid, SuggestionSource::Llm, "model")))
+            .unwrap();
+        store.add_rule(pid, &path_rule(false)).unwrap();
+        assert_eq!(evaluate_all(&store, &info).unwrap().new_suggestions, 0);
+        let s = store.session(sid).unwrap().unwrap();
+        assert_eq!(s.suggestion_source, Some(SuggestionSource::Rule));
+        assert_eq!(
+            s.suggestion_reason.as_deref(),
+            Some("directory /nonexistent/work/app")
+        );
     }
 
     #[test]

@@ -4,7 +4,8 @@
 
 use aj_store::{NewRule, RuleRow, SessionRow};
 use anyhow::{bail, Context, Result};
-use regex::RegexBuilder;
+use regex::{Regex, RegexBuilder};
+use std::collections::HashMap;
 
 use super::git::normalize_remote;
 
@@ -42,6 +43,13 @@ fn path_matches(path: &str, prefix: &str) -> bool {
             .is_some_and(|rest| rest.starts_with('/'))
 }
 
+fn compile_regex(pattern: &str) -> Result<Regex> {
+    RegexBuilder::new(pattern)
+        .case_insensitive(true)
+        .build()
+        .with_context(|| format!("invalid regular expression: {pattern}"))
+}
+
 /// Validate a rule before adding it. Returns the canonical pattern.
 pub fn validate_rule(rule_type: &str, target_field: Option<&str>, pattern: &str) -> Result<String> {
     let pattern = pattern.trim();
@@ -64,10 +72,7 @@ pub fn validate_rule(rule_type: &str, target_field: Option<&str>, pattern: &str)
                     REGEX_FIELDS.join(", ")
                 );
             }
-            RegexBuilder::new(pattern)
-                .case_insensitive(true)
-                .build()
-                .with_context(|| format!("invalid regular expression: {pattern}"))?;
+            compile_regex(pattern)?;
             Ok(pattern.to_string())
         }
         other => bail!("unknown rule type: {other}"),
@@ -127,62 +132,91 @@ pub fn validate_rules<'a>(input: &RuleInput<'a>) -> Result<Vec<ValidRule<'a>>> {
     Ok(out)
 }
 
-/// Find the best matching rule.
-///
-/// Priority: path rules (longest prefix first) > remote rules > regex rules (oldest first).
-/// Paths and remotes are deterministic evidence, while a regex is a guess about content, so it comes last.
-pub fn match_rules(rules: &[RuleRow], ctx: &MatchContext) -> Option<RuleMatch> {
-    let hit = |rule: &RuleRow, reason: String| RuleMatch {
-        rule_id: rule.id,
-        project_id: rule.project_id,
-        auto_apply: rule.auto_apply,
-        reason,
-    };
+/// Prepared once per pass. Keep creation order for ties and regex matches.
+#[derive(Default)]
+pub struct RuleMatcher {
+    paths: Vec<RuleRow>,
+    remotes: HashMap<String, RuleRow>,
+    regexes: Vec<(RuleRow, Regex)>,
+    needs_prompt: bool,
+}
 
-    let path_hit = rules
-        .iter()
-        .filter(|r| r.rule_type == RULE_PATH_PREFIX)
-        .filter(|r| {
-            [ctx.cwd, ctx.git_root]
-                .into_iter()
-                .flatten()
-                .any(|p| path_matches(p, &r.pattern))
-        })
-        .max_by_key(|r| r.pattern.len());
-    if let Some(rule) = path_hit {
-        return Some(hit(rule, format!("directory {}", rule.pattern)));
-    }
-
-    if let Some(remote) = ctx.git_remote.map(normalize_remote) {
-        if let Some(rule) = rules
-            .iter()
-            .find(|r| r.rule_type == RULE_GIT_REMOTE && normalize_remote(&r.pattern) == remote)
-        {
-            return Some(hit(rule, format!("repository {}", rule.pattern)));
-        }
-    }
-
-    for rule in rules.iter().filter(|r| r.rule_type == RULE_REGEX) {
-        // Rules are validated before storage; a bad regex is skipped here so that one bad rule cannot break the others.
-        let Ok(re) = RegexBuilder::new(&rule.pattern)
-            .case_insensitive(true)
-            .build()
-        else {
-            continue;
-        };
-        let field = rule.target_field.as_deref().unwrap_or("any");
-        let candidates: [(&str, &str, Option<&str>); 3] = [
-            ("title", "title", ctx.title),
-            ("first_prompt", "first input", ctx.first_prompt),
-            ("cwd", "directory", ctx.cwd),
-        ];
-        for (name, label, value) in candidates {
-            if (field == "any" || field == name) && value.is_some_and(|v| re.is_match(v)) {
-                return Some(hit(rule, format!("{label} matches /{}/", rule.pattern)));
+impl RuleMatcher {
+    pub fn new(rules: impl IntoIterator<Item = RuleRow>) -> Self {
+        let mut matcher = Self::default();
+        for rule in rules {
+            match rule.rule_type.as_str() {
+                RULE_PATH_PREFIX => matcher.paths.push(rule),
+                RULE_GIT_REMOTE => {
+                    matcher
+                        .remotes
+                        .entry(normalize_remote(&rule.pattern))
+                        .or_insert(rule);
+                }
+                RULE_REGEX => {
+                    // A malformed stored rule must not disable later rules.
+                    if let Ok(re) = compile_regex(&rule.pattern) {
+                        matcher.needs_prompt |= matches!(
+                            rule.target_field.as_deref(),
+                            None | Some("any" | "first_prompt")
+                        );
+                        matcher.regexes.push((rule, re));
+                    }
+                }
+                _ => {}
             }
         }
+        matcher
     }
-    None
+
+    pub fn needs_prompt(&self) -> bool {
+        self.needs_prompt
+    }
+
+    /// Longest path first, then repository, then the oldest matching regex.
+    pub fn best_match(&self, ctx: &MatchContext) -> Option<RuleMatch> {
+        let hit = |rule: &RuleRow, reason: String| RuleMatch {
+            rule_id: rule.id,
+            project_id: rule.project_id,
+            auto_apply: rule.auto_apply,
+            reason,
+        };
+
+        let path_hit = self
+            .paths
+            .iter()
+            .filter(|r| {
+                [ctx.cwd, ctx.git_root]
+                    .into_iter()
+                    .flatten()
+                    .any(|p| path_matches(p, &r.pattern))
+            })
+            .max_by_key(|r| r.pattern.len());
+        if let Some(rule) = path_hit {
+            return Some(hit(rule, format!("directory {}", rule.pattern)));
+        }
+
+        if let Some(remote) = ctx.git_remote.filter(|_| !self.remotes.is_empty()) {
+            if let Some(rule) = self.remotes.get(&normalize_remote(remote)) {
+                return Some(hit(rule, format!("repository {}", rule.pattern)));
+            }
+        }
+
+        for (rule, re) in &self.regexes {
+            let field = rule.target_field.as_deref().unwrap_or("any");
+            let candidates: [(&str, &str, Option<&str>); 3] = [
+                ("title", "title", ctx.title),
+                ("first_prompt", "first input", ctx.first_prompt),
+                ("cwd", "directory", ctx.cwd),
+            ];
+            for (name, label, value) in candidates {
+                if (field == "any" || field == name) && value.is_some_and(|v| re.is_match(v)) {
+                    return Some(hit(rule, format!("{label} matches /{}/", rule.pattern)));
+                }
+            }
+        }
+        None
+    }
 }
 
 /// Return `session`'s repository root (or working directory if not in a repo) when no
@@ -260,15 +294,14 @@ mod tests {
             rule(1, 10, RULE_PATH_PREFIX, None, "/work/app"),
             rule(2, 20, RULE_PATH_PREFIX, None, "/work/app/docs"),
         ];
+        let matcher = RuleMatcher::new(rules);
         let at = |cwd| {
-            match_rules(
-                &rules,
-                &MatchContext {
+            matcher
+                .best_match(&MatchContext {
                     cwd: Some(cwd),
                     ..Default::default()
-                },
-            )
-            .map(|m| m.project_id)
+                })
+                .map(|m| m.project_id)
         };
         assert_eq!(at("/work/app/docs/a"), Some(20));
         assert_eq!(at("/work/app/src"), Some(10));
@@ -279,7 +312,7 @@ mod tests {
             git_root: Some("/work/app"),
             ..Default::default()
         };
-        assert_eq!(match_rules(&rules, &ctx).unwrap().project_id, 10);
+        assert_eq!(matcher.best_match(&ctx).unwrap().project_id, 10);
     }
 
     #[test]
@@ -289,17 +322,19 @@ mod tests {
             rule(2, 20, RULE_GIT_REMOTE, None, "github.com/owner/repo"),
             rule(3, 10, RULE_PATH_PREFIX, None, "/work/app"),
         ];
+        let matcher = RuleMatcher::new(rules);
+        assert!(!matcher.needs_prompt());
         let mut ctx = MatchContext {
             cwd: Some("/work/app"),
             git_remote: Some("git@github.com:owner/repo.git"),
             title: Some("Paper correctness review"),
             ..Default::default()
         };
-        assert_eq!(match_rules(&rules, &ctx).unwrap().project_id, 10);
+        assert_eq!(matcher.best_match(&ctx).unwrap().project_id, 10);
         ctx.cwd = Some("/other");
-        assert_eq!(match_rules(&rules, &ctx).unwrap().project_id, 20);
+        assert_eq!(matcher.best_match(&ctx).unwrap().project_id, 20);
         ctx.git_remote = None;
-        let m = match_rules(&rules, &ctx).unwrap();
+        let m = matcher.best_match(&ctx).unwrap();
         assert_eq!(m.project_id, 30);
         assert_eq!(m.reason, "title matches /thesis|paper/");
     }
@@ -307,16 +342,41 @@ mod tests {
     #[test]
     fn regex_field_is_respected() {
         let rules = vec![rule(1, 1, RULE_REGEX, Some("first_prompt"), "overleaf")];
+        let matcher = RuleMatcher::new(rules);
+        assert!(matcher.needs_prompt());
         let by_title = MatchContext {
             title: Some("Overleaf sync"),
             ..Default::default()
         };
-        assert_eq!(match_rules(&rules, &by_title), None);
+        assert_eq!(matcher.best_match(&by_title), None);
         let by_prompt = MatchContext {
             first_prompt: Some("sync the Overleaf version to local"),
             ..Default::default()
         };
-        assert!(match_rules(&rules, &by_prompt).is_some());
+        assert!(matcher.best_match(&by_prompt).is_some());
+    }
+
+    #[test]
+    fn prepared_rules_keep_the_first_remote_and_skip_invalid_regexes() {
+        let matcher = RuleMatcher::new([
+            rule(1, 1, RULE_REGEX, Some("title"), "("),
+            rule(2, 2, RULE_REGEX, None, "alpha"),
+            rule(3, 3, RULE_REGEX, Some("title"), "beta"),
+            rule(4, 4, RULE_GIT_REMOTE, None, "github.com/A/B.git"),
+            rule(5, 5, RULE_GIT_REMOTE, None, "github.com/a/b"),
+        ]);
+        assert!(matcher.needs_prompt());
+        let mut ctx = MatchContext {
+            git_remote: Some("github.com/a/b"),
+            title: Some("beta"),
+            first_prompt: Some("ALPHA"),
+            ..Default::default()
+        };
+        assert_eq!(matcher.best_match(&ctx).unwrap().rule_id, 4);
+        ctx.git_remote = None;
+        assert_eq!(matcher.best_match(&ctx).unwrap().rule_id, 2);
+        ctx.first_prompt = None;
+        assert_eq!(matcher.best_match(&ctx).unwrap().rule_id, 3);
     }
 
     #[test]

@@ -310,11 +310,17 @@ impl Store {
     }
 
     pub fn set_slice_ignore_state(&self, slice_id: i64, state: IgnoreState) -> Result<()> {
-        self.conn.execute(
-            "UPDATE session_daily_slices SET ignore_state = ?2 WHERE id = ?1",
-            params![slice_id, state],
-        )?;
+        self.conn
+            .prepare_cached("UPDATE session_daily_slices SET ignore_state = ?2 WHERE id = ?1")?
+            .execute(params![slice_id, state])?;
         Ok(())
+    }
+
+    pub fn set_slice_ignore_states(&self, ids: &[i64], state: IgnoreState) -> Result<()> {
+        self.atomic(|s| {
+            ids.iter()
+                .try_for_each(|&id| s.set_slice_ignore_state(id, state))
+        })
     }
 
     /// The slice's cached digest in `language`, if there is one.
@@ -516,6 +522,41 @@ mod tests {
             active_minutes: 1,
             active_intervals_json: "[]".into(),
             files_modified_json: "[]".into(),
+        }
+    }
+
+    #[test]
+    fn batch_ignore_only_changes_the_selected_slices() {
+        let store = Store::open_in_memory().unwrap();
+        let sid = store
+            .ingest(&AgentId::CLAUDE, "s1", &sample_events())
+            .unwrap()
+            .session_id;
+        store
+            .replace_slices(
+                sid,
+                &[
+                    slice("2026-11-15", 0, 0),
+                    slice("2026-11-16", 1, 1),
+                    slice("2026-11-17", 2, 2),
+                ],
+            )
+            .unwrap();
+        let rows = store.slices_for_session(sid).unwrap();
+        let ids = [rows[0].id, rows[2].id];
+        for state in [
+            IgnoreState::Ignored,
+            IgnoreState::Included,
+            IgnoreState::Inherit,
+        ] {
+            store.set_slice_ignore_states(&ids, state).unwrap();
+            let states: Vec<_> = store
+                .slices_for_session(sid)
+                .unwrap()
+                .into_iter()
+                .map(|s| s.ignore_state)
+                .collect();
+            assert_eq!(states, [state, IgnoreState::Inherit, state]);
         }
     }
 

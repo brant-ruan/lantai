@@ -1,6 +1,33 @@
 //! Probes Git information from a working directory. Read-only on the file system; never runs the `git` command.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+
+/// Only these observed values can be shared across sessions in a rule pass.
+pub(super) struct Repository {
+    pub root: String,
+    pub remote: Option<String>,
+}
+
+#[derive(Default)]
+pub(super) struct Repositories(HashMap<String, Option<Repository>>);
+
+impl Repositories {
+    pub fn get(&mut self, cwd: &str) -> Option<&Repository> {
+        if !self.0.contains_key(cwd) {
+            self.0.insert(cwd.to_owned(), probe(cwd));
+        }
+        self.0.get(cwd)?.as_ref()
+    }
+}
+
+fn probe(cwd: &str) -> Option<Repository> {
+    let root = find_git_root(Path::new(cwd))?;
+    Some(Repository {
+        root: root.to_string_lossy().into_owned(),
+        remote: read_remote(&root),
+    })
+}
 
 /// Walk up from the working directory to the repository root. A worktree maps back to its main repository.
 pub fn find_git_root(cwd: &Path) -> Option<PathBuf> {
@@ -115,7 +142,18 @@ mod tests {
             "[core]\n\tbare = false\n[remote \"upstream\"]\n\turl = https://example.com/up.git\n[remote \"origin\"]\n\turl = git@example.com:me/repo.git\n\tfetch = +refs/heads/*\n",
         )
         .unwrap();
-        assert_eq!(read_remote(&repo).as_deref(), Some("example.com/me/repo"));
+        let mut pass = Repositories::default();
+        let cwd = wt.to_str().unwrap();
+        assert_eq!(
+            pass.get(cwd).unwrap().remote.as_deref(),
+            Some("example.com/me/repo")
+        );
+        std::fs::write(repo.join(".git/config"), "").unwrap();
+        assert_eq!(
+            pass.get(cwd).unwrap().remote.as_deref(),
+            Some("example.com/me/repo")
+        );
+        assert!(Repositories::default().get(cwd).unwrap().remote.is_none());
         std::fs::remove_dir_all(&base).ok();
     }
 

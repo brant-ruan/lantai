@@ -469,6 +469,11 @@ assignment by themselves:
   it reports are new ones only: a session an auto-apply rule put into a project it was not
   already assigned to by rule, and a session suggested a project it was not suggested before.
   Assignments and suggestions left from an earlier run are not counted again.
+- A pass prepares the active rules once and reuses them across sessions. The longest
+  matching path wins, followed by the first matching normalized remote, then regexes
+  in creation order. Only rules targeting the first input or any field need that input.
+  Sessions sharing a normalized working directory share its Git probe for this pass
+  only. Missing fields still fall back to each session's own stored values.
 - When a session is assigned by hand and has a folder or remote no rule covers, Lantai offers to
   turn it into a rule.
 
@@ -562,12 +567,19 @@ The main scenario is curating a day's journal in the evening:
    is being read): they show as their alt text and address.
 3. **Assign and decide:** assign to a project (or create one), accept suggestions, ignore
    sessions, add a note. The list supports marquee selection, Cmd-click and Shift-click, with a
-   batch bar (move to project, ignore / include).
+   batch bar (move to project, ignore / include). A batch sends one command and commits
+   the selected edits together. Assignment affects whole sessions, including a manual
+   choice of no project. Returning to automatic assignment clears the manual choices
+   together, then runs one rule pass. Ignore changes affect only the selected slices.
 4. **Generate:** pick a prompt (the default is selected) and generate, with progress and cancel.
    Each date is its own job; several days can generate at once.
 5. **Edit and finalize:** Markdown editing and preview; anchors jump to turns in the drawer;
    regenerate with another prompt, browse versions, mark final, export or copy. If inputs changed
    after generation, a banner names the affected projects and Update rewrites only those sections.
+
+The daily sidebar reuses date labels while the days, interface language and logical
+today are unchanged. Selection, status marks and progress remain live. Changing the
+report language refreshes metadata and the current view once.
 
 ### Reading reports
 
@@ -917,6 +929,7 @@ bearer tokens and the like, once before storage and again before sending. It is 
   `suggested_project` field.
 - **Background pre-digest** (per agent, optional) digests slices whose last turn ended more than
   `[budgets] quiet_minutes` (default 20) ago, so suggestions and digests are ready in the evening.
+  The minute timer runs only while waiting for eligible live slices to go quiet.
   Which slices still need one is judged as generation judges it, for the model pre-digest uses:
   a digest that would not be reused (its slice changed, the digest prompt changed, or another
   model wrote it) counts as none. The slice drawer says when the next report will redo a digest.

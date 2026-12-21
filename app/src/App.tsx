@@ -294,11 +294,8 @@ export function App() {
   useEffect(() => {
     if (reportLanguageRef.current === reportLanguage) return;
     reportLanguageRef.current = reportLanguage;
-    void runAction(async () => {
-      await refreshMetadata();
-      await refreshCurrent();
-    });
-  }, [reportLanguage, runAction, refreshMetadata, refreshCurrent]);
+    void runAction(refreshCurrent);
+  }, [reportLanguage, runAction, refreshCurrent]);
 
   /** Run a change, then refresh the current view (and the open slice drawer if asked). */
   const mutate = (fn: () => Promise<unknown>, refreshDrawer = false) =>
@@ -446,20 +443,16 @@ export function App() {
   };
 
   const handleBatchAssign = (sessionIds: number[], projectId: number | null) =>
-    mutate(async () => {
-      for (const sid of sessionIds) await api.assignSession(sid, projectId);
-    }, true);
+    mutate(() => api.assignSessions(sessionIds, projectId), true);
 
   const handleBatchUnassign = (sessionIds: number[]) =>
     mutate(async () => {
-      for (const sid of sessionIds) await api.unassignSession(sid);
+      await api.unassignSessions(sessionIds);
       setRuleHint(null);
     }, true);
 
   const handleBatchSetIgnoreState = (sliceIds: number[], state: "ignored" | "included") =>
-    mutate(async () => {
-      for (const id of sliceIds) await api.setSliceIgnoreState(id, state);
-    }, true);
+    mutate(() => api.setSliceIgnoreStates(sliceIds, state), true);
 
   /** Assign a session; offers a path rule when its directory is not covered yet. */
   const assignSession = async (
@@ -467,7 +460,7 @@ export function App() {
     projectId: number | null,
     projectName: string | null,
   ) => {
-    const res = await api.assignSession(sessionId, projectId);
+    const res = await api.assignSessions([sessionId], projectId);
     setRuleHint(
       res.uncoveredPath && projectId !== null && projectName
         ? { projectId, projectName, path: res.uncoveredPath }
@@ -532,7 +525,7 @@ export function App() {
       onDismissRuleHint={() => setRuleHint(null)}
       onToggleSliceIgnore={(slice: SliceCard) =>
         mutate(
-          () => api.setSliceIgnoreState(slice.id, slice.ignored ? "included" : "ignored"),
+          () => api.setSliceIgnoreStates([slice.id], slice.ignored ? "included" : "ignored"),
           true,
         )
       }
@@ -926,7 +919,7 @@ export function App() {
           onJumpToTurn={drawer.jumpToTurn}
           onSaveNote={(sessionId, note) => mutate(() => api.setSessionNote(sessionId, note), true)}
           onSetSliceIgnoreState={(sliceId, state) =>
-            mutate(() => api.setSliceIgnoreState(sliceId, state), true)
+            mutate(() => api.setSliceIgnoreStates([sliceId], state), true)
           }
           onAssignSliceOnly={(sliceId, projectId) =>
             mutate(() => api.assignSlice(sliceId, projectId), true)

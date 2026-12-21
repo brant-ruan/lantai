@@ -2,6 +2,7 @@
 
 What Lantai does today, what comes next, and what was set aside. The design of what exists is in
 [SPEC.md](SPEC.md); the formats of each agent are in [ADAPTERS.md](ADAPTERS.md).
+The [runtime performance plan](PERFORMANCE.md) tracks measurements and upcoming work.
 
 ## Where it stands (0.12.1)
 

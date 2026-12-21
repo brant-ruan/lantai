@@ -93,8 +93,7 @@ pub struct AssignOutcomeDto {
     pub uncovered_path: Option<String>,
 }
 
-fn reevaluate(state: &AppState, store: &aj_store::Store) -> CmdResult<()> {
-    let adapters = state.adapters()?;
+fn reevaluate(adapters: Vec<Box<dyn SourceAdapter>>, store: &aj_store::Store) -> CmdResult<()> {
     let refs: Vec<&dyn SourceAdapter> = adapters.iter().map(|a| a.as_ref()).collect();
     evaluate_all(store, &|s| normalized_cwd(&refs, s))?;
     Ok(())
@@ -180,7 +179,7 @@ pub fn create_project(
     let (id, rule_ids) =
         store.create_project_with_rules(&name, desc, &new, category_id, icon.as_deref())?;
     if !rule_ids.is_empty() {
-        reevaluate(&state, &store)?;
+        reevaluate(state.adapters()?, &store)?;
     }
     Ok(id)
 }
@@ -236,7 +235,7 @@ pub fn set_project_archived(
 ) -> CmdResult<()> {
     let mut store = state.open_store()?;
     store.set_project_archived(id, archived)?;
-    reevaluate(&state, &store)
+    reevaluate(state.adapters()?, &store)
 }
 
 #[tauri::command(async)]
@@ -260,7 +259,7 @@ pub fn delete_project(state: tauri::State<'_, AppState>, id: i64) -> CmdResult<(
     let today = aj_core::slice::local_date(chrono::Utc::now(), &chrono::Local, hour).to_string();
     let mut store = state.open_store()?;
     store.delete_project(id, &today)?;
-    reevaluate(&state, &store)
+    reevaluate(state.adapters()?, &store)
 }
 
 #[tauri::command(async)]
@@ -288,7 +287,7 @@ pub fn add_rule(
             auto_apply,
         },
     )?;
-    reevaluate(&state, &store)?;
+    reevaluate(state.adapters()?, &store)?;
     Ok(id)
 }
 
@@ -296,7 +295,7 @@ pub fn add_rule(
 pub fn delete_rule(state: tauri::State<'_, AppState>, id: i64) -> CmdResult<()> {
     let store = state.open_store()?;
     store.delete_rule(id)?;
-    reevaluate(&state, &store)
+    reevaluate(state.adapters()?, &store)
 }
 
 #[tauri::command(async)]
@@ -307,21 +306,21 @@ pub fn set_rule_auto(
 ) -> CmdResult<()> {
     let store = state.open_store()?;
     store.set_rule_auto_apply(id, auto_apply)?;
-    reevaluate(&state, &store)
+    reevaluate(state.adapters()?, &store)
 }
 
 #[tauri::command(async)]
-pub fn assign_session(
+pub fn assign_sessions(
     state: tauri::State<'_, AppState>,
-    session_id: i64,
+    session_ids: Vec<i64>,
     project_id: Option<i64>,
 ) -> CmdResult<AssignOutcomeDto> {
     let store = state.open_store()?;
-    store.assign_manual(session_id, project_id)?;
-    let uncovered = if project_id.is_some() {
+    store.assign_manual_batch(&session_ids, project_id)?;
+    let uncovered = if let ([session_id], Some(_)) = (session_ids.as_slice(), project_id) {
         let rules = store.rules()?;
         store
-            .session(session_id)?
+            .session(*session_id)?
             .and_then(|s| uncovered_path(&rules, &s))
     } else {
         None
@@ -344,10 +343,18 @@ pub fn assign_slice(
 }
 
 #[tauri::command(async)]
-pub fn unassign_session(state: tauri::State<'_, AppState>, session_id: i64) -> CmdResult<()> {
+pub fn unassign_sessions(
+    state: tauri::State<'_, AppState>,
+    session_ids: Vec<i64>,
+) -> CmdResult<()> {
+    if session_ids.is_empty() {
+        return Ok(());
+    }
     let store = state.open_store()?;
-    store.clear_manual(session_id)?;
-    reevaluate(&state, &store)
+    // Resolve the configured sources before committing any changes.
+    let adapters = state.adapters()?;
+    store.clear_manual_batch(&session_ids)?;
+    reevaluate(adapters, &store)
 }
 
 #[tauri::command(async)]

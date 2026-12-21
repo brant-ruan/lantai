@@ -189,9 +189,19 @@ function dateOf(ymd: string): Date {
   return new Date(y, (m || 1) - 1, d || 1);
 }
 
+// These are calendar dates. Cache seven labels per language, with Sunday at index 0.
+// A long-running app can cross time zones without retaining a formatter in the old zone.
+const shortWeekdays = new Map<string, string[]>();
+
 /** Short weekday of a "YYYY-MM-DD" date ("Mon", "周一"). */
 export function weekdayName(lang: string, ymd: string): string {
-  return new Intl.DateTimeFormat(lang, { weekday: "short" }).format(dateOf(ymd));
+  let labels = shortWeekdays.get(lang);
+  if (!labels) {
+    const fmt = new Intl.DateTimeFormat(lang, { weekday: "short" });
+    labels = Array.from({ length: 7 }, (_, i) => fmt.format(new Date(2024, 0, 7 + i)));
+    shortWeekdays.set(lang, labels);
+  }
+  return labels[dateOf(ymd).getDay()];
 }
 
 /** Calendar column headers, Monday first ("M T W …", "一 二 三 …"). */

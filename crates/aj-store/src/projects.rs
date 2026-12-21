@@ -454,27 +454,42 @@ impl Store {
 
     /// Assign manually (`None` means explicitly no project). Rules never override this afterwards.
     pub fn assign_manual(&self, session_id: i64, project_id: Option<i64>) -> Result<()> {
-        self.conn.execute(
-            "UPDATE sessions SET project_id = ?2, assignment_source = ?3,
+        self.conn
+            .prepare_cached(
+                "UPDATE sessions SET project_id = ?2, assignment_source = ?3,
                     suggested_project_id = NULL, suggestion_source = NULL, suggestion_reason = NULL
              WHERE id = ?1",
-            params![session_id, project_id, AssignmentSource::Manual],
-        )?;
+            )?
+            .execute(params![session_id, project_id, AssignmentSource::Manual])?;
         Ok(())
+    }
+
+    /// Keep "no project" (a manual choice) distinct from returning to rules.
+    pub fn assign_manual_batch(&self, ids: &[i64], project_id: Option<i64>) -> Result<()> {
+        self.atomic(|s| {
+            ids.iter()
+                .try_for_each(|&id| s.assign_manual(id, project_id))
+        })
     }
 
     /// Undo a manual assignment so that rules decide again.
     pub fn clear_manual(&self, session_id: i64) -> Result<()> {
-        self.conn.execute(
-            "UPDATE sessions SET project_id = NULL, assignment_source = ?2
+        self.conn
+            .prepare_cached(
+                "UPDATE sessions SET project_id = NULL, assignment_source = ?2
              WHERE id = ?1 AND assignment_source = ?3",
-            params![
+            )?
+            .execute(params![
                 session_id,
                 AssignmentSource::Unassigned,
                 AssignmentSource::Manual
-            ],
-        )?;
+            ])?;
         Ok(())
+    }
+
+    /// Release the write lock before the caller probes repositories for the rule pass.
+    pub fn clear_manual_batch(&self, ids: &[i64]) -> Result<()> {
+        self.atomic(|s| ids.iter().try_for_each(|&id| s.clear_manual(id)))
     }
 
     /// Assign through an auto-apply rule. Manually assigned sessions are not affected.
@@ -715,6 +730,42 @@ mod tests {
             .unwrap()
             .session_id;
         (store, id)
+    }
+
+    #[test]
+    fn manual_batches_commit_together_and_can_explicitly_choose_no_project() {
+        let (store, a) = store_with_session();
+        let b = store
+            .ingest(&AgentId::CLAUDE, "s2", &crate::test_events::sample_events())
+            .unwrap()
+            .session_id;
+        let project = store.create_project("App", None).unwrap();
+        let choice = |id| {
+            let s = store.session(id).unwrap().unwrap();
+            (s.assignment_source, s.project_id)
+        };
+        store.assign_manual_batch(&[a, b], None).unwrap();
+        assert_eq!(choice(a), (AssignmentSource::Manual, None));
+        assert_eq!(choice(b), choice(a));
+        // Force the second write to fail after the first one has succeeded.
+        store
+            .conn
+            .execute_batch(&format!(
+                "CREATE TEMP TRIGGER fail_second BEFORE UPDATE ON sessions
+             WHEN OLD.id = {b} BEGIN SELECT RAISE(ABORT, 'test failure'); END;"
+            ))
+            .unwrap();
+        assert!(store.assign_manual_batch(&[a, b], Some(project)).is_err());
+        assert!(store.clear_manual_batch(&[a, b]).is_err());
+        assert_eq!(choice(a), (AssignmentSource::Manual, None));
+        store
+            .conn
+            .execute_batch("DROP TRIGGER fail_second")
+            .unwrap();
+        store.assign_manual_batch(&[a, b], Some(project)).unwrap();
+        store.clear_manual_batch(&[a]).unwrap();
+        assert_eq!(choice(a), (AssignmentSource::Unassigned, None));
+        assert_eq!(choice(b), (AssignmentSource::Manual, Some(project)));
     }
 
     #[test]

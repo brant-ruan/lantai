@@ -14,6 +14,7 @@ The IR is the core asset. Reports are its first consumer. Each agent's format kn
   the design in code.
 - [docs/ADAPTERS.md](docs/ADAPTERS.md): agent formats and how to add an adapter.
 - [docs/ROADMAP.md](docs/ROADMAP.md): what comes next, what was parked or dropped and why.
+- [docs/PERFORMANCE.md](docs/PERFORMANCE.md) tracks runtime benchmarks and the optimization plan.
 - [docs/RELEASING.md](docs/RELEASING.md): versioning and releases.
 
 Machine-specific notes (local toolchain, the model used for testing) go in `AGENTS.local.md`,
@@ -230,6 +231,10 @@ What the code does not make obvious. The design behind each is in the spec.
 - **Creating projects and rules:** shells validate the whole rule set first
   (`aj_core::project::validate_rules`, pure), then write it in one transaction
   (`Store::create_project_with_rules`, `Store::add_rules`), so a bad rule creates nothing.
+- **Rule evaluation:** load `ActiveRules` once per pass. Its matcher and directory probes
+  expire together. Never cache a session's fallback Git values under a shared path.
+  Desktop batches commit selected edits together. Clear manual choices before one
+  re-evaluation, outside the write transaction so Git probes cannot hold the lock.
 - **Renaming a project:** `aj_store::rename_project` rewrites `## <old name>` in every report
   version in one transaction (callers pass `structure::rename_project_heading`), so per-project
   roll-ups keep working.

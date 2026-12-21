@@ -106,10 +106,10 @@ export const api = {
     invoke<void>("set_session_note", { sessionId, note }),
   setSessionIgnored: (sessionId: number, ignored: boolean) =>
     invoke<void>("set_session_ignored", { sessionId, ignored }),
-  setSliceIgnoreState: (
-    sliceId: number,
+  setSliceIgnoreStates: (
+    sliceIds: number[],
     ignoreState: "inherit" | "ignored" | "included",
-  ) => invoke<void>("set_slice_ignore_state", { sliceId, ignoreState }),
+  ) => invoke<void>("set_slice_ignore_states", { sliceIds, ignoreState }),
   diagnostics: () => invoke<Diagnostics>("diagnostics"),
   listAppIcons: () => invoke<AppIcon[]>("list_app_icons"),
   setAppIcon: (id: string) => invoke<void>("set_app_icon", { id }),
@@ -221,15 +221,15 @@ export const api = {
   deleteRule: (id: number) => invoke<void>("delete_rule", { id }),
   setRuleAuto: (id: number, autoApply: boolean) =>
     invoke<void>("set_rule_auto", { id, autoApply }),
-  assignSession: (sessionId: number, projectId: number | null) =>
-    invoke<{ uncoveredPath: string | null }>("assign_session", {
-      sessionId,
+  assignSessions: (sessionIds: number[], projectId: number | null) =>
+    invoke<{ uncoveredPath: string | null }>("assign_sessions", {
+      sessionIds,
       projectId,
     }),
   assignSlice: (sliceId: number, projectId: number | null) =>
     invoke<void>("assign_slice", { sliceId, projectId }),
-  unassignSession: (sessionId: number) =>
-    invoke<void>("unassign_session", { sessionId }),
+  unassignSessions: (sessionIds: number[]) =>
+    invoke<void>("unassign_sessions", { sessionIds }),
   acceptSuggestions: (params: { sessionIds: number[] }) =>
     invoke<number>("accept_suggestions", params),
 
