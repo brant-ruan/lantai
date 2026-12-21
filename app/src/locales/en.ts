@@ -1198,6 +1198,8 @@ export const en = {
     followingSystem: (name: string) =>
       `Follows the system's light or dark appearance; showing ${name} now.`,
     themeSubtitles: {
+      "classic-98-light": "Silver buttons, navy selection",
+      "classic-98-dark": "Graphite buttons, blue selection",
       "github-light": "Crisp neutral daytime",
       "github-dark": "Deep navy, crisp blue links",
       "lantai-paper": "Xuan paper, indigo ink, cinnabar seal",

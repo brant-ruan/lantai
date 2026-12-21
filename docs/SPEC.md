@@ -692,11 +692,13 @@ current view or let an action apply to a different report from the one on screen
   parse health), About.
   Startup needs the agent roster and configured switches. Only the Agents settings
   page needs source probes and folder checks. Load parse health on the System page.
-- **Themes:** twenty colour themes in ten families, each family a light and a dark theme:
+- **Themes:** twenty-two colour themes in eleven families, each family a light and a dark theme:
   GitHub, Lantai (Paper, Ink), One (One Light, One Dark Pro), Tokyo Night (Day, Night),
   Catppuccin (Latte, Mocha), Solarized, Gruvbox, Rosé Pine (Dawn, Moon), Desert Camo (Sand,
-  Coyote) and Woodland Camo (Khaki, Night). A theme is a set of CSS variables. The settings page
-  has a mode switch (Light, Dark, Auto) above one tile per family; a tile shows miniatures of
+  Coyote), Woodland Camo (Khaki, Night) and Classic 98 (Light, Dark). CSS variables define the
+  palette and shape. Classic 98 adds square, bevelled controls, inset lists, blue selections and
+  serif journal text inspired by Windows MFC. It keeps the layout and native macOS window.
+  Settings shows a mode switch (Light, Dark, Auto) above one tile per family. A tile previews
   both members, and choosing it picks the family in the current mode. Auto follows the system's
   light or dark appearance and switches live. Every theme is solid colours, with no texture or
   pattern behind any surface. The camouflage themes are muted, military-style palettes with a

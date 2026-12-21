@@ -158,6 +158,20 @@ export const THEMES: ThemeMeta[] = [
     mode: "dark",
     swatches: ["#15180f", "#1b1f15", "#a7b37c", "#d5d1ba"],
   },
+  {
+    id: "classic-98-light",
+    name: "Classic 98 Light",
+    family: "Classic 98",
+    mode: "light",
+    swatches: ["#d4d0c8", "#ffffff", "#000080", "#000000"],
+  },
+  {
+    id: "classic-98-dark",
+    name: "Classic 98 Dark",
+    family: "Classic 98",
+    mode: "dark",
+    swatches: ["#383940", "#191a20", "#a6c6ff", "#f5f5f2"],
+  },
 ];
 
 export const DEFAULT_THEME: ThemeId = "github-light";

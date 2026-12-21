@@ -1145,6 +1145,8 @@ export const zhHans = {
     followSystemHint: "随系统外观在每个家族的浅色与深色主题之间切换",
     followingSystem: (name: string) => `跟随系统的浅色或深色外观，当前为 ${name}。`,
     themeSubtitles: {
+      "classic-98-light": "视窗往事，银灰与藏蓝",
+      "classic-98-dark": "视窗往事，石墨灰与浅蓝",
       "github-light": "清爽中性的白天",
       "github-dark": "深海军蓝，清晰的蓝色链接",
       "lantai-paper": "宣纸、靛青墨与朱砂印",

@@ -637,7 +637,9 @@ export type ThemeId =
   | "desert-sand"
   | "desert-coyote"
   | "woodland-khaki"
-  | "woodland-night";
+  | "woodland-night"
+  | "classic-98-light"
+  | "classic-98-dark";
 export type DensityId = "compact" | "default" | "comfortable";
 
 /** Phase of a running report job: digesting slices, then writing the report. */

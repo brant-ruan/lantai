@@ -1,0 +1,103 @@
+/* Windows Classic control relief. Inset shadows keep the existing layout and hit targets. */
+:root[data-theme^="classic-98-"] {
+  ::selection {
+    background: var(--classic-selection);
+    color: white;
+  }
+
+  .sidebar,
+  .single-pane > .panel > .panel-header,
+  .settings-main-header,
+  .drawer-header {
+    background: var(--bg);
+    box-shadow: var(--classic-raised);
+  }
+  .dropdown-menu, .context-menu {
+    background: var(--bg);
+    box-shadow: var(--shadow-pop);
+  }
+
+  .pill-group { background: transparent; }
+  .btn-primary, .btn-secondary, .btn-danger, .btn-icon, .batch-action, .pill,
+  .report-copy-btn, .topbar-right .btn-ghost, .theme-family {
+    background: var(--bg);
+    border-color: transparent;
+    color: var(--text);
+    box-shadow: var(--classic-raised);
+  }
+  .btn-primary { color: var(--accent); font-weight: 700; }
+  .btn-danger, .report-copy-btn.failed { color: var(--err); }
+  .report-copy-btn.copied { color: var(--ok); }
+
+  :is(.btn, .btn-icon, .pill, .batch-action, .report-copy-btn, .theme-family):enabled:hover {
+    background: var(--surface-alt);
+  }
+  .pill.active, .footer-actions .btn-icon-sq.active, .theme-family.active,
+  :is(.btn, .btn-icon, .pill, .batch-action, .report-copy-btn, .theme-family):enabled:active {
+    background: var(--surface-alt);
+    box-shadow: var(--classic-inset);
+  }
+  .pill.active { color: var(--accent); }
+  button:focus-visible {
+    outline: 1px dotted currentColor;
+    outline-offset: -3px;
+  }
+
+  input:is([type="text"], [type="password"], [type="number"], [type="search"]),
+  select, textarea, .report-canvas, .workspace-scroll, .days-list {
+    background-color: var(--surface);
+    box-shadow: var(--classic-inset);
+  }
+  .days-list { padding: 3px; }
+  .calendar-weekday { color: var(--text); }
+  .calendar-day:not(.outside-month) { box-shadow: var(--classic-raised); }
+  .calendar-day.selected {
+    box-shadow: var(--classic-inset), 0 0 0 1px var(--cal-select);
+    outline: 1px dotted currentColor;
+    outline-offset: -4px;
+  }
+
+  /* Tint the existing calendar glyphs and folder without replacing the view switch. */
+  .view-switch svg {
+    shape-rendering: crispEdges;
+    stroke: #101010;
+    stroke-width: 1;
+    color: #000080;
+  }
+  .view-switch svg rect:first-child { fill: white; }
+  .view-switch svg path { stroke: #a00000; }
+  .view-switch-projects svg path { fill: #ffe16b; stroke: #101010; }
+
+  .day-row-wrap.active, .project-tree .day-row[data-tree-row].active,
+  .settings-nav-item.active, .prompt-nav-item.active, .dropdown-item:enabled:hover {
+    background: var(--classic-selection);
+    color: white;
+  }
+  .prompt-nav-item.active .muted-line,
+  .day-row-wrap.active .day-row,
+  .day-row-wrap.active .day-row-weekday,
+  .day-row-wrap.active .day-row-meta,
+  .project-tree .day-row.active :is(.day-row-meta, .tree-icon:not(:hover), .category-count),
+  .dropdown-item:enabled:hover .dropdown-check-mark {
+    color: inherit;
+  }
+  .days-list:focus .active {
+    outline: 1px dotted white;
+    outline-offset: -2px;
+  }
+
+  .report-doc-header { border-bottom: 1px solid var(--border); }
+  .report-section-card:not(.is-focused) { border-color: transparent; }
+  .report-section-head h2 { color: var(--accent); }
+  .outline-text, .markdown-body p { font-family: var(--heading-font); }
+  .md-sublist { border-left-style: dotted; }
+  .outline-toggle svg { display: none; }
+  .outline-toggle::before {
+    content: "+";
+    width: 13px;
+    font: bold 12px/13px var(--mono);
+    background: var(--bg);
+    box-shadow: var(--classic-raised);
+  }
+  .outline-toggle.expanded::before { content: "−"; }
+}

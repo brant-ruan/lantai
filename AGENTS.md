@@ -395,7 +395,8 @@ What the code does not make obvious. The design behind each is in the spec.
   without touching other styles: corner radii of 4 px and up are `var(--r-N)` / `var(--r-pill)`
   (never a literal), section labels read `--label-*`, report headings `--heading-font`, the
   selected sidebar row `--selected-mark`. Themes are solid colours only: no textures or
-  patterns behind any surface.
+  patterns behind any surface. Classic 98 shares its bevel tokens across both modes.
+  Keep its control styles scoped in `styles/classic.css` and leave native window chrome alone.
 - **App icons:** candidates are in `app/src-tauri/app-icons/`; add a PNG and register it in
   `ICONS` in `app_icon.rs`.
 - **Search:** no index; plain `LIKE` scans (the spec says when to switch to FTS5).

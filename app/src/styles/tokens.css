@@ -885,7 +885,95 @@
   --backdrop: rgba(6, 7, 4, 0.66);
 }
 
-/* Shape and chrome. Every theme but the camouflage and Lantai ones keeps these defaults. Radii
+:root[data-theme="classic-98-light"] {
+  color-scheme: light;
+  --bg: #d4d0c8;
+  --surface: #ffffff;
+  --surface-alt: #eae9e5;
+  --border: #888680;
+  --text: #000000;
+  --muted: #424242;
+  --accent: #000080;
+  --accent-soft: #dce6fa;
+  --accent-soft-hover: #c6d7f7;
+  --accent-border: #4268a8;
+  --info-text: #000080;
+  --ok: #006000;
+  --ok-soft: #e1f3df;
+  --warn: #804000;
+  --warn-soft: #fff4cf;
+  --human: #700070;
+  --human-soft: #f6eafa;
+  --err: #b00000;
+  --err-soft: #ffe5e5;
+  --cal-1: #d4e5ff;
+  --cal-2: #92bbee;
+  --cal-3: #305ea3;
+  --cal-4: #000080;
+  --cal-strong-text: #ffffff;
+  --cal-select: #000080;
+  --dot-draft: #c05700;
+  --dot-final: #008040;
+  --series-1: #000080;
+  --series-2: #007878;
+  --series-3: #a64c00;
+  --series-4: #800080;
+  --series-5: #ba0020;
+  --series-other: #686868;
+  --series-unassigned-bg: #d4d0c8;
+  --series-unassigned-stripe: #888680;
+  --bar-neutral: #565656;
+  --classic-highlight: #ffffff;
+  --classic-shadow: #808080;
+  --classic-edge: #101010;
+  --classic-selection: #000080;
+}
+
+:root[data-theme="classic-98-dark"] {
+  color-scheme: dark;
+  --bg: #383940;
+  --surface: #191a20;
+  --surface-alt: #2b2c33;
+  --border: #777984;
+  --text: #f5f5f2;
+  --muted: #c9c9ce;
+  --accent: #a6c6ff;
+  --accent-soft: #293f64;
+  --accent-soft-hover: #36537e;
+  --accent-border: #82a7ea;
+  --info-text: #bbd4ff;
+  --ok: #8fe2ac;
+  --ok-soft: #193929;
+  --warn: #ffd082;
+  --warn-soft: #46341e;
+  --human: #e5afff;
+  --human-soft: #392942;
+  --err: #ffaaaa;
+  --err-soft: #492329;
+  --cal-1: #283a55;
+  --cal-2: #395785;
+  --cal-3: #739de0;
+  --cal-4: #a6c6ff;
+  --cal-strong-text: #11151e;
+  --cal-select: #afceff;
+  --dot-draft: #ffa656;
+  --dot-final: #60db98;
+  --series-1: #93baff;
+  --series-2: #70d5cd;
+  --series-3: #ffb664;
+  --series-4: #d4a0ff;
+  --series-5: #ff879e;
+  --series-other: #a3a4ad;
+  --series-unassigned-bg: #404149;
+  --series-unassigned-stripe: #797a82;
+  --bar-neutral: #b3b5be;
+  --classic-highlight: #858690;
+  --classic-shadow: #23242a;
+  --classic-edge: #08090d;
+  --classic-selection: #234d95;
+}
+
+/* Shape and chrome. Radii
    scale with --radius-scale; pills have their own token so they can turn square. --label-weight
    and --label-tracking have no default: each section label keeps its own unless a theme sets
    them. */
@@ -927,6 +1015,23 @@
   --label-weight: 600;
   --label-tracking: 0.08em;
   --heading-font: var(--serif);
+}
+
+:root[data-theme="classic-98-light"],
+:root[data-theme="classic-98-dark"] {
+  --radius-scale: 0;
+  --r-pill: 0px;
+  --sans: Tahoma, "Songti SC", "SimSun", sans-serif;
+  --heading-font: "Times New Roman", "Songti SC", "SimSun", serif;
+  --classic-raised:
+    inset 1px 1px var(--classic-highlight), inset -1px -1px var(--classic-edge),
+    inset 2px 2px var(--bg), inset -2px -2px var(--classic-shadow);
+  --classic-inset:
+    inset 1px 1px var(--classic-shadow), inset -1px -1px var(--classic-highlight),
+    inset 2px 2px var(--classic-edge), inset -2px -2px var(--bg);
+  --pill-active-shadow: var(--classic-inset);
+  --shadow-pop: var(--classic-raised), 2px 2px var(--classic-edge);
+  --shadow-modal: var(--classic-raised), 3px 3px var(--classic-edge);
 }
 
 :root,

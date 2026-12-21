@@ -14,6 +14,11 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+### Added
+
+- Classic 98 in Settings → Appearance brings the bevelled controls and navy selections
+  of classic Windows applications to Lantai, with light and dark variants.
+
 ## [0.12.2] - 2026-12-21
 
 IR 1.0.0 · Schema 17 (unchanged from 0.12.1, no action needed when upgrading from that version).
