@@ -16,18 +16,16 @@ stored data or exported IR is affected:
 
 ### Changed
 
-- Daily navigation and search typing reuse unchanged rows. Session selection
-  measures fewer rows, project menus share a lookup table across the list,
-  and dragging a splitter or report edge combines moves within a frame.
-
-- Sidebar checks reuse validated slice hashes. Report batches group nearby refreshes,
-  and changing statistics filters avoids repeating report coverage work. Agent
+- Navigating dates and typing in search reuse unchanged rows. Session lists
+  share project labels and measure fewer rows during rectangle selection.
+  Splitters and report edges combine pointer moves within a frame.
+- The sidebar reads daily activity once for all four lists, reuses weekday
+  labels and refreshes once when the report language changes. Background
+  checks reuse validated slice hashes and report batches group nearby refreshes.
+- Large workbenches load sessions in batches. Opening a report skips unrelated
+  versions, and the session drawer checks the digest using the turns it displays.
+- Changing the ignored filter skips recalculating report coverage. Agent
   compatibility checks run when opening Agents settings.
-- The sidebar reads daily activity once for all four lists. Large workbenches
-  load sessions in batches, and the session drawer reuses the turns it displays
-  to check the digest. Reading the selected report skips unrelated versions.
-- The daily sidebar reuses weekday labels and avoids rebuilding them on each progress
-  update. Changing the report language refreshes the lists once.
 - Scans reuse compiled project rules and Git lookups. Batch assignment and ignore
   changes are saved together, and returning several sessions to automatic assignment
   runs the rules once for the batch.

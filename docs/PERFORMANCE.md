@@ -1,12 +1,22 @@
-# Runtime performance plan
+# Runtime performance plan and results
 
-The goals are responsive navigation and editing, less background CPU work and bounded
-memory as a journal grows. Keep each step independently testable. The plan assumes no
-changes to the schema, IR, user configuration, CLI or export formats.
+All four phases landed on 2026-12-21. They preserve the schema, IR, configuration,
+CLI and export formats. The benchmarks use synthetic workloads. Component timings
+exclude app startup, IPC and physical display latency.
+
+| Phase | Commit | Results |
+| --- | --- | --- |
+| 1. Repeated work | `f6f39c0` | [Rule matching, bulk edits and date labels](#phase-1-results) |
+| 2. Database reads | `252fe00` | [Sidebar, workbench, drawer and versions](#phase-2-results) |
+| 3. Background work | `6bf7fdf` | [Preview validation and refreshes](#phase-3-results) |
+| 4. Interaction | `6903f92` | [WebKit timings](#interaction) and [scaling](#scaling) |
+
+The main remaining costs are mounting checkboxes on the first large selection,
+reading every candidate turn to validate a preview, and checking every regex
+on a miss. Measure full-app startup and input-to-paint on a packaged build
+before deciding on virtualization or a longer-lived cache.
 
 ## Phase 1 — remove repeated work
-
-Implemented and checked on 2026-12-21 in `f6f39c0`.
 
 - Reuse weekday formatting across sidebar rows. Rebuild labels when the language, dates
   or today change. Keep selection, keyboard navigation, progress and stale marks live.
@@ -22,8 +32,6 @@ Implemented and checked on 2026-12-21 in `f6f39c0`.
 
 ## Phase 2 — reduce database reads and allocations
 
-Implemented and checked on 2026-12-21 in `252fe00`.
-
 - Derive all four sidebar lists from one pass over daily counts and active intervals.
   Keep the union of parallel intervals, group activity before adding notes and reports,
   and exclude ignored-only days from weekly totals.
@@ -36,8 +44,6 @@ Implemented and checked on 2026-12-21 in `252fe00`.
 
 ## Phase 3 — limit background work
 
-Implemented and checked on 2026-12-21. Phase 4 remains open.
-
 - Revalidate every requested period and reuse content hashes for unchanged slices.
   This catches changes across session dates, reslicing, restored IDs and external
   edits without requiring an exhaustive list of writers. Final planning bypasses
@@ -49,14 +55,12 @@ Implemented and checked on 2026-12-21. Phase 4 remains open.
 
 ## Phase 4 — verify interaction and scaling
 
-- Profile a release WKWebView during rapid navigation, searching, drawer resizing and
-  cross-screen rectangle selection. Measure long frames, input-to-paint p95, CPU time
-  and peak memory for both the app and WebContent.
-- Coalesce pointer events by animation frame and measure row geometry only when needed.
-  Consider virtualization if large lists still miss the frame budget. Preserve scrolling,
-  focus, range selection and navigation to citations.
-- Compare scaling by changing the number of days, sessions, rules, selected rows and
-  versions independently. Prefer simpler algorithms when measurements justify them.
+- Reuse stable sidebar and search rows. Share the assignment label index
+  across a session list and filter choices when a picker opens.
+- Coalesce drag updates, measure live bounds near the selection and retain
+  all rows for scrolling, focus, keyboard ranges and navigation to citations.
+- Compare changes to the number of days, sessions, rules, selected rows and
+  versions independently. Track CPU, memory and frame timing in WKWebView.
 
 ## Baseline and verification
 
@@ -137,7 +141,7 @@ WebKit layout and painting.
 Compare sidebar memory separately. The combined card, drawer, prompt and version
 benchmark peaked at 34.47 and 35.05 MiB respectively. The full-year plan peaked at
 29.22 and 29.44 MiB. Neither shows a memory saving. Gathering current material for
-every date still dominates the full-year check, which remains a phase 3 target.
+every date still dominates the full-year check, which phase 3 addressed.
 
 For parity, compare every period row and note count, the selected versions and
 manifests, the ordered card titles, drawer turns and items, digest state, character
@@ -188,9 +192,10 @@ including one stale date initially and two after the note edit.
 | Process CPU time across the five operations | 9.13 s | 4.84 s |
 | Process peak RSS | 29.70 MiB | 30.55 MiB |
 
-The preview cache holds up to 32,768 pairs of input and content hashes, keyed
-by slice ID. At capacity it continues to validate and update existing entries and
-processes additional IDs without retaining them. It stores no transcript text.
+The preview cache holds up to 32,768 entries keyed by slice ID. Each stores
+an input stamp and an optional content hash for nonblank material. At capacity
+it continues to validate and update existing entries and processes additional
+IDs without retaining them. It stores no transcript text.
 The input stamp covers the ordered turn and item data, local times, working
 directory and user note. An input mismatch triggers a fresh read and dehydration
 inside the same period's SQLite read snapshot. New inputs are stamped during
@@ -208,11 +213,9 @@ The coverage calculation itself still takes roughly 1.9 s for the fixture.
 Toggling the ignored filter now skips that calculation entirely. A timer test
 merged 20 completions in a 150 ms window into one metadata refresh and checked
 the final flush, including recovery from a failed refresh. Cancellation takes
-effect between work units. The UI also rejects late replies. These are backend
-measurements and scheduling tests. Desktop startup and frame times still need
-measurement in WebKit.
+effect between work units. The UI also rejects late replies. For component timings in WebKit, see [Interaction](#interaction).
 
-## Algorithmic costs and next experiments
+## Algorithmic costs of phase 1
 
 Count operations separately from time spent reading files, matching text and writing
 SQLite pages. Let S be the number of sessions, B the selected sessions, R the number

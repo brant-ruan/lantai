@@ -1,6 +1,6 @@
 // Shared horizontal drag for panel splitters and report edges.
 import { useCallback, useEffect, useRef } from "react";
-import { dragFrame } from "./dragFrame";
+import { dragFrame, trackDrag } from "./dragFrame";
 
 export function useResizeDrag() {
   const stop = useRef<(() => void) | null>(null);
@@ -16,23 +16,11 @@ export function useResizeDrag() {
       latest = event;
       pending.schedule();
     }
-    function cancel() {
-      pending.cancel();
+    function cleanup() {
       stop.current = null;
       document.body.style.userSelect = "";
       document.body.style.cursor = "";
-      window.removeEventListener("mousemove", move);
-      window.removeEventListener("mouseup", end);
-      window.removeEventListener("blur", end);
     }
-    function end() {
-      pending.flush();
-      cancel();
-      finish?.();
-    }
-    stop.current = cancel;
-    window.addEventListener("mousemove", move);
-    window.addEventListener("mouseup", end);
-    window.addEventListener("blur", end);
+    stop.current = trackDrag(pending, move, cleanup, finish);
   }, []);
 }

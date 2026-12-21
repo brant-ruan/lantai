@@ -7,7 +7,7 @@
 // `onMouseDown`, and renders `marquee` (content coordinates) as an overlay.
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { dragFrame } from "./dragFrame";
+import { dragFrame, trackDrag } from "./dragFrame";
 import { sliceHits } from "./sliceHits";
 import { isTextInput, modalOpen } from "../dom";
 
@@ -188,19 +188,13 @@ export function useSliceSelection(orderedIds: number[], resetKey: unknown) {
         e.preventDefault();
       };
 
-      const cancel = () => {
+      const cleanup = () => {
         stopDrag.current = null;
-        pending.cancel();
-        window.removeEventListener("blur", onUp);
-        window.removeEventListener("mousemove", onMove);
-        window.removeEventListener("mouseup", onUp);
         if (scrollTimer !== null) window.clearInterval(scrollTimer);
         if (dragging) document.body.classList.remove("marquee-dragging");
       };
 
-      const onUp = (event: Event) => {
-        pending.flush();
-        cancel();
+      const finish = (event: Event) => {
         if (!dragging) return;
         setMarquee(null);
         if (event.type === "blur") return;
@@ -213,10 +207,7 @@ export function useSliceSelection(orderedIds: number[], resetKey: unknown) {
         window.setTimeout(() => window.removeEventListener("click", swallow, true), 0);
       };
 
-      stopDrag.current = cancel;
-      window.addEventListener("blur", onUp);
-      window.addEventListener("mousemove", onMove);
-      window.addEventListener("mouseup", onUp);
+      stopDrag.current = trackDrag(pending, onMove, cleanup, finish);
     },
     [setSelected],
   );

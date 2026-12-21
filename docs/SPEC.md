@@ -594,9 +594,10 @@ Session lists index project labels once per project list and filter the assignme
 choices when a menu opens, keeping the current archived project visible.
 Start session rectangle selection immediately so the first frame can show the
 batch controls. Combine subsequent moves and column resizing by animation
-frame and apply any pending movement on release. Session rows
-are in vertical document order, so the hit test can skip rows above the rectangle
-by binary search. Read current bounds on each pass to account for scrolling and reflow.
+frame. On release or window blur apply the last pending move. On unmount or
+a change of list discard pending work and release the drag listeners. Session
+rows are in vertical document order, so the hit test can skip rows above the
+rectangle by binary search. Read current bounds on each pass to account for scrolling and reflow.
 
 ### Reading reports
 
@@ -654,8 +655,11 @@ current view or let an action apply to a different report from the one on screen
   Background previews and sidebar marks revalidate every requested period against
   the database. For days and weeks they may reuse a slice's content hash after
   checking its ordered turns and items, local times, working directory and user
-  note. Keep only bounded, in-memory hashes. Read inclusion, assignments and the
-  selected report manifest anew. The content hash is independent of language,
+  note. When building the input manifest, previews and generation both omit
+  slices with no nonblank dehydrated turns. For a day without a manifest, the
+  planner only checks for an included slice. Keep the in-memory hash cache
+  bounded. Read inclusion, assignments and the selected report manifest anew.
+  The content hash is independent of language,
   model and budgets. Never cache a generation decision or a digest validity result.
   Recheck the selection without that cache before launching a batch. Months and
   quarters always check the selected reports below them. Superseded previews and

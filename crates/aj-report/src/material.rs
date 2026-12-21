@@ -139,10 +139,11 @@ where
             .unwrap_or_else(|| UNASSIGNED.into()),
         None => UNASSIGNED.into(),
     };
-    let turns = dehydrate_slice(store, &session, &slice, tz)?.turns;
-    if turns.iter().all(|t| t.text.trim().is_empty()) {
+    let dehydrated = dehydrate_slice(store, &session, &slice, tz)?;
+    if !dehydrated.has_content() {
         return Ok(None);
     }
+    let turns = dehydrated.turns;
     let lang = ctx.language.tag;
     let previous_digest = previous_digest(store, &slice, lang)?;
     let cached = store.slice_digest(slice.id, lang)?;

@@ -25,3 +25,32 @@ export function dragFrame(update: () => void) {
     cancel,
   };
 }
+
+// Release and blur commit the final move. The returned cleanup discards it
+// when the view goes away. Always detach listeners, even if an update fails.
+export function trackDrag(
+  pending: ReturnType<typeof dragFrame>,
+  move: (event: MouseEvent) => void,
+  cleanup: () => void,
+  finish?: (event: Event) => void,
+) {
+  function cancel() {
+    pending.cancel();
+    window.removeEventListener("mousemove", move);
+    window.removeEventListener("mouseup", end);
+    window.removeEventListener("blur", end);
+    cleanup();
+  }
+  function end(event: Event) {
+    try {
+      pending.flush();
+    } finally {
+      cancel();
+    }
+    finish?.(event);
+  }
+  window.addEventListener("mousemove", move);
+  window.addEventListener("mouseup", end);
+  window.addEventListener("blur", end);
+  return cancel;
+}

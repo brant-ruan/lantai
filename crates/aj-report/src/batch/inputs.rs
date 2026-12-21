@@ -19,11 +19,39 @@ use crate::summarize::turn_content_hash;
 #[derive(Clone)]
 struct Entry {
     stamp: [u8; 32],
-    content: Option<String>,
+    content_hash: Option<String>,
 }
 
 #[derive(Default)]
-pub struct InputCache(Mutex<HashMap<i64, Entry>>);
+pub struct InputCache {
+    entries: Mutex<HashMap<i64, Entry>>,
+}
+
+impl InputCache {
+    const LIMIT: usize = 32_768;
+
+    // Copy out the candidate before reading SQLite. A poisoned lock is a miss.
+    fn candidate(&self, id: i64) -> Option<Entry> {
+        self.entries.lock().ok()?.get(&id).cloned()
+    }
+
+    fn remember(&self, id: i64, stamp: Stamp, content_hash: Option<String>) {
+        let Ok(mut entries) = self.entries.lock() else {
+            return;
+        };
+        // A scan larger than the limit must not evict the entire working set.
+        // Existing entries still need to be updated at capacity.
+        if entries.len() < Self::LIMIT || entries.contains_key(&id) {
+            entries.insert(
+                id,
+                Entry {
+                    stamp: stamp.digest(),
+                    content_hash,
+                },
+            );
+        }
+    }
+}
 
 // Hash is only used within this process. Derived Hash implementations include
 // new turn fields automatically. Compare the full digest, never a truncated key.
@@ -42,6 +70,10 @@ impl Hasher for Stamp {
 }
 
 impl Stamp {
+    fn digest(self) -> [u8; 32] {
+        self.0.finalize().into()
+    }
+
     fn new(session: &SessionRow) -> Self {
         let mut stamp = Self::default();
         (&session.detected_cwd, &session.user_note).hash(&mut stamp);
@@ -74,14 +106,14 @@ impl Planner<'_> {
         let mut current = CurrentInputs::new();
         for date in dates {
             for slice in store.slices_for_date(date)? {
-                anyhow::ensure!(!(self.cancelled)(), "batch plan superseded");
+                self.check_cancelled()?;
                 let Some(session) = store.session(slice.session_id)? else {
                     continue;
                 };
                 if slice.is_ignored(&session) {
                     continue;
                 }
-                let Some(hash) = self.content(store, tz, &session, &slice)? else {
+                let Some(hash) = self.content_hash(store, tz, &session, &slice)? else {
                     continue;
                 };
                 let id = slice.effective_project(&session);
@@ -102,7 +134,7 @@ impl Planner<'_> {
         Ok(current)
     }
 
-    fn content<Tz: TimeZone>(
+    fn content_hash<Tz: TimeZone>(
         &self,
         store: &Store,
         tz: &Tz,
@@ -112,16 +144,14 @@ impl Planner<'_> {
     where
         Tz::Offset: std::fmt::Display,
     {
-        let cached = self
-            .cache
-            .and_then(|cache| cache.0.lock().ok()?.get(&slice.id).cloned());
+        let cached = self.cache.and_then(|cache| cache.candidate(slice.id));
         if let Some(entry) = cached {
             let mut stamp = Stamp::new(session);
             for turn in store.turns(session.id, slice.start_turn_index, slice.end_turn_index)? {
                 stamp.add(&turn, &store.turn_items(turn.id)?, tz);
             }
-            if stamp.0.finalize().as_slice() == entry.stamp {
-                return Ok(entry.content);
+            if stamp.digest() == entry.stamp {
+                return Ok(entry.content_hash);
             }
         }
         let mut stamp = self.cache.map(|_| Stamp::new(session));
@@ -130,28 +160,36 @@ impl Planner<'_> {
                 stamp.add(&turn, &items, tz);
             }
         })?;
-        let content = d
-            .turns
-            .iter()
-            .any(|t| !t.text.trim().is_empty())
+        let content_hash = d
+            .has_content()
             .then(|| turn_content_hash(&d.turns, session.user_note.as_deref()));
         if let (Some(cache), Some(stamp)) = (self.cache, stamp) {
-            if let Ok(mut entries) = cache.0.lock() {
-                // A full scan larger than the limit must not evict the previous
-                // scan's entire working set each time it wraps.
-                const LIMIT: usize = 32_768;
-                if entries.len() >= LIMIT && !entries.contains_key(&slice.id) {
-                    return Ok(content);
-                }
-                entries.insert(
-                    slice.id,
-                    Entry {
-                        stamp: stamp.0.finalize().into(),
-                        content: content.clone(),
-                    },
-                );
-            }
+            cache.remember(slice.id, stamp, content_hash.clone());
         }
-        Ok(content)
+        Ok(content_hash)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_full_cache_keeps_its_working_set_and_refreshes_known_slices() {
+        let cache = InputCache::default();
+        let limit = InputCache::LIMIT as i64;
+        for id in 1..=limit {
+            cache.remember(id, Stamp::default(), None);
+        }
+        cache.remember(limit + 1, Stamp::default(), Some("extra".into()));
+        assert!(cache.candidate(limit + 1).is_none());
+        assert!(cache.candidate(1).unwrap().content_hash.is_none());
+
+        cache.remember(1, Stamp::default(), Some("updated".into()));
+        assert_eq!(
+            cache.candidate(1).unwrap().content_hash.as_deref(),
+            Some("updated")
+        );
+        assert!(cache.candidate(limit).is_some());
     }
 }

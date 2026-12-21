@@ -34,6 +34,11 @@ pub struct Dehydrated {
 }
 
 impl Dehydrated {
+    /// A blank slice supplies no report material, even if it has turn indexes.
+    pub fn has_content(&self) -> bool {
+        self.turns.iter().any(|turn| !turn.text.trim().is_empty())
+    }
+
     /// The whole slice as one text.
     pub fn text(&self) -> String {
         join_turns(&self.turns)
@@ -324,6 +329,22 @@ mod tests {
     use crate::{slice::reslice_session, Config};
     use aj_ir::{AgentId, DiffStat, IrEvent};
     use chrono::{DateTime, FixedOffset, Utc};
+
+    #[test]
+    fn content_requires_at_least_one_nonblank_turn() {
+        let mut slice = Dehydrated::default();
+        assert!(!slice.has_content());
+        slice.turns.push(DehydratedTurn {
+            index: 1,
+            text: "  \t\n".into(),
+        });
+        assert!(!slice.has_content());
+        slice.turns.push(DehydratedTurn {
+            index: 2,
+            text: "task".into(),
+        });
+        assert!(slice.has_content());
+    }
 
     fn t(s: &str) -> DateTime<Utc> {
         s.parse().unwrap()

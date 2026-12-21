@@ -71,7 +71,7 @@ Writing the journal is meant to be a short evening ritual, not a one-click black
 
 **① Gather**
 
-Lantai reads each agent's session files incrementally and splits long sessions by day. Review project suggestions, assign sessions in bulk and ignore anything you want to leave out.
+Lantai reads sessions incrementally and splits them by day. Review project suggestions or drag to select rows. Batch assignments set each session’s project. Ignore applies only to selected rows.
 
 </td>
 <td width="33%" valign="top">
