@@ -736,9 +736,14 @@ export interface DiscoveredHostFolder {
   check: FolderCheck;
 }
 
-export interface AgentSource {
+export interface AgentSwitch {
   agent: string;
   name: string;
+  enabled: boolean;
+  preDigest: boolean;
+}
+
+export interface AgentSource extends AgentSwitch {
   /** The override first if set, then the defaults, then added folders. */
   roots: AgentRoot[];
   /** Whether the default folders are read as well as added ones. */
@@ -746,8 +751,6 @@ export interface AgentSource {
   /** The environment variable that replaces every folder, when it is set. */
   envOverride: string | null;
   detected: boolean;
-  enabled: boolean;
-  preDigest: boolean;
   /** Whether the local data's format (agent version) is one the adapter reads. */
   compatibility: "unchecked" | "supported" | "partial" | "unsupported";
   /** Agent versions seen in the local data. */

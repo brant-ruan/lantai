@@ -73,9 +73,40 @@ pub struct FolderCheckDto {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct AgentSourceDto {
+pub struct AgentSwitchDto {
     pub agent: String,
     pub name: String,
+    pub enabled: bool,
+    pub pre_digest: bool,
+}
+
+fn switches(cfg: &AppConfig, agent: &AgentId) -> AgentSwitchDto {
+    let settings = cfg.agent(agent);
+    AgentSwitchDto {
+        agent: agent.as_str().to_string(),
+        name: agent.product_name().to_string(),
+        enabled: settings.enabled,
+        pre_digest: settings.enabled && settings.pre_digest,
+    }
+}
+
+#[tauri::command(async)]
+pub fn agent_switches(state: tauri::State<'_, AppState>) -> CmdResult<Vec<AgentSwitchDto>> {
+    let cfg = state.load_config()?;
+    Ok(roster(&cfg))
+}
+
+fn roster(cfg: &AppConfig) -> Vec<AgentSwitchDto> {
+    aj_sources::supported_agents()
+        .map(|id| switches(cfg, &id))
+        .collect()
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentSourceDto {
+    #[serde(flatten)]
+    pub switches: AgentSwitchDto,
     /// Every folder, read or not: the override first if set, then defaults, then added ones.
     pub roots: Vec<SourceRootDto>,
     /// Whether the default folders are read as well as added ones.
@@ -83,8 +114,6 @@ pub struct AgentSourceDto {
     /// The environment variable that overrides the folders, when it is set.
     pub env_override: Option<String>,
     pub detected: bool,
-    pub enabled: bool,
-    pub pre_digest: bool,
     /// `unchecked` | `supported` | `partial` | `unsupported`: whether the local data's format
     /// (agent version) is one the adapter reads.
     pub compatibility: &'static str,
@@ -194,14 +223,12 @@ fn sources_dto(state: &AppState, cfg: &AppConfig) -> CmdResult<Vec<AgentSourceDt
                 .map(|(_, p)| p.clone())
                 .unwrap_or_else(SourceProbe::default);
             AgentSourceDto {
-                agent: src.agent.as_str().to_string(),
-                name: src.agent.product_name().to_string(),
+                switches: switches(cfg, &src.agent),
                 detected: src.detected(),
                 roots: roots_dto(&src, &state.data_dir),
                 include_default: settings.include_default,
                 env_override: src.env_override().then(|| src.env_var.to_string()),
-                enabled: settings.enabled,
-                pre_digest: settings.enabled && settings.pre_digest,
+
                 compatibility: compatibility_str(probe.compatibility),
                 versions: probe.versions,
                 compat_reason: probe.reason.map(Into::into),
@@ -235,12 +262,12 @@ pub fn set_agent_settings(
     agent: String,
     enabled: bool,
     pre_digest: bool,
-) -> CmdResult<Vec<AgentSourceDto>> {
+) -> CmdResult<Vec<AgentSwitchDto>> {
     let cfg = state.modify_config(|cfg| {
         cfg.set_agent_enabled(&supported(&agent)?, enabled, pre_digest);
         Ok(())
     })?;
-    sources_dto(&state, &cfg)
+    Ok(roster(&cfg))
 }
 
 /// Save an agent's added folders and whether its defaults are read too. The listing returned

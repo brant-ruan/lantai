@@ -1,23 +1,26 @@
 // Optional background pre-generation of slice digests while the daily view is idle, plus
 // the agent source settings that decide which agents take part.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { useT } from "../i18n";
-import type { AgentSource, DayWorkbench, PreDigestCandidate } from "../types";
+import type { AgentSource, AgentSwitch, DayWorkbench, PreDigestCandidate } from "../types";
 import { errorText } from "../errors";
 
 export interface PreDigestInputs {
   /** Whether pre-digesting may run now (daily view shown, no modal, nothing else busy). */
   allowed: boolean;
+  inspectAgents: boolean;
   workbench: DayWorkbench | null;
   engine: string;
   refreshDailyView: (date: string) => Promise<void>;
   runAction: (fn: () => Promise<void>) => Promise<void>;
 }
 
-export function usePreDigest({ allowed, workbench, engine, refreshDailyView, runAction }: PreDigestInputs) {
+export function usePreDigest({ allowed, inspectAgents, workbench, engine, refreshDailyView, runAction }: PreDigestInputs) {
   const t = useT().preDigest;
+  const [switches, setSwitches] = useState<AgentSwitch[]>([]);
+  const request = useRef(0);
   const [agentSources, setAgentSources] = useState<AgentSource[]>([]);
   // Set when a background digest fails; cleared when agent settings change.
   const [paused, setPaused] = useState(false);
@@ -25,13 +28,27 @@ export function usePreDigest({ allowed, workbench, engine, refreshDailyView, run
   // Also set while the user digests a slice from the drawer, so the two never overlap.
   const [digesting, setDigesting] = useState(false);
   const agents = useMemo(
-    () => new Set(agentSources.filter((a) => a.preDigest).map((a) => a.agent)),
-    [agentSources],
+    () => new Set(switches.filter((a) => a.preDigest).map((a) => a.agent)),
+    [switches],
   );
 
+  // Keep search and idle settings current after a scan. Only the Agents tab
+  // needs version probes and folder checks.
+  const [scanRevision, setScanRevision] = useState(0);
   useEffect(() => {
-    void runAction(async () => setAgentSources(await api.agentSources()));
-  }, [runAction]);
+    const id = ++request.current;
+    void runAction(async () => {
+      if (inspectAgents) {
+        const sources = await api.agentSources();
+        if (id !== request.current) return;
+        setAgentSources(sources);
+        setSwitches(sources);
+      } else {
+        const result = await api.agentSwitches();
+        if (id === request.current) setSwitches(result);
+      }
+    });
+  }, [inspectAgents, scanRevision, runAction]);
 
   // Only wake the view while eligible live slices are waiting to go quiet.
   const [tick, setTick] = useState(0);
@@ -44,7 +61,8 @@ export function usePreDigest({ allowed, workbench, engine, refreshDailyView, run
     slices: PreDigestCandidate[];
   } | null>(null);
   useEffect(() => {
-    if (agents.size === 0 || !workbench) return;
+    setPendingSlices(null);
+    if (!allowed || paused || agents.size === 0 || !workbench) return;
     let stale = false;
     const date = workbench.date;
     api
@@ -54,7 +72,7 @@ export function usePreDigest({ allowed, workbench, engine, refreshDailyView, run
     return () => {
       stale = true;
     };
-  }, [agents, workbench, engine]);
+  }, [allowed, paused, agents, workbench, engine]);
 
   useEffect(() => {
     if (agents.size === 0 || paused || !allowed || digesting || !workbench) return;
@@ -95,17 +113,26 @@ export function usePreDigest({ allowed, workbench, engine, refreshDailyView, run
   }, [agents, paused, allowed, digesting, workbench, pendingSlices, engine, refreshDailyView, tick, t]);
 
   /** Apply new agent settings; a paused pre-digest gets another chance. */
-  const updateAgentSources = (next: AgentSource[]) => {
-    setAgentSources(next);
+  const updateSwitches = (next: AgentSwitch[]) => {
+    request.current += 1;
+    setSwitches(next);
+    setAgentSources((sources) => sources.map((source) => ({
+      ...source, ...next.find((s) => s.agent === source.agent),
+    })));
     setPaused(false);
     if (!next.some((a) => a.preDigest)) setIdleStatus(null);
   };
 
   return {
+    switches,
     agentSources,
-    updateAgentSources,
+    updateSwitches,
+    updateAgentSources: (next: AgentSource[]) => {
+      updateSwitches(next);
+      setAgentSources(next);
+    },
     /** Show fresh counts (after a scan) without touching the settings or a pause. */
-    reloadAgentSources: setAgentSources,
+    afterScan: () => setScanRevision((r) => r + 1),
     idleStatus,
     digesting,
     setDigesting,

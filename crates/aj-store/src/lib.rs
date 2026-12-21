@@ -63,6 +63,17 @@ pub struct Store {
 }
 
 impl Store {
+    /// Keep related reads on one SQLite snapshot without acquiring a write lock.
+    pub fn read_snapshot<T>(&self, read: impl FnOnce(&Self) -> Result<T>) -> Result<T> {
+        if !self.conn.is_autocommit() {
+            return read(self);
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        let result = read(self)?;
+        tx.commit()?;
+        Ok(result)
+    }
+
     /// Commit a scan and its derived slices and cursor as one unit. Inner store
     /// operations join the transaction so an error rolls the entire session back.
     pub fn atomic<T>(&self, work: impl FnOnce(&Self) -> Result<T>) -> Result<T> {

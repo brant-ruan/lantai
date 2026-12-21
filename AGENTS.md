@@ -297,6 +297,13 @@ What the code does not make obvious. The design behind each is in the spec.
   actions by the loaded workbench date. A project selection also includes its granularity and
   actual range dates, since the same export key can cover different dates after a rollover.
   A background refresh for a different selection must not supersede the active request.
+- **Background work:** `background.rs` tracks cancellable previews and coverage reads
+  independently of generation. Only previews may use `batch::InputCache`. It rechecks
+  ordered turn data before reusing a slice content hash. Keep the stamp in
+  `batch/inputs.rs` in step with dehydration inputs. A batch always plans from scratch
+  before running and drains `hooks/reportRefresh.ts` before leaving the running state.
+  Startup and search use `agent_switches`. Only the Agents settings page needs
+  `agent_sources` and its probes.
 - **Sidebar report batches:** `useReportBatch` owns each view's selection and queue, and
   `aj_report::batch` plans from the same inputs as single reports. Monthly (quarterly) generation
   requires usable weekly (monthly) sections, and editing or generating a report one level down can

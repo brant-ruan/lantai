@@ -10,6 +10,7 @@ import type {
   ProjectsOverview,
   PromptItem,
   AgentSource,
+  AgentSwitch,
   SettingsTab,
   ThemeId,
 } from "../../types";
@@ -90,6 +91,7 @@ interface SettingsModalProps {
   onRefreshHealth: () => Promise<void>;
   onModelsChanged: (settings: ModelSettings) => void;
   agentSources: AgentSource[];
+  agentSwitches: AgentSwitch[];
   onUpdateAgent: (agent: string, enabled: boolean, preDigest: boolean) => void;
   /** Saves an agent's added folders; the caller rescans. */
   onSetAgentFolders: (
@@ -246,6 +248,7 @@ export function SettingsModal({
   onRefreshHealth,
   onModelsChanged,
   agentSources,
+  agentSwitches,
   onUpdateAgent,
   onSetAgentFolders,
   idleStatus,
@@ -283,7 +286,7 @@ export function SettingsModal({
       return promptsForReportLanguage(prompts, reportLanguage, reportLanguages).length;
     if (id === "projects") return projectsOverview?.projects.length ?? null;
     if (id === "rules") return projectsOverview?.rules.length ?? null;
-    if (id === "agents") return agentSources.filter((a) => a.enabled).length;
+    if (id === "agents") return agentSwitches.filter((a) => a.enabled).length;
     return null;
   };
 
@@ -493,7 +496,7 @@ export function SettingsModal({
                       {idleStatus && <div className="muted-line">{idleStatus}</div>}
                     </div>
                     <div className="predigest-agents">
-                      {agentSources
+                      {agentSwitches
                         .filter((a) => a.enabled)
                         .map((a) => (
                           <label key={a.agent} className="toggle-row">
@@ -507,7 +510,7 @@ export function SettingsModal({
                             <span>{a.name}</span>
                           </label>
                         ))}
-                      {!agentSources.some((a) => a.enabled) && (
+                      {!agentSwitches.some((a) => a.enabled) && (
                         <span className="muted-line">{t.noAgentEnabled}</span>
                       )}
                     </div>

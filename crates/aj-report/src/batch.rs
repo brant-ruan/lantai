@@ -9,14 +9,15 @@ use chrono::{TimeZone, Utc};
 
 use crate::lang::Language;
 use crate::layered::LayeredEstimate;
-use crate::material::{self, MaterialContext};
+use crate::material::MaterialContext;
 use crate::monthly::estimate_monthly;
 use crate::period::{Month, Quarter, Week};
 use crate::quarterly::estimate_quarterly;
 use crate::report_io;
 use crate::rollup::Granularity;
 use crate::summarize::Budgets;
-use crate::weekly::estimate_weekly;
+mod inputs;
+pub use inputs::InputCache;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReportStatus {
@@ -128,99 +129,144 @@ pub fn plan_batch<Tz: TimeZone>(
 where
     Tz::Offset: std::fmt::Display,
 {
-    let kind = granularity.report_kind();
-    let mut seen = HashSet::with_capacity(period_keys.len());
-    let mut plan = BatchPlan {
-        items: Vec::with_capacity(period_keys.len()),
-        missing_count: 0,
-        stale_count: 0,
-        regenerate_count: 0,
-        batch_concurrency: budgets.batch_concurrency.max(1),
-    };
-    let ctx = MaterialContext {
-        engine_name: "",
-        budgets,
-        now: Utc::now(),
-        language,
-    };
-
-    for key in period_keys {
-        let period = match granularity {
-            Granularity::Daily => key.clone(),
-            _ => granularity.normalize(key)?,
-        };
-        if !seen.insert(period.clone()) {
-            continue;
-        }
-        let meta = store.report_meta(kind, &period, None)?;
-        let status = match meta.filter(|m| m.current_version_id.is_some()) {
-            Some(m) if m.status == aj_store::ReportStatus::Final => ReportStatus::Final,
-            Some(_) => ReportStatus::Draft,
-            None => ReportStatus::None,
-        };
-
-        // A report written from the level below: usable when some part has a report.
-        let layered = |e: LayeredEstimate| {
-            (
-                e.parts_reported > 0,
-                e.staleness.is_some(),
-                e.unreported_parts,
-            )
-        };
-        let (has_inputs, stale, missing_parts) = match granularity {
-            Granularity::Daily => {
-                if let Some(json) = store.current_report_manifest(kind, &period, None)? {
-                    let collected = material::collect(store, tz, &period, None, &ctx)?;
-                    let stale = report_io::staleness_from_manifest(
-                        store,
-                        &json,
-                        &report_io::current_inputs(&collected.materials),
-                    )?;
-                    (!collected.materials.is_empty(), stale.is_some(), Vec::new())
-                } else {
-                    (has_active_slices(store, &period)?, false, Vec::new())
-                }
-            }
-            Granularity::Weekly => {
-                let estimate = estimate_weekly(store, tz, Week::parse(&period)?, None, &ctx)?;
-                (
-                    estimate.slices_used > 0,
-                    estimate.staleness.is_some(),
-                    Vec::new(),
-                )
-            }
-            Granularity::Monthly => layered(estimate_monthly(
-                store,
-                tz,
-                Month::parse(&period)?,
-                None,
-                &ctx,
-            )?),
-            Granularity::Quarterly => layered(estimate_quarterly(
-                store,
-                tz,
-                Quarter::parse(&period)?,
-                None,
-                &ctx,
-            )?),
-        };
-        let action = decide_action(has_inputs, status, stale, include_final);
-        let can_regenerate = has_inputs && (status != ReportStatus::Final || include_final);
-        plan.missing_count += usize::from(action == BatchAction::Generate);
-        plan.stale_count += usize::from(action == BatchAction::Update);
-        plan.regenerate_count += usize::from(can_regenerate);
-        plan.items.push(BatchItem {
-            period_key: period,
-            has_inputs,
-            missing_parts,
-            status,
-            stale,
-            action,
-            can_regenerate,
-        });
+    Planner {
+        cache: None,
+        cancelled: &|| false,
     }
+    .plan_batch(
+        store,
+        tz,
+        granularity,
+        period_keys,
+        include_final,
+        budgets,
+        language,
+    )
+}
 
-    Ok(plan)
+/// Background plans may reuse validated hashes and stop early. The final plan
+/// before generation always uses the uncached entry point above.
+pub struct Planner<'a> {
+    pub cache: Option<&'a InputCache>,
+    pub cancelled: &'a dyn Fn() -> bool,
+}
+
+impl Planner<'_> {
+    #[allow(clippy::too_many_arguments)]
+    pub fn plan_batch<Tz: TimeZone>(
+        &self,
+        store: &Store,
+        tz: &Tz,
+        granularity: Granularity,
+        period_keys: &[String],
+        include_final: bool,
+        budgets: &Budgets,
+        language: &'static Language,
+    ) -> Result<BatchPlan>
+    where
+        Tz::Offset: std::fmt::Display,
+    {
+        let kind = granularity.report_kind();
+        let mut seen = HashSet::with_capacity(period_keys.len());
+        let mut plan = BatchPlan {
+            items: Vec::with_capacity(period_keys.len()),
+            missing_count: 0,
+            stale_count: 0,
+            regenerate_count: 0,
+            batch_concurrency: budgets.batch_concurrency.max(1),
+        };
+        let ctx = MaterialContext {
+            engine_name: "",
+            budgets,
+            now: Utc::now(),
+            language,
+        };
+
+        for key in period_keys {
+            anyhow::ensure!(!(self.cancelled)(), "batch plan superseded");
+            let period = match granularity {
+                Granularity::Daily => key.clone(),
+                _ => granularity.normalize(key)?,
+            };
+            if !seen.insert(period.clone()) {
+                continue;
+            }
+            let meta = store.report_meta(kind, &period, None)?;
+            let status = match meta.filter(|m| m.current_version_id.is_some()) {
+                Some(m) if m.status == aj_store::ReportStatus::Final => ReportStatus::Final,
+                Some(_) => ReportStatus::Draft,
+                None => ReportStatus::None,
+            };
+
+            // A report written from the level below: usable when some part has a report.
+            let layered = |e: LayeredEstimate| {
+                (
+                    e.parts_reported > 0,
+                    e.staleness.is_some(),
+                    e.unreported_parts,
+                )
+            };
+            let (has_inputs, stale, missing_parts) = match granularity {
+                Granularity::Daily | Granularity::Weekly => {
+                    let (has_inputs, stale) = store.read_snapshot(|store| {
+                        let json = store.current_report_manifest(kind, &period, None)?;
+                        if granularity == Granularity::Daily && json.is_none() {
+                            return Ok((has_active_slices(store, &period)?, false));
+                        }
+                        let dates = if granularity == Granularity::Weekly {
+                            Week::parse(&period)?
+                                .dates()
+                                .into_iter()
+                                .map(|d| d.to_string())
+                                .collect()
+                        } else {
+                            vec![period.clone()]
+                        };
+                        let current = self.inputs(store, tz, &dates)?;
+                        let stale = match json {
+                            Some(json) => {
+                                report_io::staleness_from_manifest(store, &json, &current)?
+                                    .is_some()
+                            }
+                            None => false,
+                        };
+                        Ok((!current.is_empty(), stale))
+                    })?;
+                    (has_inputs, stale, Vec::new())
+                }
+                Granularity::Monthly => layered(estimate_monthly(
+                    store,
+                    tz,
+                    Month::parse(&period)?,
+                    None,
+                    &ctx,
+                )?),
+                Granularity::Quarterly => layered(estimate_quarterly(
+                    store,
+                    tz,
+                    Quarter::parse(&period)?,
+                    None,
+                    &ctx,
+                )?),
+            };
+            let action = decide_action(has_inputs, status, stale, include_final);
+            let can_regenerate = has_inputs && (status != ReportStatus::Final || include_final);
+            plan.missing_count += usize::from(action == BatchAction::Generate);
+            plan.stale_count += usize::from(action == BatchAction::Update);
+            plan.regenerate_count += usize::from(can_regenerate);
+            plan.items.push(BatchItem {
+                period_key: period,
+                has_inputs,
+                missing_parts,
+                status,
+                stale,
+                action,
+                can_regenerate,
+            });
+        }
+
+        Ok(plan)
+    }
 }
 
 #[cfg(test)]
@@ -271,6 +317,143 @@ mod tests {
             now: t("2026-11-20T00:00:00Z"),
             language: &crate::lang::ZH_HANS,
         }
+    }
+
+    #[test]
+    fn preview_matches_generation_after_edits_across_days_and_timezone_changes() {
+        let tz = FixedOffset::east_opt(0).unwrap();
+        let mut store = Store::open_in_memory().unwrap();
+        let project = store.create_project("app", None).unwrap();
+        let other = store.create_project("other", None).unwrap();
+        let id = add_session(&mut store, &tz, "multi", project, "2026-11-15T09:00:00Z");
+        let days = ["2026-11-15".to_string(), "2026-11-16".to_string()];
+        let cache = InputCache::default();
+        let planner = Planner {
+            cache: Some(&cache),
+            cancelled: &|| false,
+        };
+        let budgets = Budgets::default();
+        let check = |store: &Store, zone: &FixedOffset| {
+            let ctx = MaterialContext {
+                engine_name: "mock",
+                budgets: &budgets,
+                now: Utc::now(),
+                language: &crate::lang::EN,
+            };
+            let mut full = Vec::new();
+            for day in &days {
+                full.extend(
+                    crate::material::collect(store, zone, day, None, &ctx)
+                        .unwrap()
+                        .materials,
+                );
+            }
+            let actual = planner.inputs(store, zone, &days).unwrap();
+            assert_eq!(actual, report_io::current_inputs(&full));
+            actual
+        };
+        let first = check(&store, &tz);
+        store
+            .ingest(
+                &AgentId::CLAUDE,
+                "multi",
+                &[
+                    IrEvent::UserMessage {
+                        source_event_id: "follow".into(),
+                        timestamp: t("2026-11-15T09:02:00Z"),
+                        text: "more".into(),
+                    },
+                    IrEvent::TurnStart {
+                        source_event_id: "u2".into(),
+                        timestamp: t("2026-11-16T09:00:00Z"),
+                        user_prompt: "next".into(),
+                    },
+                ],
+            )
+            .unwrap();
+        reslice_session(&store, id, &Config::default(), &tz).unwrap();
+        let both = check(&store, &tz);
+        assert_ne!(first, both);
+        assert_eq!(both, check(&store, &tz));
+        store.set_session_note(id, Some("changed")).unwrap();
+        let noted = check(&store, &tz);
+        assert_eq!(
+            crate::manifest::diff(
+                &crate::manifest::Manifest {
+                    projects: both,
+                    ..Default::default()
+                },
+                &noted
+            )
+            .changed_slices,
+            2
+        );
+        assert_ne!(noted, check(&store, &FixedOffset::east_opt(3600).unwrap()));
+        let slice = store.slices_for_session(id).unwrap()[0].id;
+        store
+            .set_slice_project_override(slice, Some(other))
+            .unwrap();
+        assert_eq!(check(&store, &tz).len(), 2);
+        store.set_session_ignored(id, true).unwrap();
+        assert!(check(&store, &tz).is_empty());
+        store
+            .set_slice_ignore_state(slice, aj_store::IgnoreState::Included)
+            .unwrap();
+        assert_eq!(check(&store, &tz).len(), 1);
+    }
+
+    #[test]
+    fn restored_database_can_reuse_ids_with_different_turn_text() {
+        let cache = InputCache::default();
+        let planner = Planner {
+            cache: Some(&cache),
+            cancelled: &|| false,
+        };
+        let inputs = |text: &str| {
+            let store = Store::open_in_memory().unwrap();
+            let turn = IrEvent::TurnStart {
+                source_event_id: "same".into(),
+                timestamp: t("2026-11-16T12:00:00Z"),
+                user_prompt: text.into(),
+            };
+            let id = store
+                .ingest(&AgentId::CLAUDE, "same", &[turn])
+                .unwrap()
+                .session_id;
+            reslice_session(&store, id, &Config::default(), &Utc).unwrap();
+            let dates = ["2026-11-16".into()];
+            let checked = planner.inputs(&store, &Utc, &dates).unwrap();
+            let fresh = Planner {
+                cache: None,
+                cancelled: &|| false,
+            };
+            assert_eq!(checked, fresh.inputs(&store, &Utc, &dates).unwrap());
+            checked
+        };
+        let original = inputs("old");
+        assert_ne!(original, inputs("new"));
+        assert_eq!(original, inputs("old"));
+    }
+
+    #[test]
+    fn cancelled_preview_stops_before_loading_next_period() {
+        let store = Store::open_in_memory().unwrap();
+        let planner = Planner {
+            cache: None,
+            cancelled: &|| true,
+        };
+        let error = planner
+            .plan_batch(
+                &store,
+                &Utc,
+                Granularity::Daily,
+                &["2026-11-15".into()],
+                true,
+                &Budgets::default(),
+                &crate::lang::EN,
+            )
+            .unwrap_err();
+        assert!(error.to_string().contains("superseded"));
     }
 
     #[test]

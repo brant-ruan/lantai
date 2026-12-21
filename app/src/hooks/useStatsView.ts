@@ -15,30 +15,32 @@ export function useStatsView() {
   const [lantaiLoading, setLantaiLoading] = useState(false);
   const [lantaiError, setLantaiError] = useState<string | null>(null);
   const reqRef = useRef(0);
-  const lantaiReqRef = useRef(0);
+  const coverage = useRef<AbortController | null>(null);
+  const cancelLantai = useCallback(() => coverage.current?.abort(), []);
 
   const refreshLantai = useCallback(async (r: StatsRangeKey) => {
-    const req = ++lantaiReqRef.current;
+    coverage.current?.abort();
+    const controller = new AbortController();
+    coverage.current = controller;
+    const { signal } = controller;
     setLantaiLoading(true);
     try {
-      const res = await api.getLantaiStats(r);
-      if (req === lantaiReqRef.current) {
+      const res = await api.getLantaiStats(r, signal);
+      if (!signal.aborted) {
         setLantai(res);
         setLantaiError(null);
       }
     } catch (e) {
-      if (req === lantaiReqRef.current) setLantaiError(errorText(e));
+      if (!signal.aborted) setLantaiError(errorText(e));
     } finally {
-      if (req === lantaiReqRef.current) setLantaiLoading(false);
+      if (!signal.aborted) setLantaiLoading(false);
     }
   }, []);
 
-  const refresh = useCallback(
+  const refreshActivity = useCallback(
     async (r: StatsRangeKey, inc: boolean) => {
       const req = ++reqRef.current;
       setLoading(true);
-      // Not awaited: the rest of the dashboard should not wait for it.
-      void refreshLantai(r);
       try {
         const res = await api.getStats(r, inc);
         if (req === reqRef.current) setData(res);
@@ -46,7 +48,15 @@ export function useStatsView() {
         if (req === reqRef.current) setLoading(false);
       }
     },
-    [refreshLantai],
+    [],
+  );
+
+  const refresh = useCallback(
+    (r: StatsRangeKey, inc: boolean) => {
+      void refreshLantai(r);
+      return refreshActivity(r, inc);
+    },
+    [refreshActivity, refreshLantai],
   );
 
   return {
@@ -59,6 +69,9 @@ export function useStatsView() {
     lantai,
     lantaiLoading,
     lantaiError,
+    refreshActivity,
+    refreshLantai,
+    cancelLantai,
     refresh,
   };
 }

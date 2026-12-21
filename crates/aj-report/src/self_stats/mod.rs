@@ -36,6 +36,7 @@ pub fn load_self_stats<Tz: TimeZone>(
     since: Option<NaiveDate>,
     until: NaiveDate,
     ctx: &MaterialContext,
+    cancelled: impl Fn() -> bool,
 ) -> Result<SelfStats>
 where
     Tz::Offset: std::fmt::Display,
@@ -81,6 +82,7 @@ where
         let mut week_materials = Vec::new();
 
         for date in week.dates() {
+            anyhow::ensure!(!cancelled(), "statistics superseded");
             let in_range = in_window(&date);
             if !active_by_day.contains_key(&date) || !(in_range || check_week) {
                 continue;
@@ -152,6 +154,7 @@ where
 
     let mut month_cells = Vec::with_capacity(months.len());
     for &month in &months {
+        anyhow::ensure!(!cancelled(), "statistics superseded");
         let key = month.key();
         let row = monthly_rows.get(&key);
         let staleness = match row {
@@ -169,6 +172,7 @@ where
 
     let mut quarter_cells = Vec::with_capacity(quarters.len());
     for &quarter in &quarters {
+        anyhow::ensure!(!cancelled(), "statistics superseded");
         let key = quarter.key();
         let row = quarterly_rows.get(&key);
         let staleness = match row {
@@ -319,8 +323,24 @@ mod tests {
             language: &crate::lang::ZH_HANS,
         };
         let since = Some("2026-11-16".parse().unwrap());
-        let stats =
-            load_self_stats(&store, &tz, since, "2026-11-19".parse().unwrap(), &ctx).unwrap();
+        let stopped = load_self_stats(
+            &store,
+            &tz,
+            since,
+            "2026-11-19".parse().unwrap(),
+            &ctx,
+            || true,
+        );
+        assert!(stopped.is_err());
+        let stats = load_self_stats(
+            &store,
+            &tz,
+            since,
+            "2026-11-19".parse().unwrap(),
+            &ctx,
+            || false,
+        )
+        .unwrap();
 
         let days: Vec<_> = stats
             .days

@@ -42,7 +42,7 @@ impl SessionRow {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash)]
 pub struct TurnRow {
     pub id: i64,
     pub session_id: i64,
@@ -52,7 +52,7 @@ pub struct TurnRow {
     pub user_prompt: String,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Hash)]
 pub enum TurnItem {
     UserMessage {
         timestamp: DateTime<Utc>,
@@ -212,7 +212,7 @@ impl Store {
     // ---- Turns -------------------------------------------------------------
 
     pub fn turns(&self, session_id: i64, start_index: i64, end_index: i64) -> Result<Vec<TurnRow>> {
-        let mut stmt = self.conn.prepare(
+        let mut stmt = self.conn.prepare_cached(
             "SELECT id, session_id, turn_index, started_at, ended_at, user_prompt FROM turns
              WHERE session_id = ?1 AND turn_index BETWEEN ?2 AND ?3 ORDER BY turn_index",
         )?;

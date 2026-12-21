@@ -1,7 +1,7 @@
 // Out-of-date reports of one report kind. The result is kept per kind, so switching sidebar
 // lists shows it at once; a new check runs only when the list on screen asks for one after its
-// data changed (a scan, an assignment, a generated report). A check takes a second or more, so
-// at most one runs per kind and it ends on the latest data.
+// data changed (a scan, an assignment, a generated report). Late results from cancelled
+// checks never replace the visible marks.
 
 import { useMemo, useRef, useState } from "react";
 import { api } from "../api";
@@ -22,7 +22,7 @@ export interface StaleReports {
   keys: ReadonlySet<string>;
   /** Changes whenever the result may be outdated; the visible list checks again then. */
   signature: string;
-  check: () => Promise<void>;
+  check: (signal: AbortSignal) => Promise<void>;
 }
 
 export function useStaleReports(
@@ -30,13 +30,14 @@ export function useStaleReports(
   rows: StaleCandidateRow[],
   revision: number,
 ): StaleReports {
-  const candidates = staleCandidates(rows);
-  const signature = JSON.stringify([revision, candidates]);
+  const candidates = useMemo(() => staleCandidates(rows), [rows]);
+  const signature = useMemo(() => JSON.stringify([revision, candidates]), [revision, candidates]);
   const [keys, setKeys] = useState<ReadonlySet<string>>(() => new Set());
   const latest = useRef({ candidates, signature });
   latest.current = { candidates, signature };
   const check = useMemo(
-    () => staleChecker(() => latest.current, (keys) => findStale(kind, keys), setKeys),
+    () => staleChecker(() => latest.current, async (keys, signal) =>
+      staleKeys(await api.previewBatch(kind, keys, true, signal)), setKeys),
     [kind],
   );
 

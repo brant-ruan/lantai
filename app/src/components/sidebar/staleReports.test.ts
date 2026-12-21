@@ -36,7 +36,7 @@ describe("stale reports", () => {
     expect(find).toHaveBeenCalledTimes(1);
     await Promise.all([old, next]);
     await check();
-    expect(find.mock.calls).toEqual([[["a"]], [["b"]]]);
+    expect(find.mock.calls.map(([keys]) => keys)).toEqual([["a"], ["b"]]);
     expect(publish.mock.calls).toEqual([[new Set(["b"])]]);
   });
 
@@ -49,4 +49,15 @@ describe("stale reports", () => {
     await check();
     expect(publish).toHaveBeenCalledWith(new Set());
   });
+});
+
+it("discards a late result after leaving the list and checks again on return", async () => {
+  const signal = new AbortController();
+  const publish = vi.fn();
+  const check = staleChecker(() => ({ candidates: ["x"], signature: "1" }), async () => ["x"], publish);
+  const old = check(signal.signal);
+  signal.abort();
+  await check();
+  await old;
+  expect(publish).toHaveBeenCalledTimes(1);
 });

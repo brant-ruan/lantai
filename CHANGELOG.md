@@ -16,6 +16,9 @@ stored data or exported IR is affected:
 
 ### Changed
 
+- Sidebar checks reuse validated slice hashes. Report batches group nearby refreshes,
+  and changing statistics filters avoids repeating report coverage work. Agent
+  compatibility checks run when opening Agents settings.
 - The sidebar reads daily activity once for all four lists. Large workbenches
   load sessions in batches, and the session drawer reuses the turns it displays
   to check the digest. Reading the selected report skips unrelated versions.

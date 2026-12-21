@@ -7,6 +7,7 @@ import type { BatchItem, BatchPlan, GenStage, PeriodMode, ReportBatchMode, Repor
 import { errorText } from "../errors";
 import { isLayered } from "../dates";
 import { staleCandidates, type StaleCandidateRow } from "../components/sidebar/staleReports";
+import { reportRefresh } from "./reportRefresh";
 import { findStale, useStaleReports } from "./useStaleReports";
 
 interface BatchInputs {
@@ -19,7 +20,7 @@ interface BatchInputs {
   setErrorMsg: (msg: string | null) => void;
   startJob: (key: string, stage: GenStage, keepStage?: boolean) => void;
   finishJob: (key: string) => void;
-  refreshAfterReport: (type: PeriodMode, key: string) => Promise<void>;
+  refreshAfterReport: (type: PeriodMode, keys: string[]) => Promise<void>;
   setWarnings: (key: string, warnings: ReportWarning[], versionId: number | null) => void;
   refreshCurrent: () => Promise<void>;
 }
@@ -72,18 +73,18 @@ export function useReportBatch(inputs: BatchInputs) {
 
   useEffect(() => {
     if (!planning || busy) return;
-    let obsolete = false;
-    void api.planBatch(reportType, selectedKeys, includeFinal).then(
+    const controller = new AbortController();
+    void api.previewBatch(reportType, selectedKeys, includeFinal, controller.signal).then(
       (plan) => {
-        if (!obsolete) setPreview({ request, plan });
+        if (!controller.signal.aborted) setPreview({ request, plan });
       },
       (err: unknown) => {
-        if (obsolete) return;
+        if (controller.signal.aborted) return;
         setErrorMsg(errorText(err));
         setPreview({ request, plan: null });
       },
     );
-    return () => { obsolete = true; };
+    return () => controller.abort();
   }, [reportType, selectedKeys, includeFinal, request, planning, busy, setErrorMsg]);
 
   const changeSelectMode = (on: boolean) => {
@@ -165,6 +166,10 @@ export function useReportBatch(inputs: BatchInputs) {
     let cancelledCount = 0;
     const workerCount = Math.min(Math.max(1, fresh.batchConcurrency), queue.length);
 
+    const completions = reportRefresh(
+      (keys) => inputsRef.current.refreshAfterReport(reportType, keys),
+      (err) => setErrorMsg(errorText(err)),
+    );
     const worker = async () => {
       while (!cancelled.current && cursor < queue.length) {
         const item = queue[cursor++];
@@ -198,13 +203,7 @@ export function useReportBatch(inputs: BatchInputs) {
           activeKeys.current.delete(key);
           if (ownsJob) cur.finishJob(key);
           setRun((prev) => prev && { ...prev, done: prev.done + 1 });
-          if (ownsJob) {
-            try {
-              await inputsRef.current.refreshAfterReport(reportType, key);
-            } catch (err) {
-              setErrorMsg(errorText(err));
-            }
-          }
+          if (ownsJob) completions.add(key);
         }
       }
     };
@@ -212,6 +211,7 @@ export function useReportBatch(inputs: BatchInputs) {
     try {
       await Promise.all(Array.from({ length: workerCount }, () => worker()));
     } finally {
+      await completions.flush();
       setRun(null);
     }
     cancelledCount += queue.length - cursor;

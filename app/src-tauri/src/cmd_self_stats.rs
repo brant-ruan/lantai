@@ -164,12 +164,15 @@ fn to_dto(s: SelfStats, engine: String) -> LantaiStatsDto {
 pub fn get_lantai_stats(
     state: tauri::State<'_, AppState>,
     range: String,
+    request_id: String,
 ) -> CmdResult<LantaiStatsDto> {
+    let request = state.background.start(request_id);
+    let flag = request.flag();
     let parsed =
         StatsRange::parse(&range).ok_or_else(|| format!("unknown stats range: {range}"))?;
     let store = state.open_store()?;
     let cfg = state.load_config()?;
-    let today = local_date(Utc::now(), &Local, state.core_config()?.day_boundary_hour);
+    let today = local_date(Utc::now(), &Local, cfg.core_config().day_boundary_hour);
     // Without a usable default model nothing counts as reusable, which is also what generating would find.
     let engine = cfg
         .estimate_engine(None, &state.data_dir.join("runner"))
@@ -182,6 +185,13 @@ pub fn get_lantai_stats(
         now: Utc::now(),
         language: state.report_language(&[])?,
     };
-    let stats = load_self_stats(&store, &Local, parsed.since_date(today), today, &ctx)?;
+    let stats = load_self_stats(
+        &store,
+        &Local,
+        parsed.since_date(today),
+        today,
+        &ctx,
+        || flag.load(std::sync::atomic::Ordering::Relaxed),
+    )?;
     Ok(to_dto(stats, engine))
 }

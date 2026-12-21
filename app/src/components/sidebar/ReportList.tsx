@@ -43,12 +43,17 @@ export function ReportList({
   const listRef = useRef<HTMLDivElement>(null);
   const { keys: stale, signature: staleSignature, check: checkStale } = batch.staleReports;
 
-  // Only the list on screen checks, shortly after its data changed. Its last result is kept,
-  // so switching lists asks for nothing new.
+  // Wait for a quiet list or the end of a batch. A hidden list retains its last
+  // completed marks and drops unfinished work.
   useEffect(() => {
-    const timer = window.setTimeout(() => void checkStale(), 300);
-    return () => window.clearTimeout(timer);
-  }, [staleSignature, checkStale]);
+    if (batch.run) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => void checkStale(controller.signal), 300);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [staleSignature, checkStale, batch.run]);
 
   useEffect(() => {
     if (!escapeCloses || !selectMode || busy) return;

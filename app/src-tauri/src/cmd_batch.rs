@@ -43,7 +43,12 @@ pub async fn plan_batch(
     report_type: String,
     period_keys: Vec<String>,
     include_final: bool,
+    request_id: Option<String>,
 ) -> CmdResult<BatchPlanDto> {
+    // Only previews have request IDs. A run must always re-plan from scratch.
+    let request = request_id.map(|id| state.background.start(id));
+    let cancel = request.as_ref().map(|r| r.flag());
+    let cache = request.as_ref().map(|_| state.input_cache.clone());
     let cfg = state.load_config()?;
     let data_dir = state.data_dir.clone();
     let granularity = Granularity::parse(&report_type)?;
@@ -51,7 +56,15 @@ pub async fn plan_batch(
     tauri::async_runtime::spawn_blocking(move || {
         let store = Store::open(&data_dir.join(crate::state::DB_FILE))?;
         let budgets = cfg.budgets();
-        let plan = batch::plan_batch(
+        let planner = batch::Planner {
+            cache: cache.as_deref(),
+            cancelled: &|| {
+                cancel
+                    .as_ref()
+                    .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed))
+            },
+        };
+        let plan = planner.plan_batch(
             &store,
             &Local,
             granularity,

@@ -15,6 +15,7 @@ import type {
   MenuAction,
   LantaiStats,
   AgentSource,
+  AgentSwitch,
   DiscoveredHostFolder,
   FolderVet,
   DayBoundary,
@@ -66,6 +67,20 @@ import type {
   SearchResults,
   StoredDigest,
 } from "./types";
+
+/** Abort only the read that this caller started. An obsolete result is also ignored
+ * by the view if the native request finishes before cancellation reaches it. */
+async function background<T>(command: string, args: Record<string, unknown>, signal: AbortSignal) {
+  const requestId = crypto.randomUUID();
+  const cancel = () => void invoke("cancel_background", { requestId }).catch(() => {});
+  if (signal.aborted) throw new Error("Request cancelled");
+  signal.addEventListener("abort", cancel, { once: true });
+  try {
+    return await invoke<T>(command, { ...args, requestId });
+  } finally {
+    signal.removeEventListener("abort", cancel);
+  }
+}
 
 export const api = {
   scanSessions: (sinceDays?: number) =>
@@ -178,11 +193,12 @@ export const api = {
   }) => invoke<number>("create_project", params),
   renameProject: (id: number, newName: string) =>
     invoke<void>("rename_project", { id, newName }),
+  agentSwitches: () => invoke<AgentSwitch[]>("agent_switches"),
   agentSources: () => invoke<AgentSource[]>("agent_sources"),
   getDayBoundary: () => invoke<DayBoundary>("get_day_boundary"),
   setDayBoundary: (hour: number) => invoke<DayBoundary>("set_day_boundary", { hour }),
   setAgentSettings: (agent: string, enabled: boolean, preDigest: boolean) =>
-    invoke<AgentSource[]>("set_agent_settings", { agent, enabled, preDigest }),
+    invoke<AgentSwitch[]>("set_agent_settings", { agent, enabled, preDigest }),
   setAgentFolders: (agent: string, roots: string[], includeDefault: boolean) =>
     invoke<AgentSource[]>("set_agent_folders", { agent, roots, includeDefault }),
   checkAgentFolder: (agent: string, path: string) =>
@@ -320,6 +336,8 @@ export const api = {
       projectId: params.projectId,
       status: params.status,
     }),
+  previewBatch: (reportType: PeriodMode, periodKeys: string[], includeFinal: boolean, signal: AbortSignal) =>
+    background<BatchPlan>("plan_batch", { reportType, periodKeys, includeFinal }, signal),
   planBatch: (reportType: PeriodMode, periodKeys: string[], includeFinal: boolean) =>
     invoke<BatchPlan>("plan_batch", { reportType, periodKeys, includeFinal }),
   setReportsStatus: (reportType: PeriodMode, periodKeys: string[], status: "draft" | "final") =>
@@ -397,7 +415,8 @@ export const api = {
     invoke<HumanView>("human_restore", { scope, rows }),
   /** Open a link from a note or a session (http and https only) in the system browser. */
   openWebLink: (url: string) => invoke<void>("open_web_link", { url }),
-  getLantaiStats: (range: StatsRangeKey) => invoke<LantaiStats>("get_lantai_stats", { range }),
+  getLantaiStats: (range: StatsRangeKey, signal: AbortSignal) =>
+    background<LantaiStats>("get_lantai_stats", { range }, signal),
 
   onReportProgress: (
     handler: (p: { key: string; progress: ReportProgress }) => void,

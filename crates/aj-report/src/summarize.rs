@@ -181,7 +181,11 @@ pub(crate) fn digest_hash(
 /// Hash of what the slice says, independent of the model and the prompts: changes only
 /// when its turns or the user's note change. Reports record it to detect new material.
 pub fn content_hash(input: &SliceInput) -> String {
-    hash_parts(&[&join_turns(input.turns), input.user_note.unwrap_or("")])
+    turn_content_hash(input.turns, input.user_note)
+}
+
+pub(crate) fn turn_content_hash(turns: &[DehydratedTurn], note: Option<&str>) -> String {
+    hash_parts(&[&join_turns(turns), note.unwrap_or("")])
 }
 
 fn previous_marker(previous_digest: Option<&str>) -> &'static str {

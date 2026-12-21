@@ -22,7 +22,7 @@ Implemented and checked on 2026-12-21 in `f6f39c0`.
 
 ## Phase 2 — reduce database reads and allocations
 
-Implemented and checked on 2026-12-21. Phases 3 and 4 remain open.
+Implemented and checked on 2026-12-21 in `252fe00`.
 
 - Derive all four sidebar lists from one pass over daily counts and active intervals.
   Keep the union of parallel intervals, group activity before adding notes and reports,
@@ -36,13 +36,16 @@ Implemented and checked on 2026-12-21. Phases 3 and 4 remain open.
 
 ## Phase 3 — limit background work
 
-- Track affected periods for stale checks. Include every date of a changed session and
-  propagate changes to dependent periods. Fall back to a full check after reslicing,
-  restore or unknown external changes. Recheck inputs before starting a batch.
-- Coalesce refreshes during report batches, separate statistics by input dependencies
-  and stop obsolete work. Keep language, model, budgets and data changes in cache keys.
-- Separate startup settings from adapter diagnostics. Keep folder guards, private
-  database copies and both redaction passes. Avoid long-lived transcript caches.
+Implemented and checked on 2026-12-21. Phase 4 remains open.
+
+- Revalidate every requested period and reuse content hashes for unchanged slices.
+  This catches changes across session dates, reslicing, restored IDs and external
+  edits without requiring an exhaustive list of writers. Final planning bypasses
+  the cache. Monthly and quarterly checks read their lower-level reports afresh.
+- Coalesce nearby report completions and cancel obsolete sidebar, preview and
+  coverage reads. Changing the ignored filter alone updates activity statistics.
+- Load configured agent switches at startup. Defer adapter probes and parse health
+  to their settings pages. Preserve all folder guards and both redaction passes.
 
 ## Phase 4 — verify interaction and scaling
 
@@ -166,6 +169,49 @@ input-to-paint timing remains unmeasured.
   prompts can still raise peak memory. A concurrent edit after a batch read is
   visible on the next pass. The indexed search per eligible session remains.
 
+## Phase 3 results
+
+Compare `252fe00` with phase 3 on the phase 2 synthetic SQLite file. Medians of
+three release processes per build, reversing their order in the second pair. Each
+process ran the following five operations in order. Restore the session note before
+the final plan. The first request has an empty application cache. The OS file
+cache was left intact. All five complete plans matched across the two builds,
+including one stale date initially and two after the note edit.
+
+| Operation | Phase 2 | Phase 3 |
+| --- | ---: | ---: |
+| First check of 365 daily reports | 1,935 ms | 1,663 ms |
+| Repeat with unchanged inputs | 1,931 ms | 533 ms |
+| Check after editing one session note | 1,776 ms | 518 ms |
+| Plan active weeks after the daily checks | 1,765 ms | 519 ms |
+| Fresh daily plan before a run | 1,817 ms | 1,583 ms |
+| Process CPU time across the five operations | 9.13 s | 4.84 s |
+| Process peak RSS | 29.70 MiB | 30.55 MiB |
+
+The preview cache holds up to 32,768 pairs of input and content hashes, keyed
+by slice ID. At capacity it continues to validate and update existing entries and
+processes additional IDs without retaining them. It stores no transcript text.
+The input stamp covers the ordered turn and item data, local times, working
+directory and user note. An input mismatch triggers a fresh read and dehydration
+inside the same period's SQLite read snapshot. New inputs are stamped during
+dehydration. Inclusion, project ownership, manifest and report status are read
+again. Digest caches, language, model and budget settings never enter a slice
+content hash. No model-dependent plan or digest state is cached.
+
+Validation still reads all candidate turns. For T turns,
+the repeated check visits O(T) turns and only dehydrates slices that changed
+or missed the cache. A change to one turn may require its whole slice. This
+trades extra memory and validation work for fewer redaction and formatting passes.
+A large history with many new slices can see less benefit.
+
+The coverage calculation itself still takes roughly 1.9 s for the fixture.
+Toggling the ignored filter now skips that calculation entirely. A timer test
+merged 20 completions in a 150 ms window into one metadata refresh and checked
+the final flush, including recovery from a failed refresh. Cancellation takes
+effect between work units. The UI also rejects late replies. These are backend
+measurements and scheduling tests. Desktop startup and frame times still need
+measurement in WebKit.
+
 ## Algorithmic costs and next experiments
 
 Count operations separately from time spent reading files, matching text and writing
@@ -186,7 +232,6 @@ The matcher retains compiled rules and up to U directory results for one pass.
 The sidebar still walks visible list data to apply selection and status. Reusing labels
 does not make the entire render constant time.
 
-For phase 3, measure the number of changed periods against the history size before
-introducing a cache. For phase 4, sorted row bounds could reduce rectangle hit testing from a full
+For phase 4, sorted row bounds could reduce rectangle hit testing from a full
 scan to two binary searches plus the intersecting rows. Include the cost of maintaining
 bounds and selection order when measuring that approach.

@@ -26,31 +26,31 @@ interface Check {
 /** Coalesce background checks. A failed check must not swallow a newer request. */
 export function staleChecker(
   latest: () => Check,
-  find: (candidates: string[]) => Promise<string[]>,
+  find: (candidates: string[], signal: AbortSignal) => Promise<string[]>,
   publish: (keys: ReadonlySet<string>) => void,
 ) {
   let checked: string | null = null;
-  let running = false;
-  return async () => {
-    if (running) return;
-    running = true;
+  let running: AbortSignal | undefined;
+  return async (signal = new AbortController().signal) => {
+    if (running && !running.aborted) return;
+    running = signal;
     try {
-      while (checked !== latest().signature) {
+      while (!signal.aborted && checked !== latest().signature) {
         const { candidates, signature } = latest();
         let found: string[];
         try {
-          found = candidates.length ? await find(candidates) : [];
+          found = candidates.length ? await find(candidates, signal) : [];
         } catch {
           // Keep the last marks. Retry the same revision only on a new request.
           if (signature === latest().signature) return;
           continue;
         }
-        if (signature !== latest().signature) continue;
+        if (signal.aborted || signature !== latest().signature) continue;
         checked = signature;
         publish(new Set(found));
       }
     } finally {
-      running = false;
+      if (running === signal) running = undefined;
     }
   };
 }

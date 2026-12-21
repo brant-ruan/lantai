@@ -642,6 +642,16 @@ current view or let an action apply to a different report from the one on screen
   usable monthly sections and skips a quarter with none. Weekly reports are generated explicitly in
   the week view. The planner lives in `aj-report/src/batch.rs`; each batch uses
   `[budgets] batch_concurrency` (default 2).
+  Background previews and sidebar marks revalidate every requested period against
+  the database. For days and weeks they may reuse a slice's content hash after
+  checking its ordered turns and items, local times, working directory and user
+  note. Keep only bounded, in-memory hashes. Read inclusion, assignments and the
+  selected report manifest anew. The content hash is independent of language,
+  model and budgets. Never cache a generation decision or a digest validity result.
+  Recheck the selection without that cache before launching a batch. Months and
+  quarters always check the selected reports below them. Superseded previews and
+  background checks can stop between periods. Merge nearby completion refreshes
+  and flush pending updates before finishing the batch, including on cancellation.
 - **Projects** can be reordered by dragging and renamed in place.
 - **Project page:** a timeline of the project's slices, pending suggestions, rules, and a Report tab
   that extracts the project's `## <project>` sections from daily, weekly, monthly or quarterly
@@ -660,10 +670,15 @@ current view or let an action apply to a different report from the one on screen
   model and agent; tokens only, no cost estimates); and Lantai itself (report coverage and final
   share, stale reports, a timeline of report cells, and how many slices have reusable, outdated or
   missing digests, i.e. how many model calls generating now would cost).
+  Changing only the ignored-session filter refreshes activity statistics. Report
+  and digest coverage always use included inputs, refresh on range or data changes
+  and can stop between dates when superseded.
 - **Settings:** Appearance (themes, density, app icon), Prompts, Projects and
   Rules, Models, Agents (folders, detection, compatibility, on/off), Language, System (day
   boundary, background pre-digest per agent, backup, updates, command line tool, local data and
   parse health), About.
+  Startup needs the agent roster and configured switches. Only the Agents settings
+  page needs source probes and folder checks. Load parse health on the System page.
 - **Themes:** twenty colour themes in ten families, each family a light and a dark theme:
   GitHub, Lantai (Paper, Ink), One (One Light, One Dark Pro), Tokyo Night (Day, Night),
   Catppuccin (Latte, Mocha), Solarized, Gruvbox, Rosé Pine (Dawn, Moon), Desert Camo (Sand,

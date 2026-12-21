@@ -30,6 +30,8 @@ pub fn data_files(dir: &Path) -> DataFiles<'_> {
 }
 
 pub struct AppState {
+    pub background: crate::background::Background,
+    pub input_cache: Arc<aj_report::batch::InputCache>,
     pub data_dir: PathBuf,
     pub export_dir: PathBuf,
     /// Running report generations, keyed by report scope (a date, week or month key; see `report_jobs`),
@@ -54,6 +56,8 @@ impl AppState {
         // The database is not opened here: it may first need the person's go-ahead to be
         // upgraded (`cmd_database`), which also syncs built-in prompts once it is ready.
         Ok(Self {
+            background: Default::default(),
+            input_cache: Default::default(),
             data_dir,
             export_dir,
             report_jobs: Mutex::new(HashMap::new()),

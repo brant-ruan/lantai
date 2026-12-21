@@ -1,4 +1,4 @@
-// What every view shares: the day, week, month and quarter lists, prompts, projects and source health,
+// What every view shares: the day, week, month and quarter lists, prompts and projects,
 // loaded together. A refresh also keeps each view's selection valid (picking a first one on
 // start, dropping a project that no longer exists).
 
@@ -61,11 +61,10 @@ export function useAppMetadata(
   const refresh = useCallback(async () => {
     const current = ++request.current;
     const lists = { ...listRequests.current };
-    const [sidebar, p, po, h] = await Promise.all([
+    const [sidebar, p, po] = await Promise.all([
       api.listSidebar(showIgnoredDaysRef.current),
       api.listPrompts(undefined, true),
       api.listProjectsAndRules(),
-      api.diagnostics(),
     ]);
     if (current !== request.current) return;
     setRevision((r) => r + 1);
@@ -79,7 +78,6 @@ export function useAppMetadata(
     if (lists.quarterly === listRequests.current.quarterly) setQuarters(sidebar.quarters);
     setPrompts(p);
     setProjectsOverview(po);
-    setHealth(h);
     const select = selections.current;
     if (!select) return;
     select.setSelectedDate((prev) => {
@@ -121,8 +119,11 @@ export function useAppMetadata(
   }, [onError]);
 
   /** Reload only the sources' parsing health. */
+  const healthRequest = useRef(0);
   const refreshHealth = useCallback(async () => {
-    setHealth(await api.diagnostics());
+    const id = ++healthRequest.current;
+    const result = await api.diagnostics();
+    if (id === healthRequest.current) setHealth(result);
   }, []);
 
   /** Remember the choice; the caller refreshes to apply it. */

@@ -193,6 +193,11 @@ fn info(src: &Source, folders: &FolderSettings, data_dir: &Path) -> SourceInfo {
     info_with_home(src, folders, data_dir, &home())
 }
 
+/// Agent roster in display order, without resolving or probing any folder.
+pub fn supported_agents() -> impl Iterator<Item = AgentId> {
+    SOURCES.into_iter().map(|source| source.agent)
+}
+
 /// Every agent Lantai can read, in display order, with the folders `folders` configures.
 pub fn all_sources(
     data_dir: &Path,
@@ -264,6 +269,7 @@ mod tests {
         let data = Path::new("/nonexistent");
         let all = all_sources(data, &none);
         assert_eq!(all.len(), SOURCES.len());
+        assert!(supported_agents().eq(all.iter().map(|s| s.agent.clone())));
         assert!(all.iter().all(|s| s.roots().next().is_some()));
         assert!(all.iter().all(|s| s.agent.registration().is_some()));
         let built = build_adapters(data, &none, |_| true);

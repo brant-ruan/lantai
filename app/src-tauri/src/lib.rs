@@ -3,6 +3,7 @@
 //! installs the native menu bar, wires shared state and registers command handlers.
 
 mod app_icon;
+mod background;
 #[cfg(target_os = "macos")]
 mod close_window;
 mod cmd_agents;
@@ -82,6 +83,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            cmd_agents::agent_switches,
             cmd_agents::agent_sources,
             cmd_agents::set_agent_settings,
             cmd_agents::set_agent_folders,
@@ -177,6 +179,7 @@ pub fn run() {
             cmd_report::cancel_report_generation,
             cmd_report::running_report_jobs,
             cmd_report::save_report_edit,
+            background::cancel_background,
             cmd_batch::plan_batch,
             cmd_report::set_report_status,
             cmd_batch::set_reports_status,

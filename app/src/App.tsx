@@ -206,21 +206,21 @@ export function App() {
     setSelectedProjectId: project.setSelectedId,
   };
 
-  const refreshAfterReport = async (type: PeriodMode, key: string) => {
+  const refreshAfterReport = async (type: PeriodMode, keys: string[]) => {
     await refreshMetadata();
     const shown = viewModeRef.current;
-    if (shown === "daily" && type === shown && daily.selectedRef.current === key) {
-      await daily.refresh(key);
-    } else if (shown === "weekly" && type === shown && weekly.selectedRef.current === key) {
-      await weekly.refresh(key);
+    if (shown === "daily" && type === shown && keys.includes(daily.selectedRef.current)) {
+      await daily.refresh(daily.selectedRef.current);
+    } else if (shown === "weekly" && type === shown && keys.includes(weekly.selectedRef.current)) {
+      await weekly.refresh(weekly.selectedRef.current);
     } else if (shown === "monthly") {
       const month = monthly.selectedRef.current;
-      if ((type === "monthly" && key === month) || (type === "weekly" && weekMonth(key) === month)) {
+      if ((type === "monthly" && keys.includes(month)) || (type === "weekly" && keys.some((key) => weekMonth(key) === month))) {
         await monthly.refresh(month);
       }
     } else if (shown === "quarterly") {
       const quarter = quarterly.selectedRef.current;
-      if ((type === "quarterly" && key === quarter) || (type === "monthly" && monthQuarter(key) === quarter)) {
+      if ((type === "quarterly" && keys.includes(quarter)) || (type === "monthly" && keys.some((key) => monthQuarter(key) === quarter))) {
         await quarterly.refresh(quarter);
       }
     }
@@ -305,7 +305,12 @@ export function App() {
       if (refreshDrawer) await drawer.refreshIfOpen();
     });
 
+  useEffect(() => {
+    if (settingsOpen && settingsTab === "system") void runAction(refreshHealth);
+  }, [settingsOpen, settingsTab, refreshHealth, runAction, batchRevision]);
+
   const preDigest = usePreDigest({
+    inspectAgents: settingsOpen && settingsTab === "agents",
     allowed: viewMode === "daily" && !settingsOpen && !jobs.anyRunning && !scanning,
     workbench: daily.workbench,
     engine: selectedEngine,
@@ -337,9 +342,15 @@ export function App() {
     if (viewMode === "stats") {
       setRuleHint(null);
       drawer.close();
-      void runAction(() => stats.refresh(stats.range, stats.includeIgnored));
+      void runAction(() => stats.refreshActivity(stats.range, stats.includeIgnored));
     }
-  }, [viewMode, stats.range, stats.includeIgnored, stats.refresh, drawer.close, runAction]);
+  }, [viewMode, stats.range, stats.includeIgnored, stats.refreshActivity, drawer.close, runAction]);
+
+  useEffect(() => {
+    if (viewMode !== "stats") return;
+    void stats.refreshLantai(stats.range);
+    return stats.cancelLantai;
+  }, [viewMode, stats.range, stats.refreshLantai, stats.cancelLantai]);
 
   useEffect(() => {
     if (viewMode === "year") {
@@ -412,7 +423,7 @@ export function App() {
     } finally {
       jobs.finishJob(period);
     }
-    await runAction(() => refreshAfterReport(mode, period));
+    await runAction(() => refreshAfterReport(mode, [period]));
   };
 
   // One scan at a time: a scan asked for while one runs (a folder change in the settings) runs
@@ -432,7 +443,7 @@ export function App() {
         await runAction(async () => {
           const r = await api.scanSessions();
           setScanStatus(tr.scan.result(r.filesParsed, r.newTurns, r.newSuggestions));
-          preDigest.reloadAgentSources(await api.agentSources());
+          preDigest.afterScan();
           await refreshCurrent();
         });
       } while (state.again);
@@ -706,7 +717,7 @@ export function App() {
         <SearchView
           search={search}
           projects={projectsOverview?.projects ?? []}
-          agents={preDigest.agentSources}
+          agents={preDigest.switches}
           onOpenReport={openReport}
           onOpenSlice={(sliceId, turnIndex) => void drawer.open(sliceId, turnIndex)}
           drawerOpen={drawer.detail !== null || drawer.loading}
@@ -988,9 +999,10 @@ export function App() {
             })
           }
           agentSources={preDigest.agentSources}
+          agentSwitches={preDigest.switches}
           onUpdateAgent={(agent, enabled, preDigestOn) =>
             runAction(async () => {
-              preDigest.updateAgentSources(await api.setAgentSettings(agent, enabled, preDigestOn));
+              preDigest.updateSwitches(await api.setAgentSettings(agent, enabled, preDigestOn));
             })
           }
           onSetAgentFolders={async (agent, roots, includeDefault) => {
