@@ -51,6 +51,24 @@ pub struct ReportVersionRow {
     pub is_current: bool,
 }
 
+/// Selected version without the position that requires reading its history.
+#[derive(Debug, Clone)]
+pub struct CurrentReportVersion {
+    pub id: i64,
+    pub origin: ReportOrigin,
+    pub markdown: String,
+    pub engine: Option<String>,
+    pub prompt_name: Option<String>,
+    pub prompt_snapshot: Option<String>,
+    pub input_manifest: Option<String>,
+    pub language: String,
+    pub created_at: String,
+}
+
+const CURRENT_VERSION: &str = "FROM reports r
+    JOIN report_versions v ON v.id = r.current_version_id AND v.report_id = r.id
+    WHERE r.report_type = ?1 AND r.period_key = ?2 AND r.project_id IS ?3";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReportMeta {
     pub id: i64,
@@ -231,11 +249,42 @@ impl Store {
         report_type: &str,
         period_key: &str,
         project_id: Option<i64>,
-    ) -> Result<Option<ReportVersionRow>> {
-        Ok(self
-            .report_versions(report_type, period_key, project_id)?
-            .into_iter()
-            .find(|v| v.is_current))
+    ) -> Result<Option<CurrentReportVersion>> {
+        let mut stmt = self.conn.prepare_cached(&format!(
+            "SELECT v.id, v.origin, v.markdown_content, v.engine, v.prompt_name, v.prompt_snapshot,
+                    v.input_manifest_json, v.created_at, v.language {CURRENT_VERSION}"
+        ))?;
+        Ok(stmt
+            .query_row(params![report_type, period_key, project_id], |r| {
+                Ok(CurrentReportVersion {
+                    id: r.get(0)?,
+                    origin: r.get(1)?,
+                    markdown: r.get(2)?,
+                    engine: r.get(3)?,
+                    prompt_name: r.get(4)?,
+                    prompt_snapshot: r.get(5)?,
+                    input_manifest: r.get(6)?,
+                    created_at: r.get(7)?,
+                    language: r.get(8)?,
+                })
+            })
+            .optional()?)
+    }
+
+    /// No report and an older version with no manifest both have nothing to compare.
+    pub fn current_report_manifest(
+        &self,
+        report_type: &str,
+        period_key: &str,
+        project_id: Option<i64>,
+    ) -> Result<Option<String>> {
+        let mut stmt = self
+            .conn
+            .prepare_cached(&format!("SELECT v.input_manifest_json {CURRENT_VERSION}"))?;
+        Ok(stmt
+            .query_row(params![report_type, period_key, project_id], |r| r.get(0))
+            .optional()?
+            .flatten())
     }
 
     pub fn report_meta(
@@ -434,6 +483,55 @@ mod tests {
             ("v2", true)
         );
         assert_eq!(versions[1].prompt_snapshot.as_deref(), Some("body"));
+    }
+
+    #[test]
+    fn direct_reads_follow_restores_and_keep_project_versions_separate() {
+        let mut store = Store::open_in_memory().unwrap();
+        let project = Some(store.create_project("App", None).unwrap());
+        let day = "2026-11-16";
+        let manifest = |s: &Store, pid| s.current_report_manifest("daily", day, pid).unwrap();
+        assert_eq!(manifest(&store, None), None);
+        let first = store
+            .save_report_version(&NewReportVersion {
+                input_manifest: Some("first"),
+                ..version("one", None)
+            })
+            .unwrap();
+        store
+            .save_report_version(&NewReportVersion {
+                input_manifest: Some("project"),
+                ..version("other", project)
+            })
+            .unwrap();
+        store
+            .save_report_version(&NewReportVersion {
+                input_manifest: None,
+                ..version("two", None)
+            })
+            .unwrap();
+        assert_eq!(manifest(&store, None), None);
+        store
+            .set_current_report_version("daily", day, None, first)
+            .unwrap();
+        let current = store
+            .current_report_version("daily", day, None)
+            .unwrap()
+            .unwrap();
+        assert_eq!(current.id, first);
+        assert_eq!(current.markdown, "one");
+        assert_eq!(current.prompt_snapshot.as_deref(), Some("body"));
+        assert_eq!(current.input_manifest.as_deref(), Some("first"));
+        assert_eq!(manifest(&store, None), current.input_manifest);
+        assert_eq!(manifest(&store, project).as_deref(), Some("project"));
+        let history = store.report_versions("daily", day, None).unwrap();
+        assert_eq!(
+            history
+                .iter()
+                .map(|v| (v.number, v.is_current))
+                .collect::<Vec<_>>(),
+            [(1, true), (2, false)]
+        );
     }
 
     #[test]

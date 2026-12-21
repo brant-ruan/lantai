@@ -8,7 +8,7 @@
 
 mod overview;
 
-pub use overview::{group_days, week_overviews, WeekOverview};
+pub use overview::{group_days, WeekOverview};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;

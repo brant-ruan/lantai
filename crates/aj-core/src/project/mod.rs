@@ -9,7 +9,7 @@ pub mod assign;
 pub mod git;
 pub mod matcher;
 
-pub use assign::{evaluate_all, evaluate_session, ActiveRules, EvaluateStats};
+pub use assign::{evaluate_all, EvaluateStats};
 pub use matcher::{
     uncovered_path, validate_rule, validate_rules, MatchContext, RuleInput, RuleMatch, RuleMatcher,
     ValidRule,

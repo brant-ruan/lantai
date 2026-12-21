@@ -29,11 +29,6 @@ export interface DayOverview {
   notes: number;
 }
 
-export interface DaysResponse {
-  today: string;
-  days: DayOverview[];
-}
-
 export interface WeekOverview {
   notes: number;
   /** ISO week key, e.g. "2026-W47". */
@@ -45,11 +40,6 @@ export interface WeekOverview {
   activeMinutes: number;
   unassignedSlices: number;
   reportStatus: "draft" | "final" | null;
-}
-
-export interface WeeksResponse {
-  currentWeek: string;
-  weeks: WeekOverview[];
 }
 
 export interface MonthOverview {
@@ -67,11 +57,6 @@ export interface MonthOverview {
   reportStatus: "draft" | "final" | null;
 }
 
-export interface MonthsResponse {
-  currentMonth: string;
-  months: MonthOverview[];
-}
-
 export interface QuarterOverview {
   notes: number;
   /** Quarter key, e.g. "2026-Q4". */
@@ -87,7 +72,13 @@ export interface QuarterOverview {
   reportStatus: "draft" | "final" | null;
 }
 
-export interface QuartersResponse {
+export interface SidebarResponse {
+  today: string;
+  days: DayOverview[];
+  currentWeek: string;
+  weeks: WeekOverview[];
+  currentMonth: string;
+  months: MonthOverview[];
   currentQuarter: string;
   quarters: QuarterOverview[];
 }

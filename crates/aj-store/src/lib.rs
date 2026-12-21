@@ -41,7 +41,8 @@ pub use ingest::IngestStats;
 pub use projects::{Candidate, DeleteImpact, NewRule, ProjectRow, ProjectSummary, RuleRow};
 pub use prompts::{BuiltinPrompt, PromptRow};
 pub use reports::{
-    NewReportVersion, PeriodReportRow, ReportMeta, ReportSummaryRow, ReportVersionRow,
+    CurrentReportVersion, NewReportVersion, PeriodReportRow, ReportMeta, ReportSummaryRow,
+    ReportVersionRow,
 };
 pub use schema::{DatabaseState, NotReady};
 pub use search::{

@@ -4,7 +4,7 @@
 
 mod overview;
 
-pub use overview::{group_weeks, month_overviews, MonthOverview};
+pub use overview::{group_weeks, MonthOverview};
 
 use aj_store::Store;
 use anyhow::Result;

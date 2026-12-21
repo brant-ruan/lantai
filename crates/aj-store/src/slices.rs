@@ -377,6 +377,41 @@ impl Store {
         Ok(())
     }
 
+    /// Stream included intervals in date order so only one day's intervals need to
+    /// be in memory. Other slice metadata (especially file lists) is irrelevant here.
+    pub fn visit_day_intervals(
+        &self,
+        mut visit: impl FnMut(&str, Vec<(DateTime<Utc>, DateTime<Utc>)>),
+    ) -> Result<()> {
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT sds.local_date, sds.active_intervals_json
+             FROM session_daily_slices sds JOIN sessions s ON s.id = sds.session_id
+             WHERE {SLICE_INCLUDED} ORDER BY sds.local_date DESC"
+        ))?;
+        let mut rows = stmt.query([])?;
+        let mut day = String::new();
+        let mut intervals = Vec::new();
+        while let Some(row) = rows.next()? {
+            let date = row.get_ref(0)?.as_str()?;
+            if date != day {
+                if !intervals.is_empty() {
+                    visit(&day, std::mem::take(&mut intervals));
+                }
+                day.clear();
+                day.push_str(date);
+            }
+            let json = row.get_ref(1)?.as_str()?;
+            intervals.extend(
+                serde_json::from_str::<Vec<(DateTime<Utc>, DateTime<Utc>)>>(json)
+                    .unwrap_or_default(),
+            );
+        }
+        if !intervals.is_empty() {
+            visit(&day, intervals);
+        }
+        Ok(())
+    }
+
     /// Every day with slices, newest first. Without `include_ignored`, days whose slices are
     /// all ignored are left out.
     pub fn day_counts(&self, include_ignored: bool) -> Result<Vec<DayCounts>> {
@@ -523,6 +558,38 @@ mod tests {
             active_intervals_json: "[]".into(),
             files_modified_json: "[]".into(),
         }
+    }
+
+    #[test]
+    fn batched_sessions_preserve_order_repeats_and_missing_session_behavior() {
+        let store = Store::open_in_memory().unwrap();
+        for sid in ["a", "b"] {
+            let id = store
+                .ingest(&AgentId::CLAUDE, sid, &sample_events())
+                .unwrap()
+                .session_id;
+            store
+                .replace_slices(id, &[slice("2026-11-16", 0, 1)])
+                .unwrap();
+        }
+        let rows = store.slices_for_date("2026-11-16").unwrap();
+        let mut input: Vec<_> = rows.into_iter().rev().cycle().take(513).collect();
+        input[255].session_id = -1;
+        let expected: Vec<_> = input
+            .iter()
+            .filter_map(|s| {
+                store
+                    .session(s.session_id)
+                    .unwrap()
+                    .map(|session| (s.id, session.source_session_id))
+            })
+            .collect();
+        let cards = store
+            .map_slice_sessions(input, |s, session| {
+                (s.id, session.source_session_id.clone())
+            })
+            .unwrap();
+        assert_eq!(cards, expected);
     }
 
     #[test]

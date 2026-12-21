@@ -23,6 +23,11 @@ pub(crate) const SLICE_UNASSIGNED: &str =
     "(COALESCE(sds.project_id_override, s.project_id) IS NULL \
      AND s.assignment_source != 'manual')";
 
+/// Positional parameters for a variable-length IN list.
+pub(crate) fn placeholders(count: usize) -> String {
+    vec!["?"; count].join(",")
+}
+
 /// A timestamp as stored: fixed-format UTC, so stored values compare correctly as plain text.
 pub(crate) fn ts(t: DateTime<Utc>) -> String {
     t.to_rfc3339_opts(SecondsFormat::Millis, true)

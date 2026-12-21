@@ -169,11 +169,13 @@ where
         };
         let (has_inputs, stale, missing_parts) = match granularity {
             Granularity::Daily => {
-                let version = store.current_report_version(kind, &period, None)?;
-                if version.is_some_and(|v| v.input_manifest.is_some()) {
+                if let Some(json) = store.current_report_manifest(kind, &period, None)? {
                     let collected = material::collect(store, tz, &period, None, &ctx)?;
-                    let stale =
-                        report_io::staleness(store, kind, &period, None, &collected.materials)?;
+                    let stale = report_io::staleness_from_manifest(
+                        store,
+                        &json,
+                        &report_io::current_inputs(&collected.materials),
+                    )?;
                     (!collected.materials.is_empty(), stale.is_some(), Vec::new())
                 } else {
                     (has_active_slices(store, &period)?, false, Vec::new())

@@ -3,12 +3,10 @@
 
 use std::collections::BTreeMap;
 
-use aj_store::{ReportStatus, Store};
-use anyhow::Result;
+use aj_store::ReportStatus;
 
-use crate::monthly::{month_overviews, MonthOverview};
+use crate::monthly::MonthOverview;
 use crate::period::Quarter;
-use crate::prompt_library::KIND_QUARTERLY;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QuarterOverview {
@@ -56,17 +54,6 @@ pub fn group_months(months: &[MonthOverview]) -> Vec<QuarterOverview> {
         q.unassigned_slices += m.unassigned_slices;
     }
     quarters.into_values().rev().collect()
-}
-
-/// Every quarter with activity, newest first, with its report status.
-pub fn quarter_overviews(store: &Store) -> Result<Vec<QuarterOverview>> {
-    let mut quarters = group_months(&month_overviews(store)?);
-    for q in &mut quarters {
-        q.report_status = store
-            .report_meta(KIND_QUARTERLY, &q.quarter.key(), None)?
-            .map(|meta| meta.status);
-    }
-    Ok(quarters)
 }
 
 #[cfg(test)]

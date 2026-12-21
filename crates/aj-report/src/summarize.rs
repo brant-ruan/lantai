@@ -151,12 +151,28 @@ fn turns_hash(
     engine_name: &str,
     budgets: &Budgets,
 ) -> String {
+    digest_hash(
+        &join_turns(turns),
+        input.user_note,
+        input.previous_digest,
+        engine_name,
+        budgets,
+    )
+}
+
+pub(crate) fn digest_hash(
+    text: &str,
+    user_note: Option<&str>,
+    previous_digest: Option<&str>,
+    engine_name: &str,
+    budgets: &Budgets,
+) -> String {
     hash_parts(&[
         DIGEST_PROMPT_VERSION,
         engine_name,
-        &join_turns(turns),
-        input.user_note.unwrap_or(""),
-        previous_marker(input.previous_digest),
+        text,
+        user_note.unwrap_or(""),
+        previous_marker(previous_digest),
         // The split points change the result, so the budget is part of the identity.
         &budgets.chunk_chars.to_string(),
     ])

@@ -472,6 +472,8 @@ assignment by themselves:
 - A pass prepares the active rules once and reuses them across sessions. The longest
   matching path wins, followed by the first matching normalized remote, then regexes
   in creation order. Only rules targeting the first input or any field need that input.
+  Read first nonempty prompts by turn index in small batches of eligible sessions.
+  Finish each query before checking Git or changing assignments.
   Sessions sharing a normalized working directory share its Git probe for this pass
   only. Missing fields still fall back to each session's own stored values.
 - When a session is assigned by hand and has a folder or remote no rule covers, Lantai offers to
@@ -480,7 +482,7 @@ assignment by themselves:
 **Archiving** (`is_archived`) puts a finished or paused project away; it can be undone.
 
 - Assignments, reports, notes and rules stay as they are; sessions a rule already assigned stay.
-- The archived project's rules pause (`aj_core::project::ActiveRules`): no new suggestions or
+- The archived project's rules pause (`ActiveRules` in `aj-core/src/project/assign.rs`): no new suggestions or
   automatic assignments, pending suggestions for it are cleared, and the model's candidates (and
   cached suggestions naming it) exclude it. Unarchiving re-evaluates.
 - The sidebar keeps archived projects in a collapsed group; assignment menus and the note menu
@@ -581,6 +583,12 @@ The daily sidebar reuses date labels while the days, interface language and logi
 today are unchanged. Selection, status marks and progress remain live. Changing the
 report language refreshes metadata and the current view once.
 
+A full sidebar refresh reads daily counts and included intervals once for all four
+lists. Only active periods feed the next level, even when ignored days are visible.
+Saved reports and notes can add rows after grouping. A note edit can refresh just
+its own list. Workbench cards read their sessions in bounded batches. The drawer
+uses the same ordered turns and items for display, dehydrated size and digest checks.
+
 ### Reading reports
 
 A report renders as a one-line title (written by the program), one card per project (with a link
@@ -588,6 +596,9 @@ to the project page) and a foldable outline that shows top-level points by defau
 expands or collapses everything, for both the agents' outline and the person's notes. Reading
 width can be set in settings or by dragging the document's edges. Storage and export stay plain
 Markdown lists. Project sections are displayed in sidebar order without changing what is stored.
+Read the selected version through the report's current version ID, including after
+restore. Input comparisons need only its manifest. History and edit marks still
+have access to earlier versions in their original order.
 
 When switching periods, projects, time ranges or granularities, show the workbench and report
 together once both match the selection. A refresh of the same selection keeps the current view

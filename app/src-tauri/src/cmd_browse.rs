@@ -6,10 +6,9 @@
 use std::collections::HashMap;
 
 use aj_adapter::SourceAdapter;
-use aj_core::dehydrate::dehydrate_slice;
+use aj_core::dehydrate::dehydrate_with;
 use aj_core::project::uncovered_path;
 use aj_core::scan::ScanOptions;
-use aj_core::slice::local_date;
 use aj_report::lang::Language;
 use aj_report::material;
 use aj_report::period::{Month, Quarter, Week};
@@ -18,7 +17,7 @@ use aj_report::scan::scan;
 use aj_report::StoredDigest;
 use aj_store::{IgnoreState, SessionRow, SliceRow, Store, TurnItem};
 use anyhow::Context;
-use chrono::{Datelike, Local, Utc};
+use chrono::{Local, Utc};
 use serde::Serialize;
 
 use crate::cmd_project::{ProjectDto, RuleDto};
@@ -43,26 +42,6 @@ pub struct ScanResultDto {
     pub new_rule_assignments: u64,
     pub new_suggestions: u64,
     pub failures: Vec<String>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DayOverviewDto {
-    pub local_date: String,
-    pub slices: u64,
-    pub ignored_slices: u64,
-    pub active_minutes: i64,
-    pub unassigned_slices: u64,
-    pub report_status: Option<String>,
-    /// Top-level notes and annotations people wrote for the day.
-    pub notes: u64,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DaysResponseDto {
-    pub today: String,
-    pub days: Vec<DayOverviewDto>,
 }
 
 #[derive(Serialize)]
@@ -392,203 +371,15 @@ pub async fn set_day_boundary(
     .map_err(|e| format!("reslice task failed: {e}"))?
 }
 
-#[tauri::command(async)]
-pub fn list_days(
-    state: tauri::State<'_, AppState>,
-    include_ignored: Option<bool>,
-) -> CmdResult<DaysResponseDto> {
-    let store = state.open_store()?;
-    let rows = aj_report::sidebar::days(&store, include_ignored.unwrap_or(false))?;
-    let today = local_date(Utc::now(), &Local, state.core_config()?.day_boundary_hour).to_string();
-    Ok(DaysResponseDto {
-        today,
-        days: rows
-            .into_iter()
-            .map(|r| DayOverviewDto {
-                local_date: r.period.local_date,
-                slices: r.period.slices,
-                ignored_slices: r.period.ignored_slices,
-                active_minutes: r.period.active_minutes,
-                unassigned_slices: r.period.unassigned_slices,
-                report_status: r.period.report_status.map(|s| s.to_string()),
-                notes: r.notes,
-            })
-            .collect(),
-    })
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WeekOverviewDto {
-    pub notes: u64,
-    pub week: String,
-    pub monday: String,
-    pub sunday: String,
-    pub active_days: usize,
-    pub slices: u64,
-    pub active_minutes: i64,
-    pub unassigned_slices: u64,
-    pub report_status: Option<String>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WeeksResponseDto {
-    pub current_week: String,
-    pub weeks: Vec<WeekOverviewDto>,
-}
-
-/// Every week with activity, notes or a report, newest first.
-#[tauri::command(async)]
-pub fn list_weeks(state: tauri::State<'_, AppState>) -> CmdResult<WeeksResponseDto> {
-    let store = state.open_store()?;
-    let today = local_date(Utc::now(), &Local, state.core_config()?.day_boundary_hour);
-    let weeks = aj_report::sidebar::weeks(&store)?;
-    Ok(WeeksResponseDto {
-        current_week: Week::containing(today).key(),
-        weeks: weeks
-            .into_iter()
-            .map(
-                |aj_report::sidebar::Row { period: w, notes }| WeekOverviewDto {
-                    notes,
-                    week: w.week.key(),
-                    monday: w.week.monday().to_string(),
-                    sunday: w.week.sunday().to_string(),
-                    active_days: w.active_days,
-                    slices: w.slices,
-                    active_minutes: w.active_minutes,
-                    unassigned_slices: w.unassigned_slices,
-                    report_status: w.report_status.map(|s| s.to_string()),
-                },
-            )
-            .collect(),
-    })
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MonthOverviewDto {
-    pub notes: u64,
-    pub month: String,
-    pub first_week: String,
-    pub last_week: String,
-    pub active_weeks: usize,
-    pub reported_weeks: usize,
-    pub active_days: usize,
-    pub slices: u64,
-    pub active_minutes: i64,
-    pub unassigned_slices: u64,
-    pub report_status: Option<String>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MonthsResponseDto {
-    pub current_month: String,
-    pub months: Vec<MonthOverviewDto>,
-}
-
-/// Every calendar month with activity, notes or a report, newest first.
-#[tauri::command(async)]
-pub fn list_months(state: tauri::State<'_, AppState>) -> CmdResult<MonthsResponseDto> {
-    let store = state.open_store()?;
-    let today = local_date(Utc::now(), &Local, state.core_config()?.day_boundary_hour);
-    let months = aj_report::sidebar::months(&store)?;
-    Ok(MonthsResponseDto {
-        current_month: Month::containing(today).key(),
-        months: months
-            .into_iter()
-            .map(|aj_report::sidebar::Row { period: m, notes }| {
-                let weeks = m.month.weeks();
-                let first_week = weeks
-                    .first()
-                    .map(|w| format!("W{:02}", w.monday().iso_week().week()))
-                    .unwrap_or_default();
-                let last_week = weeks
-                    .last()
-                    .map(|w| format!("W{:02}", w.monday().iso_week().week()))
-                    .unwrap_or_default();
-                MonthOverviewDto {
-                    notes,
-                    month: m.month.key(),
-                    first_week,
-                    last_week,
-                    active_weeks: m.active_weeks,
-                    reported_weeks: m.reported_weeks,
-                    active_days: m.active_days,
-                    slices: m.slices,
-                    active_minutes: m.active_minutes,
-                    unassigned_slices: m.unassigned_slices,
-                    report_status: m.report_status.map(|s| s.to_string()),
-                }
-            })
-            .collect(),
-    })
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct QuarterOverviewDto {
-    pub notes: u64,
-    pub quarter: String,
-    /// Its three months, in order.
-    pub months: Vec<String>,
-    pub active_months: usize,
-    pub reported_months: usize,
-    pub active_days: usize,
-    pub slices: u64,
-    pub active_minutes: i64,
-    pub unassigned_slices: u64,
-    pub report_status: Option<String>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct QuartersResponseDto {
-    pub current_quarter: String,
-    pub quarters: Vec<QuarterOverviewDto>,
-}
-
-/// Every quarter with activity, notes or a report, newest first.
-#[tauri::command(async)]
-pub fn list_quarters(state: tauri::State<'_, AppState>) -> CmdResult<QuartersResponseDto> {
-    let store = state.open_store()?;
-    let today = local_date(Utc::now(), &Local, state.core_config()?.day_boundary_hour);
-    Ok(QuartersResponseDto {
-        current_quarter: Quarter::containing(today).key(),
-        quarters: aj_report::sidebar::quarters(&store)?
-            .into_iter()
-            .map(
-                |aj_report::sidebar::Row { period: q, notes }| QuarterOverviewDto {
-                    notes,
-                    quarter: q.quarter.key(),
-                    months: q.quarter.months().iter().map(Month::key).collect(),
-                    active_months: q.active_months,
-                    reported_months: q.reported_months,
-                    active_days: q.active_days,
-                    slices: q.slices,
-                    active_minutes: q.active_minutes,
-                    unassigned_slices: q.unassigned_slices,
-                    report_status: q.report_status.map(|s| s.to_string()),
-                },
-            )
-            .collect(),
-    })
-}
-
 fn map_slice_cards(
     store: &Store,
     slices: Vec<SliceRow>,
     project_names: &HashMap<i64, String>,
     rules: &[aj_store::RuleRow],
 ) -> CmdResult<Vec<SliceCardDto>> {
-    let mut out = Vec::with_capacity(slices.len());
-    for slice in slices {
-        if let Some(session) = store.session(slice.session_id)? {
-            out.push(build_slice_card(&slice, &session, project_names, rules));
-        }
-    }
-    Ok(out)
+    Ok(store.map_slice_sessions(slices, |slice, session| {
+        build_slice_card(slice, session, project_names, rules)
+    })?)
 }
 
 /// The prompts to pick from for `kind` reports in `lang`, marking its default;
@@ -770,36 +561,8 @@ pub fn slice_detail(state: tauri::State<'_, AppState>, slice_id: i64) -> CmdResu
     let lang = state.report_language(&[])?;
     let cfg = state.load_config()?;
     let card = build_slice_card(&slice, &session, &project_names, &rules);
-    let digest_outdated = material::digest_outdated(
-        &store,
-        &Local,
-        slice.clone(),
-        session.clone(),
-        &cfg.budgets(),
-        lang,
-        Utc::now(),
-    )?;
-
-    let dehydrated_chars = dehydrate_slice(&store, &session, &slice, &Local)?
-        .text()
-        .chars()
-        .count();
-    // Only the digest in the report language is shown; one in another language stays cached.
-    let cached = store.slice_digest(slice.id, lang.tag)?;
-    let digest = cached
-        .as_ref()
-        .and_then(|c| serde_json::from_str::<StoredDigest>(&c.digest_json).ok());
-    let digest_model = digest
-        .as_ref()
-        .and(cached.as_ref().and_then(|c| c.engine.as_deref()))
-        .map(|engine| ModelRefDto {
-            engine: engine.to_string(),
-            aliases: cfg.aliases_for_engine(engine),
-        });
-
     let mut turns = Vec::new();
-    for turn in store.turns(session.id, slice.start_turn_index, slice.end_turn_index)? {
-        let items = store.turn_items(turn.id)?;
+    let dehydrated = dehydrate_with(&store, &session, &slice, &Local, |turn, items| {
         let mut entries = Vec::new();
         for item in items {
             match item {
@@ -846,7 +609,20 @@ pub fn slice_detail(state: tauri::State<'_, AppState>, slice_id: i64) -> CmdResu
             user_prompt: turn.user_prompt,
             entries,
         });
-    }
+    })?;
+    let info = material::inspect_digest(
+        &store,
+        &slice,
+        &session,
+        &dehydrated,
+        &cfg.budgets(),
+        lang,
+        Utc::now(),
+    )?;
+    let digest_model = info.engine.map(|engine| ModelRefDto {
+        aliases: cfg.aliases_for_engine(&engine),
+        engine,
+    });
 
     let shared_sources = store
         .shared_sources(session.id)?
@@ -876,14 +652,11 @@ pub fn slice_detail(state: tauri::State<'_, AppState>, slice_id: i64) -> CmdResu
         git_remote: session.git_remote,
         git_branch: session.git_branch,
         files_modified: slice.files_modified,
-        dehydrated_chars,
-        digest_generated_at: digest
-            .as_ref()
-            .and(cached.as_ref().and_then(|c| c.generated_at))
-            .map(|t| t.to_rfc3339()),
-        digest,
+        dehydrated_chars: info.chars,
+        digest_generated_at: info.generated_at.map(|t| t.to_rfc3339()),
+        digest: info.digest,
         digest_model,
-        digest_outdated,
+        digest_outdated: info.outdated,
         turns,
     })
 }

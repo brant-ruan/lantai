@@ -40,22 +40,17 @@ impl DayOverview {
 /// Every active day, newest first. `active_minutes` counts overlapping time once.
 pub fn day_overviews(store: &Store, include_ignored: bool) -> Result<Vec<DayOverview>> {
     let days = store.day_counts(include_ignored)?;
-    // Days are ordered newest first.
-    let (Some(newest), Some(oldest)) = (days.first(), days.last()) else {
-        return Ok(Vec::new());
-    };
-    let mut by_day: HashMap<String, Vec<_>> = HashMap::new();
-    for s in store.stats_slices(Some(&oldest.local_date), Some(&newest.local_date), false)? {
-        by_day
-            .entry(s.local_date)
-            .or_default()
-            .extend(s.active_intervals);
+    let mut minutes = HashMap::new();
+    if !days.is_empty() {
+        store.visit_day_intervals(|day, intervals| {
+            minutes.insert(day.to_owned(), union_minutes(intervals));
+        })?;
     }
     Ok(days
         .into_iter()
-        .map(|d| {
-            let minutes = by_day.remove(&d.local_date).map_or(0, union_minutes);
-            DayOverview::new(d, minutes)
+        .map(|day| {
+            let active = minutes.remove(&day.local_date).unwrap_or_default();
+            DayOverview::new(day, active)
         })
         .collect())
 }

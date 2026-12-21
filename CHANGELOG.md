@@ -16,6 +16,9 @@ stored data or exported IR is affected:
 
 ### Changed
 
+- The sidebar reads daily activity once for all four lists. Large workbenches
+  load sessions in batches, and the session drawer reuses the turns it displays
+  to check the digest. Reading the selected report skips unrelated versions.
 - The daily sidebar reuses weekday labels and avoids rebuilding them on each progress
   update. Changing the report language refreshes the lists once.
 - Scans reuse compiled project rules and Git lookups. Batch assignment and ignore

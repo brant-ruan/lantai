@@ -61,25 +61,22 @@ export function useAppMetadata(
   const refresh = useCallback(async () => {
     const current = ++request.current;
     const lists = { ...listRequests.current };
-    const [daysRes, weeksRes, monthsRes, quartersRes, p, po, h] = await Promise.all([
-      api.listDays(showIgnoredDaysRef.current),
-      api.listWeeks(),
-      api.listMonths(),
-      api.listQuarters(),
+    const [sidebar, p, po, h] = await Promise.all([
+      api.listSidebar(showIgnoredDaysRef.current),
       api.listPrompts(undefined, true),
       api.listProjectsAndRules(),
       api.diagnostics(),
     ]);
     if (current !== request.current) return;
     setRevision((r) => r + 1);
-    setToday(daysRes.today);
-    if (lists.daily === listRequests.current.daily) setDays(daysRes.days);
-    setCurrentWeek(weeksRes.currentWeek);
-    if (lists.weekly === listRequests.current.weekly) setWeeks(weeksRes.weeks);
-    setCurrentMonth(monthsRes.currentMonth);
-    if (lists.monthly === listRequests.current.monthly) setMonths(monthsRes.months);
-    setCurrentQuarter(quartersRes.currentQuarter);
-    if (lists.quarterly === listRequests.current.quarterly) setQuarters(quartersRes.quarters);
+    setToday(sidebar.today);
+    if (lists.daily === listRequests.current.daily) setDays(sidebar.days);
+    setCurrentWeek(sidebar.currentWeek);
+    if (lists.weekly === listRequests.current.weekly) setWeeks(sidebar.weeks);
+    setCurrentMonth(sidebar.currentMonth);
+    if (lists.monthly === listRequests.current.monthly) setMonths(sidebar.months);
+    setCurrentQuarter(sidebar.currentQuarter);
+    if (lists.quarterly === listRequests.current.quarterly) setQuarters(sidebar.quarters);
     setPrompts(p);
     setProjectsOverview(po);
     setHealth(h);
@@ -87,15 +84,15 @@ export function useAppMetadata(
     if (!select) return;
     select.setSelectedDate((prev) => {
       if (prev) return prev;
-      const hasToday = daysRes.days.some((d) => d.localDate === daysRes.today);
-      return hasToday ? daysRes.today : (daysRes.days[0]?.localDate ?? daysRes.today);
+      const hasToday = sidebar.days.some((d) => d.localDate === sidebar.today);
+      return hasToday ? sidebar.today : (sidebar.days[0]?.localDate ?? sidebar.today);
     });
-    select.setSelectedWeek((prev) => prev || (weeksRes.weeks[0]?.week ?? weeksRes.currentWeek));
+    select.setSelectedWeek((prev) => prev || (sidebar.weeks[0]?.week ?? sidebar.currentWeek));
     select.setSelectedMonth(
-      (prev) => prev || (monthsRes.months[0]?.month ?? monthsRes.currentMonth),
+      (prev) => prev || (sidebar.months[0]?.month ?? sidebar.currentMonth),
     );
     select.setSelectedQuarter(
-      (prev) => prev || (quartersRes.quarters[0]?.quarter ?? quartersRes.currentQuarter),
+      (prev) => prev || (sidebar.quarters[0]?.quarter ?? sidebar.currentQuarter),
     );
     select.setSelectedProjectId((prev) =>
       prev !== null && po.projects.some((proj) => proj.id === prev)
@@ -110,27 +107,13 @@ export function useAppMetadata(
     const full = request.current;
     const latest = () => id === listRequests.current[mode] && full === request.current;
     try {
+      const result = await api.listSidebar(showIgnoredDaysRef.current, mode);
+      if (!latest()) return;
       switch (mode) {
-        case "daily": {
-          const result = await api.listDays(showIgnoredDaysRef.current);
-          if (latest()) setDays(result.days);
-          break;
-        }
-        case "weekly": {
-          const result = await api.listWeeks();
-          if (latest()) setWeeks(result.weeks);
-          break;
-        }
-        case "monthly": {
-          const result = await api.listMonths();
-          if (latest()) setMonths(result.months);
-          break;
-        }
-        case "quarterly": {
-          const result = await api.listQuarters();
-          if (latest()) setQuarters(result.quarters);
-          break;
-        }
+        case "daily": setDays(result.days); break;
+        case "weekly": setWeeks(result.weeks); break;
+        case "monthly": setMonths(result.months); break;
+        case "quarterly": setQuarters(result.quarters); break;
       }
     } catch (e) {
       onError(errorText(e));

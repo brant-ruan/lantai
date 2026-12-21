@@ -30,7 +30,7 @@ import type {
   RemovedHumanNode,
   DailyResult,
   DayWorkbench,
-  DaysResponse,
+  SidebarResponse,
   EngineTestResult,
   Failure,
   LocalTool,
@@ -41,8 +41,6 @@ import type {
   ModelInput,
   ModelSettings,
   ProviderPreset,
-  MonthsResponse,
-  QuartersResponse,
   ProviderInput,
   ProjectDeleteImpact,
   ProjectRollup,
@@ -50,7 +48,6 @@ import type {
   PeriodMode,
   RollupGranularity,
   PeriodResult,
-  WeeksResponse,
   ProjectWorkbench,
   ProjectsOverview,
   LanguageSettings,
@@ -73,20 +70,17 @@ import type {
 export const api = {
   scanSessions: (sinceDays?: number) =>
     invoke<ScanResult>("scan_sessions", { sinceDays: sinceDays ?? null }),
-  /** Every day with sessions, newest first; ignored-only days only when asked for. */
-  listDays: (includeIgnored: boolean) =>
-    invoke<DaysResponse>("list_days", { includeIgnored }),
+  /** All sidebar lists, or only the one affected by a note edit. */
+  listSidebar: (includeIgnored: boolean, only?: PeriodMode) =>
+    invoke<SidebarResponse>("list_sidebar", { includeIgnored, only }),
   dayWorkbench: (date: string) =>
     invoke<DayWorkbench>("day_workbench", { date }),
-  listWeeks: () => invoke<WeeksResponse>("list_weeks"),
   /** The week's sessions; `date` of the result is the week key. */
   weekWorkbench: (week: string) =>
     invoke<DayWorkbench>("week_workbench", { week }),
-  listMonths: () => invoke<MonthsResponse>("list_months"),
   /** The month's sessions; `date` of the result is the month key. */
   monthWorkbench: (month: string) =>
     invoke<DayWorkbench>("month_workbench", { month }),
-  listQuarters: () => invoke<QuartersResponse>("list_quarters"),
   /** The quarter's sessions; `date` of the result is the quarter key. */
   quarterWorkbench: (quarter: string) =>
     invoke<DayWorkbench>("quarter_workbench", { quarter }),

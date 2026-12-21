@@ -177,10 +177,18 @@ pub fn staleness_for_inputs(
     current: &CurrentInputs,
 ) -> Result<Option<Staleness>> {
     let project_id = report_project_id(store, project)?;
-    let Some(version) = store.current_report_version(kind, period, project_id)? else {
+    let Some(json) = store.current_report_manifest(kind, period, project_id)? else {
         return Ok(None);
     };
-    let Some(manifest) = version.input_manifest.as_deref().and_then(Manifest::parse) else {
+    staleness_from_manifest(store, &json, current)
+}
+
+pub(crate) fn staleness_from_manifest(
+    store: &Store,
+    json: &str,
+    current: &CurrentInputs,
+) -> Result<Option<Staleness>> {
+    let Some(manifest) = Manifest::parse(json) else {
         return Ok(None);
     };
     let d = manifest::diff(&manifest, current);

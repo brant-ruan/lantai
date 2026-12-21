@@ -21,6 +21,7 @@ mod cmd_prompt;
 mod cmd_report;
 mod cmd_search;
 mod cmd_self_stats;
+mod cmd_sidebar;
 mod cmd_stats;
 mod cmd_update;
 mod cmd_year;
@@ -107,14 +108,11 @@ pub fn run() {
             cmd_update::open_release_page,
             cmd_browse::get_day_boundary,
             cmd_browse::set_day_boundary,
-            cmd_browse::list_days,
+            cmd_sidebar::list_sidebar,
             cmd_browse::day_workbench,
             cmd_browse::week_workbench,
             cmd_browse::month_workbench,
             cmd_browse::quarter_workbench,
-            cmd_browse::list_weeks,
-            cmd_browse::list_months,
-            cmd_browse::list_quarters,
             cmd_browse::project_workbench,
             cmd_browse::slice_detail,
             cmd_browse::set_session_note,

@@ -14,8 +14,7 @@ use super::material::ProjectInput;
 use crate::lang::Language;
 use crate::layered::{self, Layer};
 use crate::manifest::{project_id_of, CurrentInputs};
-use crate::monthly::month_overviews;
-use crate::period::Year;
+use crate::period::{Week, Year};
 use crate::prompt_library::{KIND_MONTHLY, KIND_YEARLY};
 use crate::warning::Warning;
 
@@ -93,10 +92,13 @@ pub(super) fn gather<Tz: TimeZone>(
     // The months the monthly view lists: a week belongs to the month of its Thursday, so a
     // month whose only activity falls in the next month's first week has no report of its own.
     let months = year.months();
-    let active = month_overviews(store)?
+    let active = store
+        .stats_active_dates(false)?
         .into_iter()
-        .filter(|m| months.contains(&m.month))
-        .map(|m| m.month.key())
+        .filter_map(|date| date.parse().ok())
+        .map(|date| Week::containing(date).month())
+        .filter(|month| months.contains(month))
+        .map(|month| month.key())
         .collect();
     Ok(Inputs {
         sections,

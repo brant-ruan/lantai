@@ -92,6 +92,90 @@ fn ctx<'a>(engine_name: &'a str, budgets: &'a Budgets) -> MaterialContext<'a> {
     }
 }
 
+#[test]
+fn drawer_matches_generation_for_live_quiet_changed_and_invalid_digests() {
+    use aj_core::dehydrate::dehydrate_with;
+    use aj_store::SliceDigestRow;
+    let (store, tz) = fixture();
+    let slice = store.slices_for_date("2026-11-16").unwrap().remove(0);
+    let session = store.session(slice.session_id).unwrap().unwrap();
+    let budgets = Budgets::default();
+    let mut context = ctx("mock", &budgets);
+    context.language = &EN;
+    let mut seen = Vec::new();
+    let d = dehydrate_with(&store, &session, &slice, &tz, |turn, items| {
+        seen.push((turn.turn_index, items.len()));
+    })
+    .unwrap();
+    assert_eq!(seen, [(0, 1)]);
+    let build = |session: &aj_store::SessionRow, context: &MaterialContext| {
+        material::build_one(&store, &tz, slice.clone(), session.clone(), &[], context)
+            .unwrap()
+            .unwrap()
+    };
+    let hash = build(&session, &context).hash;
+    let check = |session: &aj_store::SessionRow, context: &MaterialContext, expected: bool| {
+        let info = material::inspect_digest(
+            &store,
+            &slice,
+            session,
+            &d,
+            &budgets,
+            context.language,
+            context.now,
+        )
+        .unwrap();
+        assert_eq!(info.chars, d.text().chars().count());
+        assert_eq!(info.outdated, expected);
+        if info.engine.is_some() {
+            assert_eq!(info.outdated, build(session, context).digest.is_none());
+        }
+        info
+    };
+    assert!(check(&session, &context, false).digest.is_none());
+    let save = |json: &str, update_count| {
+        store
+            .save_digest(
+                slice.id,
+                &SliceDigestRow {
+                    digest_json: json,
+                    input_hash: &hash,
+                    language: EN.tag,
+                    covered_turn: 0,
+                    update_count,
+                    engine: "mock",
+                },
+            )
+            .unwrap()
+    };
+    let json = r#"{"kind":"raw","text":"cached"}"#;
+    save(json, 0);
+    let info = check(&session, &context, false);
+    assert!(info.digest.is_some() && info.generated_at.is_some());
+    assert_eq!(info.engine.as_deref(), Some("mock"));
+    let other = MaterialContext {
+        language: &ZH_HANS,
+        ..context
+    };
+    assert!(check(&session, &other, false).digest.is_none());
+    let mut edited = session.clone();
+    edited.user_note = Some("updated".into());
+    check(&edited, &context, true);
+    save(json, 1);
+    check(
+        &session,
+        &MaterialContext {
+            now: slice.slice_end_at,
+            ..context
+        },
+        false,
+    );
+    check(&session, &context, true);
+    save("invalid", 0);
+    let invalid = check(&session, &context, true);
+    assert!(invalid.digest.is_none() && invalid.generated_at.is_none() && invalid.engine.is_none());
+}
+
 const DIGEST_REPLY: &str = r#"{"goal":"fix concurrent refresh","changes":[{"text":"added a mutex","turns":[0]}],"outcome":"completed"}"#;
 
 fn mock() -> MockEngine {

@@ -145,6 +145,11 @@ shared widgets at the top and groups the rest by area (`sidebar/`, `slices/`, `r
 
 What the code does not make obvious. The design behind each is in the spec.
 
+- **Report reads:** use `current_report_version` or `current_report_manifest` for the
+  selected version, which may be older than the latest. History supplies numbering and
+  the original generated sections for edit marks. The drawer uses `dehydrate_with` and
+  `inspect_digest` so it reads each turn once. Keep digest identity and the quiet-period
+  refresh rule shared with generation.
 - **Report pipeline:** versions, input manifests, staleness and Update for daily, weekly, monthly
   and quarterly reports are shared in `aj-report/src/report_io.rs`, as are their run options
   (`ReportOptions<P>`, where only the period type differs); `daily/`, `weekly/`, `monthly/` and
@@ -180,7 +185,9 @@ What the code does not make obvious. The design behind each is in the spec.
 - **Human journal:** storage, sibling groups, positions, scopes, the project page, dragging and
   undo are designed in `docs/SPEC.md`, "Human journal". Human content is not sent to models, not
   counted in statistics and not exported yet. What the code adds:
-  - `aj_report::sidebar` joins activity, saved reports and nonblank note trees after grouping.
+  - `cmd_sidebar.rs` calls `aj_report::sidebar::load` for all four lists together or one
+    list after a note edit. Group active periods before joining saved reports and nonblank
+    note trees. Ignore days with zero included slices when grouping, even if visible.
     Never feed sidebar rows into the next period's activity counts. The report state supplies
     the canonical heading for display and copy before a version exists.
   - Dragging (`hooks/useNoteDrag.ts`) measures row positions and a 30 px indent step, matching
@@ -225,7 +232,7 @@ What the code does not make obvious. The design behind each is in the spec.
   and exports. Decorate structured labels and copied headings through `app/src/projectTree.ts`
   and `components/project/Directory.tsx`. A project move and its sibling order commit together.
 - **Archived projects** (`logical_projects.is_archived`): rules pause through
-  `aj_core::project::ActiveRules`; sessions already assigned by a rule stay; `candidate_projects`
+  `ActiveRules` in `aj-core/src/project/assign.rs`; sessions already assigned by a rule stay; `candidate_projects`
   and model suggestion parsing skip archived projects; front-end assignment menus filter through
   `assignableProjects` in `projectOptions.ts`.
 - **Creating projects and rules:** shells validate the whole rule set first
@@ -233,6 +240,8 @@ What the code does not make obvious. The design behind each is in the spec.
   (`Store::create_project_with_rules`, `Store::add_rules`), so a bad rule creates nothing.
 - **Rule evaluation:** load `ActiveRules` once per pass. Its matcher and directory probes
   expire together. Never cache a session's fallback Git values under a shared path.
+  Read first nonempty prompts only for eligible sessions, in bounded batches, and
+  close the statement before probing Git or writing assignments.
   Desktop batches commit selected edits together. Clear manual choices before one
   re-evaluation, outside the write transaction so Git probes cannot hold the lock.
 - **Renaming a project:** `aj_store::rename_project` rewrites `## <old name>` in every report

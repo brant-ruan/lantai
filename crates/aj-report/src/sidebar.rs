@@ -2,16 +2,18 @@
 //! These rows are for browsing and never feed the next level's activity statistics.
 
 use crate::human::period_kind;
-use crate::monthly::{month_overviews, MonthOverview};
+use crate::monthly::{group_weeks, MonthOverview};
 use crate::period::{Month, Quarter, Week};
 use crate::prompt_library::{KIND_DAILY, KIND_MONTHLY, KIND_QUARTERLY, KIND_WEEKLY};
-use crate::quarterly::{quarter_overviews, QuarterOverview};
-use crate::weekly::{week_overviews, WeekOverview};
+use crate::quarterly::{group_months, QuarterOverview};
+use crate::rollup::Granularity;
+use crate::weekly::{group_days, WeekOverview};
 use aj_core::overview::{day_overviews, DayOverview};
 use aj_store::{HumanCountRow, ReportStatus, Store};
 use anyhow::Result;
 use std::collections::{btree_map::Entry, BTreeMap};
 
+#[derive(Debug, PartialEq, Eq)]
 pub struct Row<T> {
     pub period: T,
     pub notes: u64,
@@ -21,13 +23,14 @@ fn rows<T>(
     store: &Store,
     kind: &str,
     activity: Vec<T>,
+    reports: impl IntoIterator<Item = (String, ReportStatus)>,
     key: impl Fn(&T) -> String,
     empty: impl Fn(&str, Option<ReportStatus>) -> Result<T>,
 ) -> Result<Vec<Row<T>>> {
     let active = activity.into_iter().map(|a| (key(&a), a));
     merge(
         active,
-        store.report_statuses(kind)?,
+        reports,
         store.human_counts(period_kind(kind)?)?,
         empty,
     )
@@ -35,7 +38,7 @@ fn rows<T>(
 
 fn merge<T>(
     activity: impl IntoIterator<Item = (String, T)>,
-    reports: Vec<(String, ReportStatus)>,
+    reports: impl IntoIterator<Item = (String, ReportStatus)>,
     counts: Vec<HumanCountRow>,
     empty: impl Fn(&str, Option<ReportStatus>) -> Result<T>,
 ) -> Result<Vec<Row<T>>> {
@@ -67,68 +70,123 @@ fn merge<T>(
     Ok(rows.into_values().rev().collect())
 }
 
-pub fn days(store: &Store, include_ignored: bool) -> Result<Vec<Row<DayOverview>>> {
-    rows(
-        store,
-        KIND_DAILY,
-        day_overviews(store, include_ignored)?,
-        |d| d.local_date.clone(),
-        |key, report_status| {
-            Ok(DayOverview {
-                local_date: key.into(),
-                slices: 0,
-                ignored_slices: 0,
-                active_minutes: 0,
-                unassigned_slices: 0,
-                report_status,
-            })
-        },
-    )
+/// Active subperiods need their status before grouping. Keep the complete set
+/// for adding saved reports whose activity is no longer present.
+fn attach_statuses<T>(
+    store: &Store,
+    kind: &str,
+    periods: &mut [T],
+    fields: impl Fn(&mut T) -> (String, &mut Option<ReportStatus>),
+) -> Result<BTreeMap<String, ReportStatus>> {
+    let reports: BTreeMap<_, _> = store.report_statuses(kind)?.into_iter().collect();
+    for period in periods {
+        let (key, status) = fields(period);
+        *status = reports.get(&key).copied();
+    }
+    Ok(reports)
 }
 
-pub fn weeks(store: &Store) -> Result<Vec<Row<WeekOverview>>> {
-    rows(
-        store,
-        KIND_WEEKLY,
-        week_overviews(store)?,
-        |p| p.week.key(),
-        |key, report_status| {
-            Ok(WeekOverview {
-                report_status,
-                ..WeekOverview::empty(Week::parse(key)?)
-            })
-        },
-    )
+#[derive(Default)]
+pub struct Lists {
+    pub days: Vec<Row<DayOverview>>,
+    pub weeks: Vec<Row<WeekOverview>>,
+    pub months: Vec<Row<MonthOverview>>,
+    pub quarters: Vec<Row<QuarterOverview>>,
 }
 
-pub fn months(store: &Store) -> Result<Vec<Row<MonthOverview>>> {
-    rows(
-        store,
-        KIND_MONTHLY,
-        month_overviews(store)?,
-        |p| p.month.key(),
-        |key, report_status| {
-            Ok(MonthOverview {
-                report_status,
-                ..MonthOverview::empty(Month::parse(key)?)
-            })
-        },
-    )
-}
-
-pub fn quarters(store: &Store) -> Result<Vec<Row<QuarterOverview>>> {
-    rows(
-        store,
-        KIND_QUARTERLY,
-        quarter_overviews(store)?,
-        |p| p.quarter.key(),
-        |key, report_status| {
-            Ok(QuarterOverview {
-                report_status,
-                ..QuarterOverview::empty(Quarter::parse(key)?)
-            })
-        },
-    )
+/// A full refresh shares the daily activity. A note edit requests just one level.
+/// Join report status before counting reported parts, but add rows without activity
+/// only after the next level has its input.
+pub fn load(store: &Store, include_ignored: bool, only: Option<Granularity>) -> Result<Lists> {
+    let mut lists = Lists::default();
+    let show = |g| only.is_none() || only == Some(g);
+    let days = day_overviews(store, include_ignored && show(Granularity::Daily))?;
+    let mut weeks = group_days(&days);
+    if show(Granularity::Daily) {
+        lists.days = rows(
+            store,
+            KIND_DAILY,
+            days,
+            store.report_statuses(KIND_DAILY)?,
+            |d| d.local_date.clone(),
+            |key, report_status| {
+                Ok(DayOverview {
+                    local_date: key.into(),
+                    slices: 0,
+                    ignored_slices: 0,
+                    active_minutes: 0,
+                    unassigned_slices: 0,
+                    report_status,
+                })
+            },
+        )?;
+        if only.is_some() {
+            return Ok(lists);
+        }
+    }
+    let reports = attach_statuses(store, KIND_WEEKLY, &mut weeks, |p| {
+        (p.week.key(), &mut p.report_status)
+    })?;
+    let mut months = group_weeks(&weeks);
+    if show(Granularity::Weekly) {
+        lists.weeks = rows(
+            store,
+            KIND_WEEKLY,
+            weeks,
+            reports,
+            |p| p.week.key(),
+            |key, report_status| {
+                Ok(WeekOverview {
+                    report_status,
+                    ..WeekOverview::empty(Week::parse(key)?)
+                })
+            },
+        )?;
+        if only.is_some() {
+            return Ok(lists);
+        }
+    }
+    let reports = attach_statuses(store, KIND_MONTHLY, &mut months, |p| {
+        (p.month.key(), &mut p.report_status)
+    })?;
+    let mut quarters = group_months(&months);
+    if show(Granularity::Monthly) {
+        lists.months = rows(
+            store,
+            KIND_MONTHLY,
+            months,
+            reports,
+            |p| p.month.key(),
+            |key, report_status| {
+                Ok(MonthOverview {
+                    report_status,
+                    ..MonthOverview::empty(Month::parse(key)?)
+                })
+            },
+        )?;
+        if only.is_some() {
+            return Ok(lists);
+        }
+    }
+    let reports = attach_statuses(store, KIND_QUARTERLY, &mut quarters, |p| {
+        (p.quarter.key(), &mut p.report_status)
+    })?;
+    if show(Granularity::Quarterly) {
+        lists.quarters = rows(
+            store,
+            KIND_QUARTERLY,
+            quarters,
+            reports,
+            |p| p.quarter.key(),
+            |key, report_status| {
+                Ok(QuarterOverview {
+                    report_status,
+                    ..QuarterOverview::empty(Quarter::parse(key)?)
+                })
+            },
+        )?;
+    }
+    Ok(lists)
 }
 
 #[cfg(test)]
@@ -162,11 +220,12 @@ mod tests {
     fn blank_drafts_written_children_deletion_and_restore_are_local_to_one_period() {
         let mut store = Store::open_in_memory().unwrap();
         let counts = |s: &Store| {
+            let lists = load(s, false, None).unwrap();
             [
-                days(s, false).unwrap().len(),
-                weeks(s).unwrap().len(),
-                months(s).unwrap().len(),
-                quarters(s).unwrap().len(),
+                lists.days.len(),
+                lists.weeks.len(),
+                lists.months.len(),
+                lists.quarters.len(),
             ]
         };
         for (i, (kind, key)) in [
@@ -206,12 +265,72 @@ mod tests {
     }
 
     #[test]
-    fn saved_report_survives_without_activity() {
+    fn shared_activity_excludes_ignored_days_unions_intervals_and_tracks_reported_parts() {
+        use aj_core::{slice::reslice_session, Config};
+        use aj_ir::{AgentId, IrEvent};
+        use chrono::Utc;
+
         let mut store = Store::open_in_memory().unwrap();
+        // Monday and Tuesday belong to the first ISO week of the next year.
+        for (name, date, start, end, ignored) in [
+            ("first", "2025-12-29", "10:00", "10:10", false),
+            ("second", "2025-12-29", "10:05", "10:15", false),
+            ("ignored", "2025-12-29", "10:10", "10:30", true),
+            ("next", "2025-12-30", "10:00", "10:10", true),
+            ("other", "2025-12-01", "10:00", "10:15", true),
+        ] {
+            let events = [
+                IrEvent::TurnStart {
+                    source_event_id: "start".into(),
+                    timestamp: format!("{date}T{start}:00Z").parse().unwrap(),
+                    user_prompt: "request".into(),
+                },
+                IrEvent::AgentMessage {
+                    source_event_id: "end".into(),
+                    timestamp: format!("{date}T{end}:00Z").parse().unwrap(),
+                    text: "done".into(),
+                },
+            ];
+            let id = store
+                .ingest(&AgentId::CLAUDE, name, &events)
+                .unwrap()
+                .session_id;
+            reslice_session(&store, id, &Config::default(), &Utc).unwrap();
+            store.set_session_ignored(id, ignored).unwrap();
+        }
+        for (report_type, period_key) in [(KIND_WEEKLY, "2026-W01"), (KIND_MONTHLY, "2026-01")] {
+            save_report(&mut store, report_type, period_key);
+        }
+        let lists = load(&store, true, None).unwrap();
+        assert_eq!(lists.days.len(), 3);
+        let busy = &lists.days[1].period;
+        assert_eq!(
+            (busy.slices, busy.ignored_slices, busy.active_minutes),
+            (2, 1, 15)
+        );
+        assert_eq!(lists.weeks.len(), 1);
+        let week = &lists.weeks[0].period;
+        assert_eq!(
+            (week.active_days, week.slices, week.active_minutes),
+            (1, 2, 15)
+        );
+        assert_eq!(lists.months[0].period.reported_weeks, 1);
+        assert_eq!(lists.quarters[0].period.reported_months, 1);
+        assert_eq!(load(&store, false, None).unwrap().days.len(), 1);
+        let scoped = |kind| load(&store, true, Some(kind)).unwrap();
+        let daily = scoped(Granularity::Daily);
+        assert!(daily.months.is_empty() && daily.weeks.is_empty() && daily.quarters.is_empty());
+        assert_eq!(daily.days, lists.days);
+        assert_eq!(scoped(Granularity::Weekly).weeks, lists.weeks);
+        assert_eq!(scoped(Granularity::Monthly).months, lists.months);
+        assert_eq!(scoped(Granularity::Quarterly).quarters, lists.quarters);
+    }
+
+    fn save_report(store: &mut Store, report_type: &str, period_key: &str) {
         store
             .save_report_version(&NewReportVersion {
-                report_type: KIND_WEEKLY,
-                period_key: "2026-W50",
+                report_type,
+                period_key,
                 project_id: None,
                 origin: ReportOrigin::Generated,
                 markdown: "# Week",
@@ -224,10 +343,16 @@ mod tests {
                 language: "en",
             })
             .unwrap();
-        let rows = weeks(&store).unwrap();
+    }
+
+    #[test]
+    fn saved_report_survives_without_activity() {
+        let mut store = Store::open_in_memory().unwrap();
+        save_report(&mut store, KIND_WEEKLY, "2026-W50");
+        let rows = load(&store, false, None).unwrap().weeks;
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].period.report_status, Some(ReportStatus::Draft));
         assert_eq!(rows[0].period.active_days, 0);
-        assert!(months(&store).unwrap().is_empty());
+        assert!(load(&store, false, None).unwrap().months.is_empty());
     }
 }

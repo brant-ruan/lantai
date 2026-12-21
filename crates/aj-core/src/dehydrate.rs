@@ -7,7 +7,7 @@ use std::fmt::Write;
 
 use aj_adapter::text::truncate_middle;
 use aj_ir::ToolKind;
-use aj_store::{SessionRow, SliceRow, Store, TurnItem};
+use aj_store::{SessionRow, SliceRow, Store, TurnItem, TurnRow};
 use anyhow::Result;
 use chrono::TimeZone;
 
@@ -63,6 +63,21 @@ pub fn dehydrate_slice<Tz: TimeZone>(
 where
     Tz::Offset: std::fmt::Display,
 {
+    dehydrate_with(store, session, slice, tz, |_, _| {})
+}
+
+/// Hand each stored turn and its ordered items to a second consumer after redaction
+/// of the model text. No extra transcript copy or second database pass is needed.
+pub fn dehydrate_with<Tz: TimeZone>(
+    store: &Store,
+    session: &SessionRow,
+    slice: &SliceRow,
+    tz: &Tz,
+    mut visit: impl FnMut(TurnRow, Vec<TurnItem>),
+) -> Result<Dehydrated>
+where
+    Tz::Offset: std::fmt::Display,
+{
     let mut turns = Vec::new();
     let cwd = session.detected_cwd.as_deref();
 
@@ -86,6 +101,7 @@ where
             index: turn.turn_index,
             text: redact(text.trim_end()),
         });
+        visit(turn, items);
     }
 
     Ok(Dehydrated { turns })
@@ -357,6 +373,56 @@ mod tests {
         assert_eq!(text.matches("first").count(), MAX_COMMANDS_PER_TURN);
         assert!(text.find("second").unwrap() < text.find("more commands").unwrap());
         assert!(text.find("answered").unwrap() < text.find("pending").unwrap());
+    }
+
+    #[test]
+    fn drawer_visits_followups_in_source_order_with_the_same_redacted_turns() {
+        let store = Store::open_in_memory().unwrap();
+        let events = [
+            IrEvent::TurnStart {
+                source_event_id: "u1".into(),
+                timestamp: t("2026-11-16T02:00:00Z"),
+                user_prompt: "check API_KEY=abcdef123456789".into(),
+            },
+            IrEvent::AgentMessage {
+                source_event_id: "m1".into(),
+                timestamp: t("2026-11-16T02:01:00Z"),
+                text: "first reply".into(),
+            },
+            IrEvent::UserMessage {
+                source_event_id: "extra".into(),
+                timestamp: t("2026-11-16T02:00:30Z"),
+                text: "also check the logs".into(),
+            },
+            IrEvent::TurnStart {
+                source_event_id: "u2".into(),
+                timestamp: t("2026-11-16T02:02:00Z"),
+                user_prompt: "next".into(),
+            },
+        ];
+        let id = store
+            .ingest(&AgentId::CLAUDE, "session", &events)
+            .unwrap()
+            .session_id;
+        reslice_session(&store, id, &Config::default(), &Utc).unwrap();
+        let session = store.session(id).unwrap().unwrap();
+        let slice = &store.slices_for_session(id).unwrap()[0];
+        let mut seen = Vec::new();
+        let d = dehydrate_with(&store, &session, slice, &Utc, |turn, items| {
+            seen.push((turn.turn_index, items));
+        })
+        .unwrap();
+        assert_eq!(
+            d.turns,
+            dehydrate_slice(&store, &session, slice, &Utc)
+                .unwrap()
+                .turns
+        );
+        assert!(!d.text().contains("abcdef123456789"));
+        assert_eq!(d.turn_indexes(), [0, 1]);
+        assert!(matches!(seen.as_slice(), [(0, first), (1, second)]
+            if matches!(first.as_slice(), [TurnItem::Message { .. }, TurnItem::UserMessage { .. }])
+                && second.is_empty()));
     }
 
     #[test]

@@ -1,13 +1,15 @@
 //! Stored sessions and their turns: reading them back, and the per-session settings the user
 //! changes (ignored, note). Writing them is ingestion's job (`ingest.rs`).
 
+use std::collections::HashMap;
+
 use aj_ir::{AgentId, ToolKind};
 use anyhow::Result;
 use chrono::{DateTime, Utc};
 use rusqlite::{params, OptionalExtension, Row};
 
 use crate::sql::{agent_at, opt_ts, parse_ts};
-use crate::{AssignmentSource, ItemType, Store, SuggestionSource};
+use crate::{AssignmentSource, ItemType, SliceRow, Store, SuggestionSource};
 
 #[derive(Debug, Clone)]
 pub struct SessionRow {
@@ -113,6 +115,39 @@ pub(crate) fn session_from_row(r: &Row) -> rusqlite::Result<SessionRow> {
 impl Store {
     // ---- Sessions ----------------------------------------------------------
 
+    /// Map in slice order, keeping only one batch of session metadata in memory.
+    /// A session may have slices on several days. Skip sessions removed since the slice read.
+    pub fn map_slice_sessions<T>(
+        &self,
+        slices: Vec<SliceRow>,
+        mut map: impl FnMut(&SliceRow, &SessionRow) -> T,
+    ) -> Result<Vec<T>> {
+        let mut out = Vec::with_capacity(slices.len());
+        // Release each slice's file list and intervals as soon as its card is built.
+        let mut slices = slices.into_iter();
+        while !slices.as_slice().is_empty() {
+            let count = slices.len().min(256);
+            let batch = &slices.as_slice()[..count];
+            let placeholders = crate::sql::placeholders(batch.len());
+            let mut stmt = self.conn.prepare_cached(&format!(
+                "SELECT {SESSION_COLS} FROM sessions WHERE id IN ({placeholders})"
+            ))?;
+            let ids = rusqlite::params_from_iter(batch.iter().map(|s| s.session_id));
+            let rows = stmt.query_map(ids, session_from_row)?;
+            let mut sessions = HashMap::with_capacity(batch.len());
+            for row in rows {
+                let session = row?;
+                sessions.insert(session.id, session);
+            }
+            for slice in slices.by_ref().take(count) {
+                if let Some(session) = sessions.get(&slice.session_id) {
+                    out.push(map(&slice, session));
+                }
+            }
+        }
+        Ok(out)
+    }
+
     pub fn session(&self, id: i64) -> Result<Option<SessionRow>> {
         Ok(self
             .conn
@@ -201,7 +236,7 @@ impl Store {
     }
 
     pub fn turn_items(&self, turn_id: i64) -> Result<Vec<TurnItem>> {
-        let mut stmt = self.conn.prepare(
+        let mut stmt = self.conn.prepare_cached(
             "SELECT item_type, timestamp, text, tool_kind, tool_name, target, summary, is_error,
                     added, removed, output_summary
              FROM turn_items WHERE turn_id = ?1 ORDER BY seq",

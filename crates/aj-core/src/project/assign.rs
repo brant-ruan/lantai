@@ -19,14 +19,14 @@ pub struct EvaluateStats {
 }
 
 /// The rules in effect: those of archived projects are paused.
-pub struct ActiveRules {
+struct ActiveRules {
     matcher: RuleMatcher,
     archived: HashSet<i64>,
     repositories: git::Repositories,
 }
 
 impl ActiveRules {
-    pub fn load(store: &Store) -> Result<Self> {
+    fn load(store: &Store) -> Result<Self> {
         let archived: HashSet<i64> = store.archived_project_ids()?.into_iter().collect();
         let matcher = RuleMatcher::new(
             store
@@ -40,34 +40,27 @@ impl ActiveRules {
             repositories: git::Repositories::default(),
         })
     }
+
+    fn eligible(&self, session: &SessionRow) -> bool {
+        match session.assignment_source {
+            AssignmentSource::Manual => false,
+            AssignmentSource::Rule => !session
+                .project_id
+                .is_some_and(|id| self.archived.contains(&id)),
+            _ => true,
+        }
+    }
 }
 
-/// Re-evaluate the assignment of one session. Manually assigned sessions are left alone, and so
-/// are sessions a rule assigned to a project that has since been archived.
-pub fn evaluate_session(
+fn evaluate_session(
     store: &Store,
     active: &mut ActiveRules,
     session: &SessionRow,
     cwd: Option<String>,
+    first_prompt: Option<&str>,
     stats: &mut EvaluateStats,
 ) -> Result<()> {
-    if session.assignment_source == AssignmentSource::Manual {
-        return Ok(());
-    }
-    if session.assignment_source == AssignmentSource::Rule
-        && session
-            .project_id
-            .is_some_and(|p| active.archived.contains(&p))
-    {
-        return Ok(());
-    }
     stats.evaluated += 1;
-
-    let first_prompt = if active.matcher.needs_prompt() {
-        store.first_prompt(session.id)?
-    } else {
-        None
-    };
     // A missing directory or remote must not erase earlier observations.
     let repo = cwd
         .as_deref()
@@ -86,7 +79,7 @@ pub fn evaluate_session(
         git_root,
         git_remote,
         title: session.title.as_deref(),
-        first_prompt: first_prompt.as_deref(),
+        first_prompt,
     });
 
     if session.assignment_source == AssignmentSource::Rule
@@ -137,9 +130,26 @@ pub fn evaluate_all(
 ) -> Result<EvaluateStats> {
     let mut active = ActiveRules::load(store)?;
     let mut stats = EvaluateStats::default();
-    for session in store.all_sessions()? {
-        let cwd = normalized_cwd(&session);
-        evaluate_session(store, &mut active, &session, cwd, &mut stats)?;
+    let mut sessions = store.all_sessions()?;
+    sessions.retain(|session| active.eligible(session));
+    // Limit the lifetime and number of prompts, including when a folder probe is slow.
+    for batch in sessions.chunks(64) {
+        let prompts = if active.matcher.needs_prompt() {
+            store.first_prompts(batch)?
+        } else {
+            Default::default()
+        };
+        for session in batch {
+            let prompt = prompts.get(&session.id).map(String::as_str);
+            evaluate_session(
+                store,
+                &mut active,
+                session,
+                normalized_cwd(session),
+                prompt,
+                &mut stats,
+            )?;
+        }
     }
     Ok(stats)
 }
@@ -242,6 +252,45 @@ mod tests {
         evaluate_all(&store, &info).unwrap();
         let s = store.session(sid).unwrap().unwrap();
         assert_eq!((s.project_id, s.suggested_project_id), (None, None));
+    }
+
+    #[test]
+    fn first_input_rules_skip_empty_turns_and_use_the_first_matchable_input_across_batches() {
+        let store = Store::open_in_memory().unwrap();
+        let pid = store.create_project("App", None).unwrap();
+        store
+            .add_rule(
+                pid,
+                &NewRule {
+                    rule_type: "regex",
+                    target_field: Some("first_prompt"),
+                    pattern: "^target$",
+                    auto_apply: true,
+                },
+            )
+            .unwrap();
+        for n in 0..67 {
+            let prompts = match n {
+                0 => ["", "", ""],
+                1 => ["", "other", "target"],
+                _ => ["", "target", "other"],
+            };
+            let events: Vec<_> = prompts
+                .into_iter()
+                .enumerate()
+                .map(|(i, prompt)| IrEvent::TurnStart {
+                    source_event_id: format!("event-{i}"),
+                    timestamp: "2026-11-16T02:00:00Z".parse().unwrap(),
+                    user_prompt: prompt.into(),
+                })
+                .collect();
+            store
+                .ingest(&AgentId::CLAUDE, &format!("session-{n}"), &events)
+                .unwrap();
+        }
+        let stats = evaluate_all(&store, &info).unwrap();
+        assert_eq!((stats.evaluated, stats.new_assignments), (67, 65));
+        assert_eq!(evaluate_all(&store, &info).unwrap().new_assignments, 0);
     }
 
     #[test]

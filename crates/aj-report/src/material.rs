@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write;
 
-use aj_core::dehydrate::{dehydrate_slice, DehydratedTurn};
+use aj_core::dehydrate::{dehydrate_slice, Dehydrated, DehydratedTurn};
 use aj_core::task_link::{comparable_files, link_slices, SliceFacts, TaskLink};
 use aj_store::{CachedDigest, SessionRow, SliceRow, Store};
 use anyhow::Result;
@@ -12,7 +12,8 @@ use chrono::{DateTime, Duration, TimeZone, Utc};
 use crate::digest::{hash_parts, CandidateProject, Digest, StoredDigest};
 use crate::lang::Language;
 use crate::summarize::{
-    content_hash, prefix_hash, slice_hash, Budgets, PartDigest, PriorDigest, SliceInput,
+    content_hash, digest_hash, prefix_hash, slice_hash, Budgets, PartDigest, PriorDigest,
+    SliceInput,
 };
 
 /// Group name used in reports for sessions that belong to no project.
@@ -102,6 +103,22 @@ pub fn candidate_projects(store: &Store) -> Result<Vec<CandidateProject>> {
         .collect())
 }
 
+fn previous_digest(store: &Store, slice: &SliceRow, lang: &str) -> Result<Option<String>> {
+    Ok(match store.previous_slice(slice)? {
+        Some(p) => store.slice_digest(p.id, lang)?.map(|d| d.digest_json),
+        None => None,
+    })
+}
+
+fn is_live(slice: &SliceRow, now: DateTime<Utc>, budgets: &Budgets) -> bool {
+    now - slice.slice_end_at < Duration::minutes(budgets.quiet_minutes)
+}
+
+fn reusable(row: &CachedDigest, hash: &str, live: bool) -> bool {
+    // An incremental digest needs a full refresh once the session goes quiet.
+    row.input_hash == hash && (row.update_count == 0 || live)
+}
+
 /// Build one [`Material`] for `slice`, returning `None` when every turn is empty.
 pub fn build_one<Tz: TimeZone>(
     store: &Store,
@@ -127,10 +144,7 @@ where
         return Ok(None);
     }
     let lang = ctx.language.tag;
-    let previous_digest = match store.previous_slice(&slice)? {
-        Some(p) => store.slice_digest(p.id, lang)?.map(|d| d.digest_json),
-        None => None,
-    };
+    let previous_digest = previous_digest(store, &slice, lang)?;
     let cached = store.slice_digest(slice.id, lang)?;
     let cached_parts = store
         .chunk_digests(slice.id, lang)?
@@ -148,7 +162,7 @@ where
         Vec::new()
     };
 
-    let live = ctx.now - slice.slice_end_at < Duration::minutes(ctx.budgets.quiet_minutes);
+    let live = is_live(&slice, ctx.now, ctx.budgets);
     let mut material = Material {
         language: ctx.language,
         slice,
@@ -169,13 +183,11 @@ where
     material.hash = slice_hash(&material.input(), ctx.engine_name, ctx.budgets);
     material.content_hash = content_hash(&material.input());
 
-    let Some(row) = material.cached.clone() else {
+    let Some(row) = material.cached.as_ref() else {
         return Ok(Some(material));
     };
     let cached: Option<StoredDigest> = serde_json::from_str(&row.digest_json).ok();
-    // An incrementally updated digest is refreshed in full once its session goes quiet.
-    let needs_refresh = row.update_count > 0 && !live;
-    if row.input_hash == material.hash && !needs_refresh {
+    if reusable(row, &material.hash, live) {
         material.digest = cached;
     } else if let (Some(StoredDigest::Summary(digest)), Some(covered)) = (cached, row.covered_turn)
     {
@@ -207,35 +219,54 @@ pub fn pending_from_other_engine(materials: &[Material], engine_name: &str) -> u
         .count()
 }
 
-/// Whether the slice's cached digest (in `language`) would be written again by the engine that
-/// wrote it: its record, note or the digest prompt changed since, or an incremental digest waits
-/// for its full refresh. A switch to another model is not counted here. `false` without a digest.
-pub fn digest_outdated<Tz: TimeZone>(
+/// Drawer data from the same turns used for the displayed entries.
+pub struct DigestInspection {
+    pub chars: usize,
+    pub digest: Option<StoredDigest>,
+    pub engine: Option<String>,
+    pub generated_at: Option<DateTime<Utc>>,
+    pub outdated: bool,
+}
+
+/// Check the engine that wrote the digest. Switching models alone does not make it
+/// outdated. The drawer needs neither chunk caches nor project suggestions.
+pub fn inspect_digest(
     store: &Store,
-    tz: &Tz,
-    slice: SliceRow,
-    session: SessionRow,
+    slice: &SliceRow,
+    session: &SessionRow,
+    dehydrated: &Dehydrated,
     budgets: &Budgets,
-    language: &'static Language,
+    language: &Language,
     now: DateTime<Utc>,
-) -> Result<bool>
-where
-    Tz::Offset: std::fmt::Display,
-{
-    let Some(engine_name) = store
-        .slice_digest(slice.id, language.tag)?
-        .and_then(|d| d.engine)
-    else {
-        return Ok(false);
+) -> Result<DigestInspection> {
+    let text = dehydrated.text();
+    let cached = store.slice_digest(slice.id, language.tag)?;
+    let digest = cached
+        .as_ref()
+        .and_then(|row| serde_json::from_str(&row.digest_json).ok());
+    let engine = cached.as_ref().and_then(|row| row.engine.as_deref());
+    let outdated = match (&cached, engine) {
+        (Some(row), Some(engine)) if !text.trim().is_empty() => {
+            let previous = previous_digest(store, slice, language.tag)?;
+            let hash = digest_hash(
+                &text,
+                session.user_note.as_deref(),
+                previous.as_deref(),
+                engine,
+                budgets,
+            );
+            digest.is_none() || !reusable(row, &hash, is_live(slice, now, budgets))
+        }
+        _ => false,
     };
-    let projects = candidate_projects(store)?;
-    let ctx = MaterialContext {
-        engine_name: &engine_name,
-        language,
-        budgets,
-        now,
-    };
-    Ok(build_one(store, tz, slice, session, &projects, &ctx)?.is_some_and(|m| m.digest.is_none()))
+    let visible = cached.filter(|_| digest.is_some());
+    Ok(DigestInspection {
+        chars: text.chars().count(),
+        digest,
+        generated_at: visible.as_ref().and_then(|row| row.generated_at),
+        engine: visible.and_then(|row| row.engine),
+        outdated,
+    })
 }
 
 /// Gather the slices of a day that take part in the report, with cached digests attached.

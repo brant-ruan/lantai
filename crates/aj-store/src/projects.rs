@@ -582,17 +582,26 @@ impl Store {
         Ok(rows)
     }
 
-    /// First user input of a session (for regex rules to match against).
-    pub fn first_prompt(&self, session_id: i64) -> Result<Option<String>> {
-        Ok(self
-            .conn
-            .query_row(
-                "SELECT user_prompt FROM turns WHERE session_id = ?1 AND user_prompt != ''
-                 ORDER BY turn_index LIMIT 1",
-                [session_id],
-                |r| r.get(0),
-            )
-            .optional()?)
+    /// The first nonempty input of each eligible session, in turn order.
+    pub fn first_prompts(&self, sessions: &[SessionRow]) -> Result<HashMap<i64, String>> {
+        let mut prompts = HashMap::new();
+        for batch in sessions.chunks(256) {
+            let marks = crate::sql::placeholders(batch.len());
+            let mut stmt = self.conn.prepare_cached(&format!(
+                "SELECT s.id, (SELECT user_prompt FROM turns
+                               WHERE session_id = s.id AND user_prompt != ''
+                               ORDER BY turn_index LIMIT 1)
+                 FROM sessions s WHERE s.id IN ({marks})"
+            ))?;
+            let ids = rusqlite::params_from_iter(batch.iter().map(|s| s.id));
+            let mut rows = stmt.query(ids)?;
+            while let Some(row) = rows.next()? {
+                if let Some(prompt) = row.get::<_, Option<String>>(1)? {
+                    prompts.insert(row.get(0)?, prompt);
+                }
+            }
+        }
+        Ok(prompts)
     }
 
     /// Sessions with neither an assignment nor a suggestion, grouped by repository root (or working directory when there is none).

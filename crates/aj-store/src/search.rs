@@ -184,7 +184,7 @@ impl Store {
         if ids.is_empty() {
             return Ok(Vec::new());
         }
-        let marks = vec!["?"; ids.len()].join(",");
+        let marks = crate::sql::placeholders(ids.len());
         let sql = format!(
             "SELECT {SLICE_REF_COLS}, CASE WHEN {SLICE_INCLUDED} THEN 0 ELSE 1 END,
                     t.id, t.turn_index, t.started_at, t.user_prompt

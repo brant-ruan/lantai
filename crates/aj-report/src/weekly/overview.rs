@@ -4,12 +4,10 @@
 use std::collections::BTreeMap;
 
 use aj_core::overview::DayOverview;
-use aj_store::{ReportStatus, Store};
-use anyhow::Result;
+use aj_store::ReportStatus;
 use chrono::NaiveDate;
 
 use crate::period::Week;
-use crate::prompt_library::KIND_WEEKLY;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WeekOverview {
@@ -34,11 +32,11 @@ impl WeekOverview {
     }
 }
 
-/// Group day overviews into weeks, newest week first. Days whose date does not parse are
+/// Group day overviews into weeks, newest week first. Ignored-only days and invalid dates are
 /// skipped. Pure logic; the report status is left empty.
 pub fn group_days(days: &[DayOverview]) -> Vec<WeekOverview> {
     let mut weeks: BTreeMap<Week, WeekOverview> = BTreeMap::new();
-    for d in days {
+    for d in days.iter().filter(|d| d.slices > 0) {
         let Ok(date) = d.local_date.parse::<NaiveDate>() else {
             continue;
         };
@@ -52,17 +50,6 @@ pub fn group_days(days: &[DayOverview]) -> Vec<WeekOverview> {
         w.unassigned_slices += d.unassigned_slices;
     }
     weeks.into_values().rev().collect()
-}
-
-/// Every week with activity, newest first, with its report status.
-pub fn week_overviews(store: &Store) -> Result<Vec<WeekOverview>> {
-    let mut weeks = group_days(&aj_core::overview::day_overviews(store, false)?);
-    for w in &mut weeks {
-        w.report_status = store
-            .report_meta(KIND_WEEKLY, &w.week.key(), None)?
-            .map(|m| m.status);
-    }
-    Ok(weeks)
 }
 
 #[cfg(test)]

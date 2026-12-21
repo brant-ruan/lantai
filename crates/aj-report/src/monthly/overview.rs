@@ -3,12 +3,10 @@
 
 use std::collections::BTreeMap;
 
-use aj_store::{ReportStatus, Store};
-use anyhow::Result;
+use aj_store::ReportStatus;
 
 use crate::period::Month;
-use crate::prompt_library::KIND_MONTHLY;
-use crate::weekly::{week_overviews, WeekOverview};
+use crate::weekly::WeekOverview;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MonthOverview {
@@ -56,17 +54,6 @@ pub fn group_weeks(weeks: &[WeekOverview]) -> Vec<MonthOverview> {
         m.unassigned_slices += w.unassigned_slices;
     }
     months.into_values().rev().collect()
-}
-
-/// Every month with activity, newest first, with its report status.
-pub fn month_overviews(store: &Store) -> Result<Vec<MonthOverview>> {
-    let mut months = group_weeks(&week_overviews(store)?);
-    for m in &mut months {
-        m.report_status = store
-            .report_meta(KIND_MONTHLY, &m.month.key(), None)?
-            .map(|meta| meta.status);
-    }
-    Ok(months)
 }
 
 #[cfg(test)]
