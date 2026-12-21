@@ -71,7 +71,7 @@
   pointer-events: none;
   border: 1px solid var(--human);
   background: color-mix(in srgb, var(--human) 12%, transparent);
-  border-radius: 3px;
+  border-radius: var(--r-3);
 }
 .human-bullet {
   flex-shrink: 0;
@@ -226,7 +226,7 @@ body.is-pointer-dragging .report-content * { pointer-events: none !important; }
   position: fixed;
   z-index: 70;
   height: 2px;
-  border-radius: 1px;
+  border-radius: var(--r-1);
   background: var(--human);
   pointer-events: none;
 }

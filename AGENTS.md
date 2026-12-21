@@ -392,11 +392,13 @@ What the code does not make obvious. The design behind each is in the spec.
   (`themeFamilies` throws otherwise), because "Auto" in settings switches between them with the
   system appearance (`appliedTheme`, pure; `useAppearance` stores the chosen theme and the
   follow-system flag separately). Shape and chrome are tokens too, so a theme can change them
-  without touching other styles: corner radii of 4 px and up are `var(--r-N)` / `var(--r-pill)`
+  without touching other styles: block corner radii are `var(--r-N)` / `var(--r-pill)`
   (never a literal), section labels read `--label-*`, report headings `--heading-font`, the
   selected sidebar row `--selected-mark`. Themes are solid colours only: no textures or
   patterns behind any surface. Classic 98 shares its bevel tokens across both modes.
-  Keep its control styles scoped in `styles/classic.css` and leave native window chrome alone.
+  The `data-corners` override follows all themes in `tokens.css`. Use radius tokens even for
+  small blocks so Square can flatten them. Keep circular indicators at 50%.
+  Keep Classic 98 control styles scoped in `styles/classic.css` and leave native window chrome alone.
 - **App icons:** candidates are in `app/src-tauri/app-icons/`; add a PNG and register it in
   `ICONS` in `app_icon.rs`.
 - **Search:** no index; plain `LIKE` scans (the spec says when to switch to FTS5).

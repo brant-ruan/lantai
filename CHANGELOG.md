@@ -16,6 +16,7 @@ stored data or exported IR is affected:
 
 ### Added
 
+- Choose square or rounded corners across themes in Settings → Appearance, or keep each theme’s default.
 - Classic 98 in Settings → Appearance brings the bevelled controls and navy selections
   of classic Windows applications to Lantai, with light and dark variants.
 

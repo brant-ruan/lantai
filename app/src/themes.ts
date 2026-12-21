@@ -222,5 +222,9 @@ export function appliedTheme(
   return (systemDark ? family.dark : family.light).id;
 }
 
+/** An explicit corner choice overrides the theme, including when the system switches modes. */
+export const CORNER_OPTIONS = ["theme", "square", "rounded"] as const;
+export type CornerStyle = (typeof CORNER_OPTIONS)[number];
+
 /** Spacing densities, in menu order; their names are in the locale files. */
 export const DENSITY_OPTIONS: DensityId[] = ["compact", "default", "comfortable"];

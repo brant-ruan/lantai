@@ -1,8 +1,11 @@
-// Settings > Appearance: choosing the colour theme. A mode switch (light, dark, or follow the
+// Settings > Appearance: choosing the colour theme and corner style. A mode switch (light, dark, or follow the
 // system) applies to every family; below it one tile per family shows a small preview of its
 // light and dark members, and choosing a tile picks the family.
 
-import { THEMES, THEME_FAMILIES, familyOf, type ThemeFamily, type ThemeMeta } from "../../themes";
+import {
+  CORNER_OPTIONS, THEMES, THEME_FAMILIES, familyOf,
+  type CornerStyle, type ThemeFamily, type ThemeMeta,
+} from "../../themes";
 import { useT } from "../../i18n";
 import type { ThemeId } from "../../types";
 
@@ -29,12 +32,16 @@ function ThemePreview({ theme, shown }: { theme: ThemeMeta; shown: boolean }) {
 }
 
 export function ThemePicker({
+  corners,
+  onChangeCorners,
   theme,
   appliedTheme,
   followSystem,
   onChangeTheme,
   onChangeFollowSystem,
 }: {
+  corners: CornerStyle;
+  onChangeCorners: (style: CornerStyle) => void;
   theme: ThemeId;
   appliedTheme: ThemeId;
   followSystem: boolean;
@@ -73,6 +80,22 @@ export function ThemePicker({
               onClick={() => chooseMode(choice)}
             >
               {t.themeModes[choice]}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="settings-row">
+        <div className="settings-row-title">{t.corners}</div>
+        <div className="pill-group" role="group" aria-label={t.corners}>
+          {CORNER_OPTIONS.map((style) => (
+            <button
+              key={style}
+              type="button"
+              className={`pill ${corners === style ? "active" : ""}`}
+              aria-pressed={corners === style}
+              onClick={() => onChangeCorners(style)}
+            >
+              {t.cornerStyles[style]}
             </button>
           ))}
         </div>

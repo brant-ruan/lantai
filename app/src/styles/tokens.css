@@ -973,11 +973,14 @@
   --classic-selection: #234d95;
 }
 
-/* Shape and chrome. Radii
-   scale with --radius-scale; pills have their own token so they can turn square. --label-weight
+/* Shape and chrome. Small details keep their size unless Square is selected.
+   Larger radii scale with --radius-scale. Pills have their own token. --label-weight
    and --label-tracking have no default: each section label keeps its own unless a theme sets
    them. */
 :root {
+  --r-1: 1px;
+  --r-2: 2px;
+  --r-3: 3px;
   --radius-scale: 1;
   --r-4: calc(4px * var(--radius-scale));
   --r-5: calc(5px * var(--radius-scale));
@@ -1032,6 +1035,20 @@
   --pill-active-shadow: var(--classic-inset);
   --shadow-pop: var(--classic-raised), 2px 2px var(--classic-edge);
   --shadow-modal: var(--classic-raised), 3px 3px var(--classic-edge);
+}
+
+/* Equal specificity to the theme rules above. Theme default needs no override. */
+:root[data-corners="square"] {
+  --r-1: 0px;
+  --r-2: 0px;
+  --r-3: 0px;
+  --radius-scale: 0;
+  --r-pill: 0px;
+}
+
+:root[data-corners="rounded"] {
+  --radius-scale: 1;
+  --r-pill: 999px;
 }
 
 :root,

@@ -140,7 +140,7 @@
   align-items: stretch;
   height: var(--ctl-h, 28px);
   border: 1px solid var(--border);
-  border-radius: var(--ctl-radius, 7px);
+  border-radius: var(--ctl-radius, var(--r-7));
   background: var(--surface);
   overflow: hidden;
 }

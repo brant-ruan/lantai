@@ -1,9 +1,9 @@
-// Theme and density preferences: persisted per viewer and applied to the document root. With
+// Theme, corner and density preferences: persisted per viewer and applied to the document root. With
 // "follow system" on, the chosen theme's family switches between its light and dark member as the
 // system appearance changes.
 
 import { useEffect, useState } from "react";
-import { appliedTheme, DEFAULT_THEME, THEMES } from "../themes";
+import { appliedTheme, CORNER_OPTIONS, DEFAULT_THEME, THEMES, type CornerStyle } from "../themes";
 import type { DensityId, ThemeId } from "../types";
 import { readChoice, storeItem } from "../storage";
 
@@ -16,6 +16,12 @@ function storedTheme(): ThemeId {
     THEMES.map((t) => t.id),
     DEFAULT_THEME,
   );
+}
+
+const CORNER_KEY = "aj-corners";
+
+export function storedCorners(): CornerStyle {
+  return readChoice(CORNER_KEY, CORNER_OPTIONS, "theme");
 }
 
 function storedFollowSystem(): boolean {
@@ -35,6 +41,7 @@ export function useAppearance() {
   const [theme, setTheme] = useState<ThemeId>(storedTheme);
   const [followSystem, setFollowSystem] = useState(storedFollowSystem);
   const [systemDark, setSystemDark] = useState(systemIsDark);
+  const [corners, setCorners] = useState(storedCorners);
   const [density, setDensity] = useState<DensityId>(() =>
     readChoice("aj-density", ["compact", "default", "comfortable"], "default"),
   );
@@ -60,6 +67,11 @@ export function useAppearance() {
   }, [followSystem]);
 
   useEffect(() => {
+    document.documentElement.dataset.corners = corners;
+    storeItem(CORNER_KEY, corners);
+  }, [corners]);
+
+  useEffect(() => {
     document.documentElement.dataset.density = density;
     storeItem("aj-density", density);
   }, [density]);
@@ -70,6 +82,8 @@ export function useAppearance() {
     followSystem,
     setFollowSystem,
     appliedTheme: applied,
+    corners,
+    setCorners,
     density,
     setDensity,
   };

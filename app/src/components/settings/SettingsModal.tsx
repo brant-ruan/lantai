@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { isImeKey } from "../../dom";
-import { DENSITY_OPTIONS } from "../../themes";
+import { DENSITY_OPTIONS, type CornerStyle } from "../../themes";
 import type {
   DensityId,
   Diagnostics,
@@ -53,6 +53,8 @@ interface SettingsModalProps {
   followSystem: boolean;
   onChangeTheme: (theme: ThemeId) => void;
   onChangeFollowSystem: (follow: boolean) => void;
+  corners: CornerStyle;
+  onChangeCorners: (corners: CornerStyle) => void;
   density: DensityId;
   onChangeDensity: (density: DensityId) => void;
   layoutSizes: { drawer: number };
@@ -225,6 +227,8 @@ export function SettingsModal({
   followSystem,
   onChangeTheme,
   onChangeFollowSystem,
+  corners,
+  onChangeCorners,
   density,
   onChangeDensity,
   layoutSizes,
@@ -351,6 +355,8 @@ export function SettingsModal({
             {tab === "appearance" && (
               <div className="settings-stack">
                 <ThemePicker
+                  corners={corners}
+                  onChangeCorners={onChangeCorners}
                   theme={theme}
                   appliedTheme={appliedTheme}
                   followSystem={followSystem}

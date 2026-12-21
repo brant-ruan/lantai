@@ -1191,6 +1191,8 @@ export const en = {
       system: { label: "System", title: "System" },
       about: { label: "About", title: "About" },
     },
+    corners: "Corners",
+    cornerStyles: { theme: "Theme default", square: "Square", rounded: "Rounded" },
     colorTheme: "Color theme",
     themeMode: "Light or dark",
     themeModes: { light: "Light", dark: "Dark", system: "Auto" },

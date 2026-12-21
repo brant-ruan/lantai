@@ -453,7 +453,7 @@
   min-width: 0;
   padding: 0;
   border: none;
-  border-radius: 2px;
+  border-radius: var(--r-2);
   background: var(--c-faint);
 }
 .year-print-cell.level-1 { background: color-mix(in srgb, var(--c-fg) 26%, var(--c-bg)); }
@@ -606,12 +606,12 @@
 }
 .year-month-bar i {
   display: block;
-  border-radius: 1px;
+  border-radius: var(--r-1);
 }
 /* Months before the data starts: an outline, not an empty month. */
 .year-month.before .year-month-bar {
   border-bottom: none;
-  border-radius: 2px;
+  border-radius: var(--r-2);
   box-shadow: inset 0 0 0 1px var(--c-faint);
 }
 .year-month-label {
@@ -647,7 +647,7 @@
 .year-legend li > span {
   width: 9px;
   height: 9px;
-  border-radius: 2px;
+  border-radius: var(--r-2);
 }
 .year-legend li > span.year-month-missing {
   width: 6px;
@@ -725,7 +725,7 @@
   display: block;
   width: 16px;
   min-height: 2px;
-  border-radius: 2px;
+  border-radius: var(--r-2);
   background: color-mix(in srgb, var(--c-fg) 82%, var(--c-bg));
 }
 
@@ -756,7 +756,7 @@
 }
 .year-agent-row i {
   height: clamp(28px, 5vh, 44px);
-  border-radius: 2px;
+  border-radius: var(--r-2);
 }
 .year-agent-row b {
   font-family: var(--heading-font);
@@ -814,7 +814,7 @@
 }
 .year-ways-bar i {
   width: 100%;
-  border-radius: 2px 2px 0 0;
+  border-radius: var(--r-2) var(--r-2) 0 0;
   background: color-mix(in srgb, var(--c-fg) 82%, var(--c-bg));
 }
 .year-ways-name {
@@ -862,7 +862,7 @@
 }
 .year-project-months span {
   height: 8px;
-  border-radius: 1px;
+  border-radius: var(--r-1);
   box-shadow: inset 0 0 0 1px var(--c-rule);
 }
 .year-project-months span.on {
@@ -1135,7 +1135,7 @@ button.year-when:hover {
 }
 .year-portrait-bars i {
   width: 100%;
-  border-radius: 2px 2px 0 0;
+  border-radius: var(--r-2) var(--r-2) 0 0;
   background: var(--c-accent);
 }
 .year-portrait-bars i.off {

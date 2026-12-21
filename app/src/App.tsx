@@ -963,6 +963,8 @@ export function App() {
           followSystem={appearance.followSystem}
           onChangeTheme={appearance.setTheme}
           onChangeFollowSystem={appearance.setFollowSystem}
+          corners={appearance.corners}
+          onChangeCorners={appearance.setCorners}
           density={appearance.density}
           onChangeDensity={appearance.setDensity}
           layoutSizes={{ drawer: drawerSize.value }}

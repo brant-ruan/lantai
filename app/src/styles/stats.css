@@ -133,7 +133,7 @@
 .stats-swatch {
   width: 9px;
   height: 9px;
-  border-radius: 2px;
+  border-radius: var(--r-2);
   flex-shrink: 0;
 }
 .stats-swatch.round { border-radius: 50%; }
@@ -166,6 +166,8 @@
   font-size: 10px;
   font-variant-numeric: tabular-nums;
 }
+/* The trend chart draws its bars as SVG rectangles. */
+:root[data-corners="square"] .stats-chart-wrap rect[rx] { rx: 0; }
 .stats-slot-hover {
   fill: var(--surface-alt);
 }
@@ -378,7 +380,7 @@
 .stats-night-swatch {
   width: 12px;
   height: 9px;
-  border-radius: 2px;
+  border-radius: var(--r-2);
   background: var(--surface-alt);
   border: 1px dashed var(--border);
 }
@@ -429,7 +431,7 @@
 }
 .stats-hour-bar {
   width: 74%;
-  border-radius: 3px 3px 0 0;
+  border-radius: var(--r-3) var(--r-3) 0 0;
   background: var(--cal-3);
   transition: filter 0.1s ease;
 }
@@ -517,11 +519,11 @@
   width: 74%;
   display: flex;
   flex-direction: column-reverse;
-  border-radius: 3px 3px 0 0;
+  border-radius: var(--r-3) var(--r-3) 0 0;
   overflow: hidden;
 }
 .stats-token-col.hovered .stats-token-stack { filter: brightness(1.06); }
-.stats-token-col.hovered .stats-token-slot { background: var(--surface-alt); border-radius: 3px; }
+.stats-token-col.hovered .stats-token-slot { background: var(--surface-alt); border-radius: var(--r-3); }
 /* The model list scrolls inside whatever height the trend chart beside it takes. */
 .stats-token-models { min-width: 0; display: flex; flex-direction: column; }
 .stats-token-model-frame { position: relative; flex: 1 1 auto; min-height: 120px; }
@@ -582,7 +584,7 @@
 }
 .lt-timeline.dense { --lt-gap: 1px; }
 .lt-timeline.dense .lt-track-days .lt-cell,
-.lt-timeline.dense .lt-digest-bar { border-radius: 1px; }
+.lt-timeline.dense .lt-digest-bar { border-radius: var(--r-1); }
 .lt-timeline.crowded .lt-track-weeks .lt-cell-text { display: none; }
 .lt-row-label {
   font-size: 11px;
@@ -603,7 +605,7 @@
   height: 100%;
   padding: 0 4px;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--r-3);
   cursor: pointer;
   overflow: visible;
   text-align: left;
@@ -644,7 +646,7 @@
   min-width: 0;
   padding: 0;
   border: 0;
-  border-radius: 2px 2px 0 0;
+  border-radius: var(--r-2) var(--r-2) 0 0;
   overflow: hidden;
   background: none;
   cursor: pointer;
@@ -663,7 +665,7 @@
   display: inline-block;
   width: 10px;
   height: 10px;
-  border-radius: 2px;
+  border-radius: var(--r-2);
   position: relative;
 }
 .lt-swatch-stale { background: var(--err); border-radius: 50%; width: 7px; height: 7px; }

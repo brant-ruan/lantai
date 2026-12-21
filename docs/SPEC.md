@@ -686,7 +686,7 @@ current view or let an action apply to a different report from the one on screen
   Changing only the ignored-session filter refreshes activity statistics. Report
   and digest coverage always use included inputs, refresh on range or data changes
   and can stop between dates when superseded.
-- **Settings:** Appearance (themes, density, app icon), Prompts, Projects and
+- **Settings:** Appearance (themes, corners, density, app icon), Prompts, Projects and
   Rules, Models, Agents (folders, detection, compatibility, on/off), Language, System (day
   boundary, background pre-digest per agent, backup, updates, command line tool, local data and
   parse health), About.
@@ -708,6 +708,10 @@ current view or let an action apply to a different report from the one on screen
   is named for: xuan paper and indigo ink by day, ink black and celadon by night, a cinnabar seal
   on the selected row and date, a calendar shaded like ink washes, and serif report headings
   and section labels.
+- **Corners:** Settings → Appearance offers Theme default, Square and Rounded. The default
+  preserves each theme's radii. The other choices override corners on panels, controls, menus
+  and other blocks across themes without changing spacing, circular indicators or native window
+  chrome. The choice applies immediately and persists locally across restarts and theme changes.
 
 ### Running
 

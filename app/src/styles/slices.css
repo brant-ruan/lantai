@@ -115,7 +115,7 @@ body.marquee-dragging .slice-hover-action { visibility: hidden; }
   z-index: 5;
   pointer-events: none;
   border: 1px solid var(--accent);
-  border-radius: 2px;
+  border-radius: var(--r-2);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 body.marquee-dragging { user-select: none; -webkit-user-select: none; }

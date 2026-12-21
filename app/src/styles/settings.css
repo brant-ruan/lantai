@@ -507,7 +507,7 @@
   position: relative;
   flex: 1;
   margin: 4px 4px 0 0;
-  border-radius: 2px 2px 0 0;
+  border-radius: var(--r-2) var(--r-2) 0 0;
   background: var(--p-surface);
 }
 .theme-preview-main::before,
@@ -520,7 +520,7 @@
   top: 4px;
   width: 9px;
   height: 3px;
-  border-radius: 1px;
+  border-radius: var(--r-1);
   background: var(--p-accent);
 }
 .theme-preview-main::after {

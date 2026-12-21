@@ -129,7 +129,7 @@
 .search-snippet mark {
   background: var(--accent-soft);
   color: var(--text);
-  border-radius: 3px;
+  border-radius: var(--r-3);
   padding: 0 1px;
 }
 .search-cited { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11px; }

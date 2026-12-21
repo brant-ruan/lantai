@@ -1139,6 +1139,8 @@ export const zhHans = {
       system: { label: "系统", title: "系统" },
       about: { label: "关于", title: "关于" },
     },
+    corners: "边角样式",
+    cornerStyles: { theme: "跟随主题", square: "方角", rounded: "圆角" },
     colorTheme: "配色主题",
     themeMode: "浅色或深色",
     themeModes: { light: "浅色", dark: "深色", system: "跟随系统" },
