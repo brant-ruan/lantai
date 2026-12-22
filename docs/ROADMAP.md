@@ -59,6 +59,13 @@ including the remaining costs and the limits of the measurements.
 
 ## Next
 
+### High priority — AI chat conversations
+
+- [ ] Bring [ChatGPT, Claude and Gemini conversations](CHAT-SOURCES.md) into the evening
+  review alongside coding sessions. First verify all three official export formats, then
+  pilot ChatGPT import with local review before any model use, repeatable imports and
+  stable citations. Evaluate browser capture for same-day updates.
+
 ### Human journal, phase 3: notes as report material
 
 The rule: **notes on a period become material for the report one level up.** Annotations and day
