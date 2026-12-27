@@ -56,12 +56,6 @@ impl Week {
         (0..7).map(|i| self.monday + Duration::days(i)).collect()
     }
 
-    /// The calendar month this week belongs to: the month containing its Thursday
-    /// (the month with at least four days of the week).
-    pub fn month(&self) -> Month {
-        Month::containing(self.monday + Duration::days(3))
-    }
-
     /// The canonical report title: `# 2026-W47 · 11-16 ~ 11-22`.
     pub fn title(&self) -> String {
         format!(
@@ -73,8 +67,7 @@ impl Week {
     }
 }
 
-/// A calendar month, keyed like `2026-11`. Its weeks are the ISO weeks whose
-/// Thursday falls in this month (the weeks with at least four days in it).
+/// A calendar month, keyed like `2026-11`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Month {
     year: i32,
@@ -138,18 +131,15 @@ impl Month {
             - Duration::days(1)
     }
 
-    /// The ISO weeks belonging to this month (Monday-first chronological order).
+    /// Every ISO week touching the month, including partial weeks.
     pub fn weeks(&self) -> Vec<Week> {
-        let mut out = Vec::new();
-        let mut d = self.first_day();
-        let end = self.last_day();
-        while d <= end {
-            if d.weekday() == Weekday::Thu {
-                out.push(Week::containing(d));
-            }
-            d += Duration::days(1);
-        }
-        out
+        let mut weeks: Vec<_> = self.dates().into_iter().map(Week::containing).collect();
+        weeks.dedup();
+        weeks
+    }
+
+    pub fn contains_week(&self, week: Week) -> bool {
+        week.monday() >= self.first_day() && week.sunday() <= self.last_day()
     }
 
     /// The quarter this month belongs to.
@@ -160,17 +150,19 @@ impl Month {
         }
     }
 
-    /// The dates of its weeks, Monday of the first week to Sunday of the last: the days a
-    /// monthly report covers.
     pub fn dates(&self) -> Vec<NaiveDate> {
-        self.weeks().iter().flat_map(Week::dates).collect()
+        let last = self.last_day();
+        self.first_day()
+            .iter_days()
+            .take_while(|d| *d <= last)
+            .collect()
     }
 
-    /// The canonical report title: `# 2026-11 · W45 ~ W48`.
+    /// The canonical report title: `# 2026-11 · W44 ~ W49`.
     pub fn title(&self) -> String {
         let weeks = self.weeks();
-        let first = weeks.first().expect("a month has at least four Thursdays");
-        let last = weeks.last().expect("a month has at least four Thursdays");
+        let first = weeks.first().expect("a month spans at least four weeks");
+        let last = weeks.last().expect("a month spans at least four weeks");
         format!(
             "# {} \u{00b7} W{:02} ~ W{:02}",
             self.key(),
@@ -180,8 +172,7 @@ impl Month {
     }
 }
 
-/// A calendar quarter, keyed like `2026-Q4`: three months by their key. Its weeks are its
-/// months' weeks, so a week across a quarter boundary belongs where [`Week::month`] puts it.
+/// A calendar quarter, keyed like `2026-Q4`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Quarter {
     year: i32,
@@ -189,10 +180,8 @@ pub struct Quarter {
 }
 
 impl Quarter {
-    /// The quarter a date's report month falls in (the month of its week, as for monthly
-    /// reports).
     pub fn containing(date: NaiveDate) -> Self {
-        Week::containing(date).month().quarter()
+        Month::containing(date).quarter()
     }
 
     /// Parse `2026-Q4` (also `2026-q4` and `2026Q4`).
@@ -233,7 +222,7 @@ impl Quarter {
         self.months()[2].last_day()
     }
 
-    /// The dates of its months' weeks: the days a quarterly report covers.
+    /// The dates covered by the three calendar months.
     pub fn dates(&self) -> Vec<NaiveDate> {
         self.months().iter().flat_map(Month::dates).collect()
     }
@@ -245,8 +234,7 @@ impl Quarter {
     }
 }
 
-/// A calendar year, keyed like `2026`: its twelve months by their key (a month's weeks
-/// follow [`Week::month`], as everywhere else).
+/// A calendar year, keyed like `2026`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Year {
     year: i32,
@@ -316,7 +304,7 @@ mod tests {
     }
 
     #[test]
-    fn months_parse_span_thursday_owned_weeks_and_format_title() {
+    fn months_parse_span_intersecting_weeks_and_format_title() {
         let m = Month::parse("2026-11").unwrap();
         assert_eq!(m.key(), "2026-11");
         assert_eq!(m.first_day().to_string(), "2026-11-01");
@@ -331,20 +319,15 @@ mod tests {
             "2024-02-29"
         );
 
-        // 2026-11 Thursdays: Nov 5 (W45), Nov 12 (W46), Nov 19 (W47), Nov 26 (W48).
-        // 2026-W44 runs Oct 26 .. Nov 1 (Thu Oct 29 -> October).
-        // 2026-W49 runs Nov 30 .. Dec 6 (Thu Dec 3 -> December).
         let week_keys: Vec<String> = m.weeks().iter().map(|w| w.key()).collect();
-        assert_eq!(week_keys, ["2026-W45", "2026-W46", "2026-W47", "2026-W48"]);
-        assert_eq!(m.title(), "# 2026-11 \u{00b7} W45 ~ W48");
+        assert_eq!(
+            week_keys,
+            ["2026-W44", "2026-W45", "2026-W46", "2026-W47", "2026-W48", "2026-W49"]
+        );
+        assert_eq!(m.title(), "# 2026-11 \u{00b7} W44 ~ W49");
 
-        assert_eq!(Week::parse("2026-W44").unwrap().month().key(), "2026-10");
-        assert_eq!(Week::parse("2026-W45").unwrap().month(), m);
-        assert_eq!(Week::parse("2026-W49").unwrap().month().key(), "2026-12");
-
-        // 2027-W53 starts 2026-12-28 (Thu 2026-12-31) -> 2026-12! Wait: 2026-12-31 is Thursday, so 2026-W53 belongs to 2026-12.
-        assert_eq!(Week::parse("2026-W53").unwrap().month().key(), "2026-12");
-
+        assert_eq!(m.dates().len(), 30);
+        assert_eq!(Month::parse("2024-02").unwrap().dates().len(), 29);
         assert!(Month::parse("2026-13").is_err());
         assert!(Month::parse("2026-00").is_err());
         assert!(Month::parse("2026-W47").is_err());
@@ -364,15 +347,13 @@ mod tests {
         assert_eq!(Month::parse("2026-03").unwrap().quarter().key(), "2026-Q1");
         assert_eq!(Month::parse("2026-04").unwrap().quarter().key(), "2026-Q2");
 
-        // Dates follow the months' weeks: 2026-Q4 starts with W40 (Mon 2026-09-28, Thursday
-        // 2026-10-01) and ends with W53 (Thursday 2026-12-31, Sunday 2027-01-03).
         let dates = q.dates();
-        assert_eq!(dates.first().unwrap().to_string(), "2026-09-28");
-        assert_eq!(dates.last().unwrap().to_string(), "2027-01-03");
-        assert_eq!(Quarter::containing("2026-09-28".parse().unwrap()), q);
-        assert_eq!(Quarter::containing("2027-01-03".parse().unwrap()), q);
+        assert_eq!(dates.first().unwrap().to_string(), "2026-10-01");
+        assert_eq!(dates.last().unwrap().to_string(), "2026-12-31");
+        assert_eq!(Quarter::containing("2026-10-01".parse().unwrap()), q);
+        assert_eq!(Quarter::containing("2026-12-31".parse().unwrap()), q);
         assert_eq!(
-            Quarter::containing("2027-01-04".parse().unwrap()).key(),
+            Quarter::containing("2027-01-01".parse().unwrap()).key(),
             "2027-Q1"
         );
 

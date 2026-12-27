@@ -424,7 +424,7 @@ pub fn week_workbench(
     build_workbench(&state, &store, week.key(), slices, KIND_WEEKLY)
 }
 
-/// The sessions of a calendar month (`2026-11`, spanning its ISO weeks), with the monthly prompts.
+/// The sessions of a calendar month (`2026-11`), with the monthly prompts.
 #[tauri::command(async)]
 pub fn month_workbench(
     state: tauri::State<'_, AppState>,
@@ -439,7 +439,7 @@ pub fn month_workbench(
     build_workbench(&state, &store, month.key(), slices, KIND_MONTHLY)
 }
 
-/// The sessions of a quarter (`2026-Q4`, spanning its months' weeks), with the quarterly
+/// The sessions of a quarter (`2026-Q4`), with the quarterly
 /// prompts.
 #[tauri::command(async)]
 pub fn quarter_workbench(

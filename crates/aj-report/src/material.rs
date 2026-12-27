@@ -512,6 +512,11 @@ where
     {
         let _ = writeln!(p, "User note: {}", note.trim());
     }
+    render_slice_digest(p, m, max_points);
+}
+
+/// Partial weeks use only the dated digest. A session title can repeat another month's prompt.
+pub(crate) fn render_slice_digest(p: &mut String, m: &Material, max_points: Option<usize>) {
     match m.digest.as_ref() {
         Some(StoredDigest::Summary(d)) => render_digest(p, m.slice.id, d, max_points),
         Some(StoredDigest::Raw { text }) => {

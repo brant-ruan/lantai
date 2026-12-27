@@ -1,14 +1,12 @@
-//! Monthly reports: written from the weekly reports of the month's weeks (the weeks whose
-//! Thursday falls in it), one request per project (docs/SPEC.md, "Weekly, monthly and
-//! quarterly reports"). The pipeline is shared with quarterly reports in [`crate::layered`].
+//! Monthly reports use weekly sections for complete weeks and day digests at month boundaries.
 
 mod overview;
 
-pub use overview::{group_weeks, MonthOverview};
+pub use overview::{group_months_from_days, MonthOverview};
 
 use aj_store::Store;
 use anyhow::Result;
-use chrono::TimeZone;
+use chrono::{NaiveDate, TimeZone};
 
 use crate::engine::Engine;
 use crate::layered::{self, Layer, LayeredEstimate, LayeredResult};
@@ -26,20 +24,74 @@ pub type MonthlyEstimate = LayeredEstimate;
 /// A monthly generation: its parts are weeks.
 pub type MonthlyResult = LayeredResult;
 
-fn layer(month: Month) -> Layer<Week> {
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct MonthWeek {
+    week: Week,
+    month: Month,
+}
+
+impl layered::Part for MonthWeek {
+    fn key(&self) -> String {
+        self.week.key()
+    }
+    fn title(&self) -> String {
+        self.week.title()
+    }
+    fn dates(&self) -> Vec<NaiveDate> {
+        self.week
+            .dates()
+            .into_iter()
+            .filter(|d| Month::containing(*d) == self.month)
+            .collect()
+    }
+    fn first_day(&self) -> NaiveDate {
+        self.week.monday().max(self.month.first_day())
+    }
+    fn heading(&self) -> String {
+        format!(
+            "{} ({} ~ {})",
+            self.key(),
+            self.first_day().format("%m-%d"),
+            self.week
+                .sunday()
+                .min(self.month.last_day())
+                .format("%m-%d")
+        )
+    }
+    fn uses_slices(&self) -> bool {
+        !self.month.contains_week(self.week)
+    }
+}
+
+fn layer(month: Month) -> Layer<MonthWeek> {
     Layer {
         kind: KIND_MONTHLY,
         part_kind: KIND_WEEKLY,
         key: month.key(),
         title: month.title(),
-        parts: month.weeks(),
+        parts: month
+            .weeks()
+            .into_iter()
+            .map(|week| MonthWeek { week, month })
+            .collect(),
         missing: |weeks| Warning::WeeksWithoutReport { weeks },
     }
 }
 
-/// Whether the current monthly report is out of date. Cheap: reads only weekly reports.
-pub fn staleness(store: &Store, month: Month, project: Option<&str>) -> Result<Option<Staleness>> {
-    layered::staleness(store, &layer(month), project)
+/// Only partial weeks need slice reads when checking freshness.
+pub(crate) fn staleness<Tz: TimeZone>(
+    store: &Store,
+    tz: &Tz,
+    month: Month,
+    ctx: &MaterialContext,
+) -> Result<Option<Staleness>>
+where
+    Tz::Offset: std::fmt::Display,
+{
+    let layer = layer(month);
+    let mut sections = layered::sections(store, &layer, None)?;
+    layered::partial::collect(store, tz, &layer, None, ctx, &mut sections)?;
+    report_io::staleness_for_inputs(store, KIND_MONTHLY, &month.key(), None, &sections.current)
 }
 
 /// Preview the month's weekly report coverage, slice counts and whether the current

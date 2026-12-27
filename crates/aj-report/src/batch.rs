@@ -119,8 +119,8 @@ fn has_active_slices(store: &Store, date: &str) -> Result<bool> {
     Ok(false)
 }
 
-/// Plan distinct periods in input order. A monthly (quarterly) report's availability is
-/// determined by usable weekly (monthly) sections, and its staleness is measured against them.
+/// Plan distinct periods in input order from the same sources used by generation,
+/// including partial weeks that have no weekly report.
 pub fn plan_batch<Tz: TimeZone>(
     store: &Store,
     tz: &Tz,
@@ -207,7 +207,7 @@ impl Planner<'_> {
                 None => ReportStatus::None,
             };
 
-            // A report written from the level below: usable when some part has a report.
+            // A partial week with included slices also counts as a usable part.
             let layered = |e: LayeredEstimate| {
                 (
                     e.parts_reported > 0,

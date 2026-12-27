@@ -1,9 +1,8 @@
 // Time ranges of the project page, counted in the unit of the roll-up granularity: days for
-// daily, ISO weeks for weekly, months (of weeks, as monthly reports group them) for monthly,
-// quarters (of those months) for quarterly.
+// daily, ISO weeks for weekly, calendar months and quarters for longer ranges.
 // Pure: turns a range into the dates and key the project workbench and roll-up are loaded with.
 
-import { isoWeekKey, mondayOf, shiftDate, shiftMonth, weekMonth } from "../../dates";
+import { mondayOf, shiftDate, shiftMonth } from "../../dates";
 import type { ProjectRangeKey, RollupGranularity } from "../../types";
 
 export const RANGE_OPTIONS: Record<RollupGranularity, readonly ProjectRangeKey[]> = {
@@ -28,14 +27,6 @@ export function rangeSpan(range: ProjectRangeKey): { count: number; unit: RangeU
   return m ? { count: Number(m[1]), unit: m[2] as RangeUnit } : null;
 }
 
-/** The Monday of the first week whose Thursday falls in `ym`. */
-function firstMondayOfMonth(ym: string): string {
-  const [y, m] = ym.split("-").map(Number);
-  const first = `${ym}-01`;
-  const toThursday = (4 - new Date(y, m - 1, 1).getDay() + 7) % 7;
-  return shiftDate(first, toThursday - 3);
-}
-
 /** First local date inside `range` ending with the period containing `today`. */
 export function rangeStart(today: string, range: ProjectRangeKey): string | null {
   const span = rangeSpan(range);
@@ -47,15 +38,13 @@ export function rangeStart(today: string, range: ProjectRangeKey): string | null
     case "w":
       return shiftDate(mondayOf(today), -7 * back);
     case "m": {
-      const month = weekMonth(isoWeekKey(today));
-      return month ? firstMondayOfMonth(shiftMonth(month, -back)) : null;
+      return `${shiftMonth(today.slice(0, 7), -back)}-01`;
     }
     case "q": {
-      const month = weekMonth(isoWeekKey(today));
-      if (!month) return null;
+      const month = today.slice(0, 7);
       // The first month of the current quarter, then whole quarters back.
       const intoQuarter = (Number(month.slice(5)) - 1) % 3;
-      return firstMondayOfMonth(shiftMonth(month, -intoQuarter - 3 * back));
+      return `${shiftMonth(month, -intoQuarter - 3 * back)}-01`;
     }
   }
 }

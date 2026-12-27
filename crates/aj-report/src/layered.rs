@@ -1,13 +1,7 @@
-//! Reports written from the reports one level down: a monthly report from its weeks' weekly
-//! reports, a quarterly report from its months' monthly reports (docs/SPEC.md, "Weekly, monthly
-//! and quarterly reports").
-//!
-//! Such a report reads only the level below: each part's current report, split into project
-//! sections with the program's stats line removed. The period's slices count only for its own
-//! stats lines and for telling which active parts have no report yet. One request per project
-//! merges the parts into threads; versions, manifests, anchor checks and Update work as for
-//! every report kind (`report_io`). `monthly` and `quarterly` only say which parts make a period;
-//! the year in review (`yearly`) reads its months' sections through [`sections`] too.
+//! Shared report generation from lower-level project sections. Partial weeks use
+//! in-month slice digests instead, with the same versioning and anchor verification.
+
+pub(crate) mod partial;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
@@ -22,7 +16,7 @@ use crate::digest;
 use crate::engine::Engine;
 use crate::manifest::{self, project_key, CurrentInputs, ProjectEntry};
 use crate::material::{self, Material, MaterialContext, ProjectMaterial, UNASSIGNED};
-use crate::period::{Month, Week};
+use crate::period::Month;
 use crate::progress::Progress;
 use crate::prompt_library::{self, PromptVars};
 use crate::report_io::{self, Base, ReportMode, ReportOptions, Staleness};
@@ -41,28 +35,8 @@ pub trait Part: Copy + Ord + Send + Sync {
     fn first_day(&self) -> NaiveDate;
     /// What opens its block in the material.
     fn heading(&self) -> String;
-}
-
-impl Part for Week {
-    fn key(&self) -> String {
-        Week::key(self)
-    }
-    fn title(&self) -> String {
-        Week::title(self)
-    }
-    fn dates(&self) -> Vec<NaiveDate> {
-        Week::dates(self)
-    }
-    fn first_day(&self) -> NaiveDate {
-        self.monday()
-    }
-    fn heading(&self) -> String {
-        format!(
-            "{} ({} ~ {})",
-            self.key(),
-            self.monday().format("%m-%d"),
-            self.sunday().format("%m-%d")
-        )
+    fn uses_slices(&self) -> bool {
+        false
     }
 }
 
@@ -102,7 +76,7 @@ pub(crate) struct Layer<P> {
 pub struct LayeredEstimate {
     pub slices_used: usize,
     pub slices_ignored: usize,
-    /// Parts that already have a report with usable sections.
+    /// Parts with usable sections or partial-week material.
     pub parts_reported: usize,
     /// Active parts that still have no report (in the requested scope).
     pub unreported_parts: Vec<String>,
@@ -136,16 +110,17 @@ pub(crate) struct ProjectParts<P> {
 }
 
 /// The parts' report sections by project, and the inputs the report is built from. Reads only
-/// the parts' reports: the period's slices do not enter its inputs.
+/// complete parts here. Partial inputs are appended separately.
 pub(crate) struct Sections<P> {
     pub by_project: BTreeMap<String, ProjectParts<P>>,
     pub current: CurrentInputs,
-    /// Parts with at least one usable section.
+    /// Parts with at least one usable section or included partial-week slice.
     pub reported: BTreeSet<P>,
     pub estimated_chars: usize,
 }
 
 struct Collected<P> {
+    partial: partial::Partial<P>,
     materials: Vec<Material>,
     ignored: usize,
     sections: Sections<P>,
@@ -183,7 +158,7 @@ pub(crate) fn sections<P: Part>(
     let mut by_project: BTreeMap<String, ProjectParts<P>> = BTreeMap::new();
     let mut reported = BTreeSet::new();
     let mut estimated_chars = 0usize;
-    for &part in &layer.parts {
+    for &part in layer.parts.iter().filter(|p| !p.uses_slices()) {
         let Some(version) = store.current_report_version(layer.part_kind, &part.key(), None)?
         else {
             continue;
@@ -254,11 +229,12 @@ fn collect<P: Part, Tz: TimeZone>(
 where
     Tz::Offset: std::fmt::Display,
 {
-    let sections = sections(store, layer, project)?;
+    let mut sections = sections(store, layer, project)?;
+    let partial = partial::collect(store, tz, layer, project, ctx, &mut sections)?;
     let mut materials = Vec::new();
-    let mut ignored = 0usize;
+    let mut ignored = partial.ignored;
     let mut unreported = Vec::new();
-    for &part in &layer.parts {
+    for &part in layer.parts.iter().filter(|p| !p.uses_slices()) {
         let mut active = false;
         for date in part.dates() {
             let day = material::collect(store, tz, &date.to_string(), project, ctx)?;
@@ -271,6 +247,7 @@ where
         }
     }
     Ok(Collected {
+        partial,
         materials,
         ignored,
         sections,
@@ -302,7 +279,7 @@ where
 {
     let c = collect(store, tz, layer, project, ctx)?;
     Ok(LayeredEstimate {
-        slices_used: c.materials.len(),
+        slices_used: c.materials.len() + c.partial.len(),
         slices_ignored: c.ignored,
         parts_reported: c.sections.reported.len(),
         unreported_parts: c.unreported,
@@ -411,14 +388,14 @@ where
         now: opts.now,
         language: lang,
     };
-    let collected = collect(store, tz, layer, opts.project.as_deref(), &ctx)?;
-    result.slices_used = collected.materials.len();
+    let mut collected = collect(store, tz, layer, opts.project.as_deref(), &ctx)?;
+    result.slices_used = collected.materials.len() + collected.partial.len();
     result.slices_ignored = collected.ignored;
     result.parts_used = collected.sections.reported.len();
     result.unreported_parts = collected.unreported;
 
     let part_kind = layer.part_kind;
-    if collected.sections.by_project.is_empty() {
+    if collected.sections.current.is_empty() {
         if !result.unreported_parts.is_empty() {
             bail!(
                 "{period} has no {part_kind} reports yet (active periods without one: {}); generate the {part_kind} reports first",
@@ -445,8 +422,6 @@ where
     let prompt_hash = digest::hash_parts(&[&instructions]);
     let instructions = prompt_library::with_language(&instructions, lang);
     let report_pid = report_io::report_project_id(store, opts.project.as_deref())?;
-    let by_project = collected.sections.by_project;
-    let current = collected.sections.current;
 
     // ---- Decide what to write ------------------------------------------------
     let base: Option<Base> = match opts.mode {
@@ -459,12 +434,42 @@ where
         }
         _ => None,
     };
-    let Some((write_keys, removed_keys)) =
-        report_io::plan_writes(base.as_ref(), &current, &prompt_hash, lang)
-    else {
+    let Some((write_keys, removed_keys)) = report_io::plan_writes(
+        base.as_ref(),
+        &collected.sections.current,
+        &prompt_hash,
+        lang,
+    ) else {
         bail!("the report for {period} is already up to date");
     };
 
+    let mut stage = crate::stage1::Stage1Stats::default();
+    for (part, mut items) in collected.partial.parts {
+        items.retain(|m| write_keys.contains(&project_key(m.project_id)));
+        if items.is_empty() {
+            continue;
+        }
+        crate::stage1::run(
+            store,
+            engine,
+            &engine_name,
+            &mut items,
+            &crate::stage1::Stage1Options {
+                concurrency: opts.concurrency,
+                dry_run: opts.dry_run,
+                budgets: &opts.budgets,
+                cancel: opts.cancel.as_ref(),
+            },
+            &mut stage,
+            progress,
+        )?;
+        partial::append(part, &items, &mut collected.sections)?;
+        collected.materials.extend(items);
+    }
+    result.warnings.append(&mut stage.warnings);
+    let uncached = stage.uncached.into_iter().map(|id| -id).collect();
+    let by_project = collected.sections.by_project;
+    let current = collected.sections.current;
     let mut materials_by_project: BTreeMap<String, Vec<&Material>> = BTreeMap::new();
     for m in &collected.materials {
         materials_by_project
@@ -609,7 +614,7 @@ where
         &write_keys,
         &result.markdown,
         &engine_name,
-        &BTreeSet::new(),
+        &uncached,
     );
     if is_cancelled(opts.cancel.as_ref()) {
         bail!("report generation was cancelled");

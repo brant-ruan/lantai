@@ -86,7 +86,7 @@ pub(crate) enum ReportKind {
         #[arg(long)]
         out: Option<PathBuf>,
     },
-    /// Generate a monthly report: one request per project merges its weekly reports
+    /// Generate a monthly report: merge complete weekly reports and partial-week digests
     Monthly {
         /// Month as 2026-11; defaults to the month of --date
         #[arg(long)]
@@ -323,7 +323,7 @@ pub(crate) fn cmd_report(app: &mut App, kind: ReportKind) -> Result<()> {
             })?;
             let layered = Layered {
                 kind: KIND_MONTHLY,
-                part_kind: "weekly",
+                part_kind: "week(s) covered",
                 period: opts.period.key(),
                 language: opts.language.tag,
                 dry_run: opts.dry_run,
@@ -360,7 +360,7 @@ pub(crate) fn cmd_report(app: &mut App, kind: ReportKind) -> Result<()> {
                 })?;
             let layered = Layered {
                 kind: KIND_QUARTERLY,
-                part_kind: "monthly",
+                part_kind: "monthly report(s)",
                 period: opts.period.key(),
                 language: opts.language.tag,
                 dry_run: opts.dry_run,
@@ -554,7 +554,7 @@ fn print_layered(
     if l.dry_run {
         println!("{}", r.markdown);
         eprintln!(
-            "\n[preview] {} {} report(s) ({} slices, {} ignored); {} chars of requests. No model was called.",
+            "\n[preview] {} {} ({} slices, {} ignored); {} chars of requests. No model was called.",
             r.parts_used, l.part_kind, r.slices_used, r.slices_ignored, r.stage2_prompt_chars
         );
         return Ok(());
@@ -562,7 +562,7 @@ fn print_layered(
     let shown = display_text(&app.store, l.kind, &l.period, &r.markdown, l.language)?;
     println!("{shown}");
     eprintln!(
-        "\n{} {} report(s) ({} slices, {} ignored); {} chars of requests; {} anchors, {} invalid ones removed; {:.0}s",
+        "\n{} {} ({} slices, {} ignored); {} chars of requests; {} anchors, {} invalid ones removed; {:.0}s",
         r.parts_used,
         l.part_kind,
         r.slices_used,

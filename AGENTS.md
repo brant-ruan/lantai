@@ -188,8 +188,8 @@ What the code does not make obvious. The design behind each is in the spec.
   undo are designed in `docs/SPEC.md`, "Human journal". Human content is not sent to models, not
   counted in statistics and not exported yet. What the code adds:
   - `cmd_sidebar.rs` calls `aj_report::sidebar::load` for all four lists together or one
-    list after a note edit. Group active periods before joining saved reports and nonblank
-    note trees. Ignore days with zero included slices when grouping, even if visible.
+    list after a note edit. Group weeks and months independently from included days before
+    joining saved reports and nonblank note trees. Ignore days with zero included slices when grouping, even if visible.
     Never feed sidebar rows into the next period's activity counts. The report state supplies
     the canonical heading for display and copy before a version exists.
   - Dragging (`hooks/useNoteDrag.ts`) measures row positions and a 30 px indent step, matching
@@ -315,8 +315,10 @@ What the code does not make obvious. The design behind each is in the spec.
   adds one frame of lag in WebKit. Use `trackDrag` for selection and resize so
   release and blur flush pending work while unmount and list changes cancel it.
 - **Sidebar report batches:** `useReportBatch` owns each view's selection and queue, and
-  `aj_report::batch` plans from the same inputs as single reports. Monthly (quarterly) generation
-  requires usable weekly (monthly) sections, and editing or generating a report one level down can
+  `aj_report::batch` plans from the same inputs as single reports. Monthly generation uses weekly
+  sections for full weeks and in-month slice digests for partial weeks. In monthly manifests,
+  negative slice IDs distinguish those inputs from full weeks keyed by day ordinal.
+  Quarterly generation uses monthly sections. Editing a lower-level report can
   invalidate the plan above it. The app refreshes batch previews after report metadata changes.
 - **Models and keys:** `config.toml` has providers `[providers.*]`, model aliases `[models.*]` and
   `default_model`. Keys are stored in the macOS keychain by `keystore.rs` (through

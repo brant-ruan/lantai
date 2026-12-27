@@ -131,7 +131,7 @@ export const en = {
       `${plural(days, "active day", "active days")}, ${plural(slices, "slice", "slices")}, ${minutes} active minutes`,
     weekStats: (days: number) => `${days}d`,
     monthStatsTitle: (reported: number, weeks: number, days: number, slices: number, minutes: number) =>
-      `${reported}/${weeks} weekly reports, ${plural(days, "active day", "active days")}, ${plural(slices, "slice", "slices")}, ${minutes} active minutes`,
+      `${reported}/${weeks} weeks covered, ${plural(days, "active day", "active days")}, ${plural(slices, "slice", "slices")}, ${minutes} active minutes`,
     monthStats: (reported: number, weeks: number) => `${reported}/${weeks}w`,
     quarterStatsTitle: (reported: number, months: number, days: number, slices: number, minutes: number) =>
       `${reported}/${months} monthly reports, ${plural(days, "active day", "active days")}, ${plural(slices, "slice", "slices")}, ${minutes} active minutes`,
@@ -145,7 +145,7 @@ export const en = {
     weekSummary: (key: string, days: number, slices: number, minutes: number, status: string | null) =>
       `${key}: ${plural(days, "active day", "active days")}, ${plural(slices, "slice", "slices")}, ${minutes} min${status ? `, report ${status}` : ""}`,
     monthSummary: (key: string, reported: number, weeks: number, slices: number, minutes: number) =>
-      `${key}: ${reported}/${weeks} weekly reports, ${plural(slices, "slice", "slices")}, ${minutes} min`,
+      `${key}: ${reported}/${weeks} weeks covered, ${plural(slices, "slice", "slices")}, ${minutes} min`,
     quarterSummary: (key: string, reported: number, months: number, slices: number, minutes: number) =>
       `${key}: ${reported}/${months} monthly reports, ${plural(slices, "slice", "slices")}, ${minutes} min`,
     today: "Today",
@@ -1104,6 +1104,7 @@ export const en = {
     removed: (n: number) => `${n} removed`,
     retry: (n: number) => `${n} to digest again`,
     estimateLayered: (kind: string, parts: number, slices: number) =>
+      kind === "monthly" ? `${plural(parts, "week", "weeks")} covered · ${slices} slices` :
       `${parts} ${partOf(kind)}ly ${parts === 1 ? "report" : "reports"} \u00b7 ${slices} slices`,
     estimate: (slices: number, cached: number, pending: number, otherModel: number, reused: number) =>
       `${slices} slices (${cached} cached${reused > 0 ? ` including ${reused} from other models` : ""}, ${pending} pending${otherModel > 0 ? `, ${otherModel} of them digested by another model before` : ""})`,

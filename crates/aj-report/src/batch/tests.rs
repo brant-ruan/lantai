@@ -445,16 +445,17 @@ fn monthly_batch_requires_usable_weekly_sections_and_updates_when_coverage_grows
         "# Weekly report\n\n## app\n> Stats only",
     );
     let blocked = plan(&store);
-    assert_eq!(blocked.regenerate_count, 0);
+    assert_eq!(blocked.regenerate_count, 1);
     assert_eq!(blocked.items[0].missing_parts, ["2026-W46", "2026-W47"]);
-    assert_eq!(blocked.items[1].missing_parts, ["2026-W49"]);
-    assert_eq!(blocked.items[1].action, BatchAction::Skip);
+    // December can use its W49 days directly, even with a stats-only weekly.
+    assert!(blocked.items[1].missing_parts.is_empty());
+    assert_eq!(blocked.items[1].action, BatchAction::Generate);
 
     save_week(&mut store, "2026-W46", "## app\n- early work [#S1]");
     let partial = plan(&store);
     assert_eq!(partial.items[0].action, BatchAction::Generate);
     assert_eq!(partial.items[0].missing_parts, ["2026-W47"]);
-    assert_eq!(partial.missing_count, 1);
+    assert_eq!(partial.missing_count, 2);
 
     let engine = MockEngine::new(|_| Ok("## app\n- early work [#S1]".into()));
     let opts = MonthlyOptions {

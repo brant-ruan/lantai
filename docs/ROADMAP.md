@@ -5,7 +5,7 @@ What Lantai does today, what comes next, and what was set aside. The design of w
 The [runtime performance results](PERFORMANCE.md) cover all four optimization phases,
 including the remaining costs and the limits of the measurements.
 
-## Where it stands (working tree)
+## Where it stands (v0.12.3)
 
 - **Responsiveness:** The sidebar shares daily activity across periods and validates
   cached slice hashes for background checks. Navigation and search reuse unchanged
@@ -23,7 +23,8 @@ including the remaining costs and the limits of the measurements.
 - **Models:** any OpenAI-compatible endpoint (with presets, local servers included), or the Claude
   Code and Codex CLIs, found on request and run with the fewest tools each allows; no model is
   built in. Reasoning effort and temperature per alias; digests and reports record which model
-  wrote them and when. Cross-model reuse of digests and clusters is optional.
+  wrote them and when. Cross-model reuse of digests and clusters is optional. The session
+  drawer can refresh a digest on demand.
   Common failures are explained.
 - **Evening review:** a day's sessions laid out by project, assignment rules and suggestions,
   ignoring sessions, batch operations across days, a configurable day boundary; agent replies in
@@ -40,12 +41,15 @@ including the remaining costs and the limits of the measurements.
   marks where a person edited the model's text; source filter (both, agent only, human only);
   copy as Markdown. Project cards with only human notes link to the project page at the
   same time granularity, including in the human-only view.
-- **Quarterly reports:** written from monthly reports as monthly ones are from weekly ones, with
+- **Calendar months:** full weeks use weekly reports. Partial weeks use only the daily slice
+  digests within that month.
+- **Quarterly reports:** written from three calendar months of reports, with
   their own view (the year heat map read by quarter rows), batches, project-page granularity and
   `aj report quarterly`.
 - **Around it:** project pages at daily, weekly, monthly or quarterly granularity, a statistics dashboard
   (including token use), search over reports and session text, colour theme families with a
-  light and a dark member each and an Auto mode that follows the system, backup and restore,
+  light and a dark member each (including Classic 98), configurable corners, automatic
+  appearance switching, backup and restore,
   database upgrades that ask first and back up before migrating, a universal macOS app with the
   `aj` CLI inside, opt-in update checks.
 - **Year in review:** activity cards from included sessions and a narrative from monthly reports.

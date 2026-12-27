@@ -375,7 +375,7 @@ export function ReportPanel({
                 <button
                   type="button"
                   className={`btn btn-sm ${generating ? "btn-danger" : "btn-primary"}`}
-                  disabled={!generating && !staleness && !canGenerate}
+                  disabled={!generating && !canGenerate}
                   title={
                     staleness && !generating
                       ? t.updateTitle(
@@ -437,7 +437,7 @@ export function ReportPanel({
                     {currentVersion && (
                       <>
                         <div className="dropdown-sep" />
-                        {staleness && !generating && (
+                        {staleness && canGenerate && !generating && (
                           <button
                             type="button"
                             className="dropdown-item"
@@ -517,6 +517,7 @@ export function ReportPanel({
                   <button
                     type="button"
                     className="btn btn-secondary btn-xs"
+                    disabled={!canGenerate}
                     onClick={() => void onGenerate(true)}
                   >
                     {t.updateSections(staleness.projects.length)}

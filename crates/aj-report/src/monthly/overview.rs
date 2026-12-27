@@ -1,11 +1,11 @@
-//! Per-month overview rows for browsing: the week overviews of the store grouped into
-//! calendar months, with the status of each month's report.
+//! Calendar month activity grouped directly from days, with coverage by ISO week.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
+use aj_core::overview::DayOverview;
 use aj_store::ReportStatus;
 
-use crate::period::Month;
+use crate::period::{Month, Week};
 use crate::weekly::WeekOverview;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,59 +35,34 @@ impl MonthOverview {
     }
 }
 
-/// Group week overviews into calendar months, newest month first. Pure logic; the
-/// report status is left empty.
-pub fn group_weeks(weeks: &[WeekOverview]) -> Vec<MonthOverview> {
-    let mut months: BTreeMap<Month, MonthOverview> = BTreeMap::new();
-    for w in weeks {
-        let month = w.week.month();
+/// A partial week supplies its own material even without a saved weekly report.
+pub fn group_months_from_days(days: &[DayOverview], weeks: &[WeekOverview]) -> Vec<MonthOverview> {
+    let reported: BTreeSet<_> = weeks
+        .iter()
+        .filter(|w| w.report_status.is_some())
+        .map(|w| w.week)
+        .collect();
+    let mut months = BTreeMap::new();
+    let mut seen = BTreeSet::new();
+    for d in days.iter().filter(|d| d.slices > 0) {
+        let Ok(date) = d.local_date.parse() else {
+            continue;
+        };
+        let month = Month::containing(date);
+        let week = Week::containing(date);
         let m = months
             .entry(month)
             .or_insert_with(|| MonthOverview::empty(month));
-        m.active_weeks += 1;
-        if w.report_status.is_some() {
-            m.reported_weeks += 1;
+        if seen.insert((month, week)) {
+            m.active_weeks += 1;
+            if reported.contains(&week) || !month.contains_week(week) {
+                m.reported_weeks += 1;
+            }
         }
-        m.active_days += w.active_days;
-        m.slices += w.slices;
-        m.active_minutes += w.active_minutes;
-        m.unassigned_slices += w.unassigned_slices;
+        m.active_days += 1;
+        m.slices += d.slices;
+        m.active_minutes += d.active_minutes;
+        m.unassigned_slices += d.unassigned_slices;
     }
     months.into_values().rev().collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::period::Week;
-
-    fn week(key: &str, days: usize, slices: u64, minutes: i64, reported: bool) -> WeekOverview {
-        WeekOverview {
-            week: Week::parse(key).unwrap(),
-            active_days: days,
-            slices,
-            active_minutes: minutes,
-            unassigned_slices: 1,
-            report_status: reported.then_some(aj_store::ReportStatus::Draft),
-        }
-    }
-
-    #[test]
-    fn weeks_group_into_months_newest_first_using_thursday_attribution() {
-        // 2026-W44 belongs to October, 2026-W45/W47 belong to November, 2026-W49 to December.
-        let months = group_weeks(&[
-            week("2026-W49", 2, 4, 40, false),
-            week("2026-W47", 3, 6, 60, true),
-            week("2026-W45", 1, 2, 20, false),
-            week("2026-W44", 4, 8, 80, true),
-        ]);
-        let keys: Vec<String> = months.iter().map(|m| m.month.key()).collect();
-        assert_eq!(keys, ["2026-12", "2026-11", "2026-10"]);
-        assert_eq!(months[1].active_weeks, 2);
-        assert_eq!(months[1].reported_weeks, 1);
-        assert_eq!(months[1].active_days, 4);
-        assert_eq!(months[1].slices, 8);
-        assert_eq!(months[1].active_minutes, 80);
-        assert_eq!(months[1].unassigned_slices, 2);
-    }
 }

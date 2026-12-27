@@ -92,7 +92,7 @@ pub fn cell_status(report_status: Option<ReportStatus>, active_slices: u64) -> C
 pub struct PeriodCell {
     /// Date, week key or month key.
     pub key: String,
-    /// Days the period covers: a week runs Monday to Sunday, a month over its weeks.
+    /// Days the period covers: a week runs Monday to Sunday, a month from its first to last date.
     pub first_day: NaiveDate,
     pub last_day: NaiveDate,
     pub status: CellStatus,

@@ -27,9 +27,7 @@ pub use tally::{
 
 /// Compute Lantai's own state for the days from `since` (or the first active day) to `until`.
 ///
-/// Weeks, months and quarters are those containing a day of the window; a month owns the weeks
-/// whose Thursday falls in it, as for monthly reports, and a quarter its three months. Each day is collected once, and only while
-/// its week is being looked at, so memory stays bounded by one week of material.
+/// Group activity by calendar dates. Monthly checks revisit only partial weeks.
 pub fn load_self_stats<Tz: TimeZone>(
     store: &Store,
     tz: &Tz,
@@ -53,7 +51,12 @@ where
         .filter(|d| in_window(d))
         .map(|d| Week::containing(*d))
         .collect();
-    let months: BTreeSet<Month> = weeks.iter().map(Week::month).collect();
+    let months: BTreeSet<Month> = active_by_day
+        .keys()
+        .filter(|d| in_window(d))
+        .copied()
+        .map(Month::containing)
+        .collect();
     let quarters: BTreeSet<Quarter> = months.iter().map(Month::quarter).collect();
     let active_in = |dates: &mut dyn Iterator<Item = NaiveDate>| -> u64 {
         dates.filter_map(|d| active_by_day.get(&d)).sum()
@@ -158,15 +161,11 @@ where
         let key = month.key();
         let row = monthly_rows.get(&key);
         let staleness = match row {
-            Some(r) if r.has_manifest => monthly::staleness(store, month, None)?,
+            Some(r) if r.has_manifest => monthly::staleness(store, tz, month, ctx)?,
             _ => None,
         };
-        let active = active_in(&mut month.weeks().into_iter().flat_map(|w| w.dates()));
-        let weeks = month.weeks();
-        let span = match (weeks.first(), weeks.last()) {
-            (Some(a), Some(b)) => (a.monday(), b.sunday()),
-            _ => (month.first_day(), month.last_day()),
-        };
+        let active = active_in(&mut month.dates().into_iter());
+        let span = (month.first_day(), month.last_day());
         month_cells.push(cell(key, span, row, active, staleness));
     }
 

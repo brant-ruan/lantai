@@ -628,7 +628,7 @@ current view or let an action apply to a different report from the one on screen
   a row opens the quarter), and a list of active quarters. All three have Report and Sessions
   tabs.
 - **Period lists:** each row shows one figure: active time for a day, active days for a week,
-  reported and active weeks for a month, reported and active months for a quarter (the rest is
+  covered and active weeks for a month, reported and active months for a quarter (the rest is
   in the tooltip). A period with only notes still has a row. Rows omit note counts.
   While a report is out of date its status dot becomes a small refresh arrow in
   the same colour. Staleness is checked in the background, only for the list on screen and only
@@ -646,8 +646,8 @@ current view or let an action apply to a different report from the one on screen
   reports. The menu also offers only missing, only stale, and regenerate all with confirmation.
   Draft and final actions apply to selected periods with an existing report. Progress and cancel
   apply to the batch, and failed periods stay selected for retry. Monthly planning lists each
-  selected month's missing active weeks before running. A month with some usable weekly sections can
-  run with partial coverage; a month without usable weekly sections is skipped. Quarterly planning
+  selected month's missing active full weeks before running. A usable weekly section or
+  included partial-week material is enough to run. Quarterly planning
   does the same one level up: it lists each selected quarter's missing active months, runs with some
   usable monthly sections and skips a quarter with none. Weekly reports are generated explicitly in
   the week view. The planner lives in `aj-report/src/batch.rs`; each batch uses
@@ -672,8 +672,8 @@ current view or let an action apply to a different report from the one on screen
   that extracts the project's `## <project>` sections from daily, weekly, monthly or quarterly
   reports (`aj-report/src/rollup.rs`) without calling a model. Active periods without a report link
   to generating one. The time range is counted in the granularity's unit and kept per granularity:
-  the last 7, 14 or 30 days (default 30), 4, 8 or 12 ISO weeks (default 8), 3, 6 or 12 months of
-  weeks (default 6), 4 or 8 quarters (default 4), or all time; the sessions tab uses the range of
+  the last 7, 14 or 30 days (default 30), 4, 8 or 12 ISO weeks (default 8), 3, 6 or 12 calendar
+  months (default 6), 4 or 8 quarters (default 4), or all time; the sessions tab uses the range of
   the current granularity. A project link in a report opens the Report tab at that report's
   granularity.
 - **Statistics** (`aj-core/src/stats/`, `aj-store/src/stats.rs`; the "Lantai itself" panel is
@@ -1084,7 +1084,7 @@ The project page extracts sections from daily, weekly, monthly or quarterly repo
   succeeds can still have degraded: a slice whose digest failed stands in as its truncated raw
   record (not cached, so the next run tries again), a project whose clustering failed is written
   from its digests, shortened if they do not fit, a report may have needed the structural repair,
-  a monthly report may leave out weeks without a weekly report, and a quarterly report months
+  a monthly report may leave out full weeks without a weekly report, and a quarterly report months
   without a monthly report. Each is a typed warning (`aj_report::Warning`); `aj` prints them,
   and the app shows them above the version that generation wrote, while that version is current
   (in memory, until the reader dismisses them or that period is generated again), in plain words
@@ -1150,7 +1150,7 @@ shares versions; its manifest and Update differ (see [Year in review](#year-in-r
   `anchors.rs` splits and checks each, rewrites them to the canonical form, and drops anything
   else.
 - **Valid set:** the slices and turns of the project whose section is being written, within the
-  period (its day, its week, or the union of the weeks of the month or of the quarter's months); a
+  period (its day, its week, or the calendar dates of the month or quarter); a
   section is written from that project's material alone, so an anchor into another project is
   invalid. Invalid anchors are dropped and counted. Updates leave links in carried-over sections as
   saved.
@@ -1240,7 +1240,7 @@ Prompts set a report's detail, structure and tone, and users refine them over ti
 A weekly report should say which few things happened and how each moved forward. Seven daily
 reports glued together give a day-by-day list, and daily Markdown is lossy, so the weekly report
 goes back to structured material (digests and clusters) and groups the week by thread; the monthly
-report reads only weekly reports.
+report combines full weekly sections with daily digests at calendar boundaries.
 
 **Weekly** (`aj-report/src/weekly/`, `aj report weekly`):
 
@@ -1270,10 +1270,15 @@ generated during the week, a weekly report costs one writing request per project
 
 **Monthly** (`aj-report/src/monthly/`, `aj report monthly`):
 
-1. A week belongs to the month of its Thursday (`Week::month`, `Month::weeks`).
-2. Material: each week's current weekly section for the project, without the stats line. Weeks
-   with activity but no weekly report are listed in `unreported_parts`, and the UI suggests
-   generating them first.
+1. A month covers exactly its local journal dates. Intersect each ISO week with the month.
+   Calendar quarters, project ranges, coverage, activity and yearly chapters use the same dates.
+2. Full weeks use the selected weekly project sections without stats. Active full weeks missing
+   reports appear in `unreported_parts`. For each partial week use only the included slice
+   digests on its in-month days, grouped by project and date. Reuse the weekly digest pipeline
+   on cache misses. Never include that week's report or save a separate partial report.
+   Preview and Update track full sections by start day and partial inputs by negative slice ID
+   with content and digest fingerprints. Changed inputs flag affected projects for Update.
+   Keep existing versions and edits. Updating a month can invalidate its quarter and year.
 3. One request per project merges the same work across weeks into tasks, written like a weekly
    report but more general: one top-level point per task with the month's conclusion or main
    result (at most six points including the grouping one), and under it one to three of the
@@ -1282,16 +1287,14 @@ generated during the week, a weekly report costs one writing request per project
    parentheses (never a week number) and the weekly material's anchors. Minor work goes into a
    related task or is left out; two or more standalone outcomes worth revisiting are grouped in a
    final point titled for their shared theme, or "Other progress"; never a count-only point.
-4. Title `# 2026-11 · W45 ~ W48`; the stats line is computed from the month's slices.
-5. The manifest records the weekly sections' hashes; staleness and Update work as for daily
-   reports.
+4. Title `# 2026-11 · W44 ~ W49`; the stats line is computed from the month's slices.
+5. Staleness and Update work per project as for daily reports.
 
 **Quarterly** (`aj-report/src/quarterly/`, `aj report quarterly`): a quarter says which few
-threads moved forward over three months and where each ended up. It reads only monthly reports,
-as monthly reports read only weekly ones.
+threads moved forward over three months and where each ended up. It reads only monthly reports.
 
 1. A quarter is three months by their key (`2026-Q4`: October to December; `Quarter::months`).
-   Its weeks are its months' weeks, so a week across a quarter boundary follows `Week::month`.
+   It covers exactly those months' local dates.
 2. Material: each month's current monthly section for the project, without the stats line.
    Months with activity but no monthly report are listed in `unreported_parts`, and the UI
    suggests generating them first. A quarter with some usable monthly sections can run with
@@ -1333,8 +1336,7 @@ one card listing every project's numbers in place of the project cards.
 ### What counts
 
 - **The year** is the local dates 1 January to 31 December (with the configured day boundary).
-  Months belong to it by their key; a monthly report's weeks follow `Week::month`, as everywhere
-  else.
+  Months belong to it by their calendar key.
 - **Slices** are those that take part in reports (`SLICE_INCLUDED`); there is no switch for
   ignored sessions, unlike the statistics page.
 - **Coverage is stated.** Agents delete old sessions (Claude Code keeps 30 days by default), so a
@@ -1375,9 +1377,7 @@ notes are not sent, and neither is unassigned work: it is not a project, so it h
 no anchor. Months with activity but no monthly report are listed as
 `unreported_months`, and the page suggests generating them first (through the monthly batch),
 as monthly reports do for weeks. A month counts only if the monthly view lists it, that is if it
-has an active week of its own (`month_overviews`; a week belongs to the month of its Thursday):
-a month whose only work falls in the next month's first week has nothing a report could be
-written from, so it is neither listed nor given a chapter.
+has at least one day with included activity, even when all its work falls in a partial week.
 
 **Weighing.** The narrative must not summarize everything evenly. Two levels are judged, from
 the signals and from what the material says:

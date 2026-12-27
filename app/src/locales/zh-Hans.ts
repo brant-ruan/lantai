@@ -123,7 +123,7 @@ export const zhHans = {
       `活跃 ${days} 天，${slices} 个切片，活跃 ${minutes} 分钟`,
     weekStats: (days: number) => `${days}天`,
     monthStatsTitle: (reported: number, weeks: number, days: number, slices: number, minutes: number) =>
-      `周报 ${reported}/${weeks}，活跃 ${days} 天，${slices} 个切片，活跃 ${minutes} 分钟`,
+      `周素材 ${reported}/${weeks}，活跃 ${days} 天，${slices} 个切片，活跃 ${minutes} 分钟`,
     monthStats: (reported: number, weeks: number) => `${reported}/${weeks}周`,
     quarterStatsTitle: (reported: number, months: number, days: number, slices: number, minutes: number) =>
       `月报 ${reported}/${months}，活跃 ${days} 天，${slices} 个切片，活跃 ${minutes} 分钟`,
@@ -137,7 +137,7 @@ export const zhHans = {
     weekSummary: (key: string, days: number, slices: number, minutes: number, status: string | null) =>
       `${key}：活跃 ${days} 天，${slices} 个切片，${minutes} 分钟${status ? `，报告${status === "final" ? "已定稿" : "为草稿"}` : ""}`,
     monthSummary: (key: string, reported: number, weeks: number, slices: number, minutes: number) =>
-      `${key}：周报 ${reported}/${weeks}，${slices} 个切片，${minutes} 分钟`,
+      `${key}：周素材 ${reported}/${weeks}，${slices} 个切片，${minutes} 分钟`,
     quarterSummary: (key: string, reported: number, months: number, slices: number, minutes: number) =>
       `${key}：月报 ${reported}/${months}，${slices} 个切片，${minutes} 分钟`,
     today: "今天",
@@ -1054,7 +1054,7 @@ export const zhHans = {
     removed: (n: number) => `${n} 个已移除`,
     retry: (n: number) => `${n} 个待重新摘要`,
     estimateLayered: (kind: string, parts: number, slices: number) =>
-      `${parts} 份${zhPartReport(kind)} · ${slices} 个切片`,
+      kind === "monthly" ? `${parts} 周素材 · ${slices} 个切片` : `${parts} 份月报 · ${slices} 个切片`,
     estimate: (slices: number, cached: number, pending: number, otherModel: number, reused: number) =>
       `${slices} 个切片（已缓存 ${cached}${reused > 0 ? `，其中跨模型复用 ${reused} 个` : ""}，待摘要 ${pending}${otherModel > 0 ? `，其中 ${otherModel} 个此前由其他模型摘要` : ""}）`,
     chars: (n: string) => ` · 约 ${n} 字符`,

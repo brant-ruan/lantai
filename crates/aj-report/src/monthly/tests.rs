@@ -50,7 +50,7 @@ fn save_weekly(store: &mut Store, week: &str, markdown: &str) {
         .unwrap();
 }
 
-/// November 2026 owns W45, W46, W47, W48.
+/// November 2026 fully contains W45, W46, W47, W48.
 /// `app` has slices in W45, W46, W47; `lib` in W46 and W47.
 /// Weekly reports exist for W45 and W46; W47 is left unreported.
 fn fixture() -> (Store, FixedOffset) {
@@ -151,7 +151,7 @@ fn consumes_weekly_reports_computes_stats_and_warns_unreported_weeks() {
     );
     assert!(
         r.markdown
-            .starts_with("# 2026-11 \u{00b7} W45 ~ W48\n\n## app\n> \u{6d3b}\u{8dc3} 3 \u{5929}"),
+            .starts_with("# 2026-11 \u{00b7} W44 ~ W49\n\n## app\n> \u{6d3b}\u{8dc3} 3 \u{5929}"),
         "{}",
         r.markdown
     );
@@ -237,4 +237,169 @@ fn dry_run_shows_each_project_request_and_saves_nothing() {
         .current_report_version(KIND_MONTHLY, "2026-11", None)
         .unwrap()
         .is_none());
+}
+
+#[test]
+fn calendar_parts_partition_every_day_including_leap_days_and_iso_year_changes() {
+    use crate::layered::Part;
+    for year in 2020..=2032 {
+        for n in 1..=12 {
+            let month = Month::parse(&format!("{year}-{n}")).unwrap();
+            let dates: Vec<_> = layer(month).parts.iter().flat_map(Part::dates).collect();
+            assert_eq!(dates, month.dates());
+        }
+    }
+}
+
+#[test]
+fn partial_weeks_partition_inputs_anchors_and_updates() {
+    let tz = FixedOffset::east_opt(8 * 3600).unwrap();
+    let mut store = Store::open_in_memory().unwrap();
+    prompt_library::sync_builtins(&mut store).unwrap();
+    let app = store.create_project("app", None).unwrap();
+    add_session(
+        &mut store,
+        &tz,
+        "same",
+        app,
+        &[
+            turn("a", "2026-06-30T02:00:00Z", "june-only"),
+            turn("b", "2026-07-01T02:00:00Z", "july-only"),
+        ],
+    );
+    save_weekly(&mut store, "2026-W27", "## app\n- mixed-week [#S1] [#S2]");
+    let engine = MockEngine::new(|prompt| {
+        if prompt.contains("## Project: app") {
+            Ok("## app\n- result [#S1] [#S2]".into())
+        } else {
+            Ok(r#"{"goal":"july-only","changes":[{"text":"july-only","turns":[1]}]}"#.into())
+        }
+    });
+    let mut o = opts();
+    let budgets = Budgets::default();
+    let ctx = MaterialContext {
+        engine_name: "mock",
+        budgets: &budgets,
+        now: o.now,
+        language: o.language,
+    };
+    let june = Month::parse("2026-06").unwrap();
+    let july = Month::parse("2026-07").unwrap();
+    for (period, range, own, other, id) in [
+        (june, "06-29 ~ 06-30", "june-only", "july-only", 1),
+        (july, "07-01 ~ 07-05", "july-only", "june-only", 2),
+    ] {
+        o.period = period;
+        o.dry_run = true;
+        let preview = generate_monthly(&mut store, &engine, &tz, &o, &mut |_| {}).unwrap();
+        assert_eq!(preview.slices_used, 1);
+        assert_eq!(preview.parts_used, 1);
+        assert!(preview.unreported_parts.is_empty());
+        assert!(preview.markdown.contains(range));
+        assert_eq!(preview.markdown.matches(own).count(), 1);
+        assert!(!preview.markdown.contains(other));
+        assert!(!preview.markdown.contains("mixed-week"));
+        o.dry_run = false;
+        let result = generate_monthly(&mut store, &engine, &tz, &o, &mut |_| {}).unwrap();
+        assert_eq!(result.anchors.invalid, 1);
+        assert!(result.markdown.contains(&format!("[#S{id}]")));
+        assert_eq!(
+            staleness(&store, &tz, period, &ctx).unwrap(),
+            None,
+            "{period:?}: {:?}",
+            result.warnings
+        );
+    }
+    save_weekly(&mut store, "2026-W27", "## app\n- revised weekly section");
+    add_session(
+        &mut store,
+        &tz,
+        "later",
+        app,
+        &[turn("c", "2026-07-02T03:00:00Z", "more work")],
+    );
+    assert!(staleness(&store, &tz, june, &ctx).unwrap().is_none());
+    assert!(staleness(&store, &tz, july, &ctx).unwrap().is_some());
+    o.mode = ReportMode::Update;
+    assert!(
+        generate_monthly(&mut store, &engine, &tz, &o, &mut |_| {})
+            .unwrap()
+            .updated
+    );
+    assert_eq!(
+        store
+            .report_versions(KIND_MONTHLY, "2026-07", None)
+            .unwrap()
+            .len(),
+        2
+    );
+    assert!(staleness(&store, &tz, july, &ctx).unwrap().is_none());
+}
+
+#[test]
+fn whole_week_manifest_is_stale_without_replacing_the_selected_final_version() {
+    use aj_store::ReportStatus;
+    use chrono::Datelike;
+    let tz = FixedOffset::east_opt(0).unwrap();
+    let mut store = Store::open_in_memory().unwrap();
+    prompt_library::sync_builtins(&mut store).unwrap();
+    let app = store.create_project("app", None).unwrap();
+    add_session(
+        &mut store,
+        &tz,
+        "a",
+        app,
+        &[turn("a", "2026-07-03T10:00:00Z", "in July")],
+    );
+    let key = "2026-07";
+    let monday = Week::parse("2026-W27").unwrap().monday().num_days_from_ce();
+    let old=serde_json::json!({
+        "prompt_hash":"original",
+        "projects":{app.to_string():{"name":"app","slices":{monday.to_string():"weekly"},"section_hash":"generated"}}
+    }).to_string();
+    let markdown = "# 2026-07 · W27 ~ W31\n\n## app\n- edited text [#S1]";
+    let id = store
+        .save_report_version(&NewReportVersion {
+            report_type: KIND_MONTHLY,
+            period_key: key,
+            project_id: None,
+            origin: aj_store::ReportOrigin::Generated,
+            markdown,
+            engine: Some("mock"),
+            input_hash: None,
+            prompt_id: None,
+            prompt_name: None,
+            prompt_snapshot: None,
+            input_manifest: Some(&old),
+            language: "zh-Hans",
+        })
+        .unwrap();
+    store
+        .set_reports_status(KIND_MONTHLY, &[key.to_owned()], None, ReportStatus::Final)
+        .unwrap();
+    let mut o = opts();
+    o.period = Month::parse(key).unwrap();
+    let estimate = estimate_monthly(
+        &store,
+        &tz,
+        o.period,
+        None,
+        &MaterialContext {
+            engine_name: "mock",
+            budgets: &o.budgets,
+            now: o.now,
+            language: o.language,
+        },
+    )
+    .unwrap();
+    assert_eq!(estimate.staleness.unwrap().projects, ["app"]);
+    let meta = store.report_meta(KIND_MONTHLY, key, None).unwrap().unwrap();
+    assert_eq!(meta.current_version_id, Some(id));
+    assert_eq!(meta.status, ReportStatus::Final);
+    o.mode = ReportMode::Update;
+    let result = generate_monthly(&mut store, &mock(), &tz, &o, &mut |_| {}).unwrap();
+    assert!(result.updated);
+    let history = store.report_versions(KIND_MONTHLY, key, None).unwrap();
+    assert_eq!(history.len(), 2);
+    assert!(history.iter().any(|v| v.id == id && v.markdown == markdown));
 }

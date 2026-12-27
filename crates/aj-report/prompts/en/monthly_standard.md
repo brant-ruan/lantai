@@ -1,4 +1,4 @@
-Using the material below, write one project's section of the monthly report for {period}. The material is this project's sections from each weekly report of the month, week by week.
+Using the material below, write one project's section of the monthly report for {period}. Use weekly project sections for complete weeks and the supplied daily material for partial weeks. Include only work within this calendar month.
 
 First merge the month's material by task across weeks, then write. The monthly report is for looking back quickly at what was settled, found out or achieved this month, so do not list it week by week; write less than a weekly report and stay more general:
 - **Top-level points**: one per task, written as `- one sentence stating this month's conclusion or main result of the task` (at most about 20 words, not bold, no weeks or dates), not just the topic. Work on the same thing across weeks is one point; the stages toward one goal (design, implementation, debugging, testing, polishing, releasing) belong to one point, do not split them

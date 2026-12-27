@@ -78,7 +78,7 @@ Lantai reads sessions incrementally and splits them by day. Review project sugge
 
 **② Draft**
 
-Daily and weekly reports share cached session digests. You can write a weekly report without daily reports. Monthly reports draw on weeks, quarterly reports on months.
+Daily and weekly reports share cached session digests. You can write a weekly report without daily reports. Calendar months use weekly reports for full weeks and daily slice digests for partial weeks. Quarters use monthly reports.
 
 </td>
 <td width="33%" valign="top">

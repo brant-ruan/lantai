@@ -14,6 +14,16 @@ stored data or exported IR is affected:
 
 ## [Unreleased]
 
+IR 1.0.0 · Schema 17 (unchanged from 0.12.2, no database or IR upgrade needed).
+
+### Breaking
+
+- Monthly and quarterly reports, CLI date ranges and project roll-ups now follow calendar
+  boundaries. Monthly week labels include intersecting weeks. Partial weeks use only the
+  month's daily slice digests. Existing versions, edits and final status remain intact.
+  Review flagged months and generate missing ones first, then refresh affected quarters
+  and years. No migration or rescan is needed.
+
 ### Added
 
 - Reuse valid digests and task clusters across models in Settings → Models. The

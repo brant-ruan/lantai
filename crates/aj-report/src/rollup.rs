@@ -74,7 +74,7 @@ impl Granularity {
         match self {
             Self::Daily => date.to_string(),
             Self::Weekly => Week::containing(date).key(),
-            Self::Monthly => Week::containing(date).month().key(),
+            Self::Monthly => Month::containing(date).key(),
             Self::Quarterly => Quarter::containing(date).key(),
         }
     }
@@ -85,7 +85,7 @@ impl Granularity {
             .map(|d| self.period_of(d))
     }
 
-    /// A readable label: the date, `2026-W47 · 11-16 ~ 11-22`, `2026-11 · W45 ~ W48` or
+    /// A readable label: the date, `2026-W47 · 11-16 ~ 11-22`, `2026-11 · W44 ~ W49` or
     /// `2026-Q4 · 2026-10 ~ 2026-12`.
     pub fn label(self, key: &str) -> String {
         match self {
@@ -246,8 +246,8 @@ mod tests {
         assert!(q.normalize("2026-11").is_err());
         assert_eq!(q.start("2026-Q4").unwrap().to_string(), "2026-10-01");
         assert_eq!(q.label("2026-Q4"), "2026-Q4 \u{00b7} 2026-10 ~ 2026-12");
-        // A date belongs to the quarter of its report month (the month of its week).
-        assert_eq!(q.period_of("2026-09-28".parse().unwrap()), "2026-Q4");
+        assert_eq!(q.period_of("2026-10-01".parse().unwrap()), "2026-Q4");
+        assert_eq!(q.period_of("2026-09-30".parse().unwrap()), "2026-Q3");
         assert_eq!(q.period_of("2026-09-27".parse().unwrap()), "2026-Q3");
     }
 
@@ -392,14 +392,13 @@ mod tests {
     fn monthly_rollup_takes_month_sections_and_lists_unreported_months() {
         let tz = FixedOffset::east_opt(8 * 3600).unwrap();
         let (mut store, app) = fixture();
-        // 2026-11-30 is Monday of 2026-W49 (Thursday 2026-12-03 -> December).
         let id = store
             .ingest(
                 &AgentId::CLAUDE,
                 "c",
                 &[IrEvent::TurnStart {
                     source_event_id: "u1".into(),
-                    timestamp: "2026-11-30T02:00:00Z".parse().unwrap(),
+                    timestamp: "2026-12-01T02:00:00Z".parse().unwrap(),
                     user_prompt: "december work".into(),
                 }],
             )
@@ -419,11 +418,11 @@ mod tests {
             project_rollup(&store, app, "app", Granularity::Monthly, None, None, "all").unwrap();
         assert_eq!(r.entries.len(), 1);
         assert_eq!(r.entries[0].period_key, "2026-11");
-        assert_eq!(r.entries[0].label, "2026-11 \u{00b7} W45 ~ W48");
+        assert_eq!(r.entries[0].label, "2026-11 \u{00b7} W44 ~ W49");
         assert!(r.entries[0].markdown.contains("- monthly line"));
         assert_eq!(r.unreported, vec!["2026-12".to_string()]);
         assert!(r
             .combined_markdown
-            .starts_with("# app \u{00b7} all\n\n## 2026-11 \u{00b7} W45 ~ W48\n"));
+            .starts_with("# app \u{00b7} all\n\n## 2026-11 \u{00b7} W44 ~ W49\n"));
     }
 }

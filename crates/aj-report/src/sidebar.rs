@@ -2,7 +2,7 @@
 //! These rows are for browsing and never feed the next level's activity statistics.
 
 use crate::human::period_kind;
-use crate::monthly::{group_weeks, MonthOverview};
+use crate::monthly::{group_months_from_days, MonthOverview};
 use crate::period::{Month, Quarter, Week};
 use crate::prompt_library::{KIND_DAILY, KIND_MONTHLY, KIND_QUARTERLY, KIND_WEEKLY};
 use crate::quarterly::{group_months, QuarterOverview};
@@ -102,6 +102,18 @@ pub fn load(store: &Store, include_ignored: bool, only: Option<Granularity>) -> 
     let show = |g| only.is_none() || only == Some(g);
     let days = day_overviews(store, include_ignored && show(Granularity::Daily))?;
     let mut weeks = group_days(&days);
+    let reports_weekly = if only == Some(Granularity::Daily) {
+        BTreeMap::new()
+    } else {
+        attach_statuses(store, KIND_WEEKLY, &mut weeks, |p| {
+            (p.week.key(), &mut p.report_status)
+        })?
+    };
+    let mut months = if show(Granularity::Monthly) || show(Granularity::Quarterly) {
+        group_months_from_days(&days, &weeks)
+    } else {
+        Vec::new()
+    };
     if show(Granularity::Daily) {
         lists.days = rows(
             store,
@@ -124,16 +136,12 @@ pub fn load(store: &Store, include_ignored: bool, only: Option<Granularity>) -> 
             return Ok(lists);
         }
     }
-    let reports = attach_statuses(store, KIND_WEEKLY, &mut weeks, |p| {
-        (p.week.key(), &mut p.report_status)
-    })?;
-    let mut months = group_weeks(&weeks);
     if show(Granularity::Weekly) {
         lists.weeks = rows(
             store,
             KIND_WEEKLY,
             weeks,
-            reports,
+            reports_weekly,
             |p| p.week.key(),
             |key, report_status| {
                 Ok(WeekOverview {
@@ -298,7 +306,7 @@ mod tests {
             reslice_session(&store, id, &Config::default(), &Utc).unwrap();
             store.set_session_ignored(id, ignored).unwrap();
         }
-        for (report_type, period_key) in [(KIND_WEEKLY, "2026-W01"), (KIND_MONTHLY, "2026-01")] {
+        for (report_type, period_key) in [(KIND_WEEKLY, "2026-W01"), (KIND_MONTHLY, "2025-12")] {
             save_report(&mut store, report_type, period_key);
         }
         let lists = load(&store, true, None).unwrap();
@@ -314,6 +322,7 @@ mod tests {
             (week.active_days, week.slices, week.active_minutes),
             (1, 2, 15)
         );
+        assert_eq!(lists.months[0].period.month.key(), "2025-12");
         assert_eq!(lists.months[0].period.reported_weeks, 1);
         assert_eq!(lists.quarters[0].period.reported_months, 1);
         assert_eq!(load(&store, false, None).unwrap().days.len(), 1);
