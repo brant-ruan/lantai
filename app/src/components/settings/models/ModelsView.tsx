@@ -30,9 +30,11 @@ import { TestBadge } from "./TestBadge";
 /** Settings > Models: the default model, agent CLIs on this Mac, model aliases and providers
  * (connections and keys). */
 
+export type ModelSettingsChange = "models" | "reuse";
+
 interface ModelsViewProps {
   /** Called after every successful change so the workbench can refresh its model list. */
-  onChanged: (settings: ModelSettings) => void;
+  onChanged: (change: ModelSettingsChange) => void;
 }
 
 export function ModelsView({ onChanged }: ModelsViewProps) {
@@ -75,13 +77,16 @@ export function ModelsView({ onChanged }: ModelsViewProps) {
       .catch((e) => setError(errorText(e)));
   }, []);
 
-  const apply = async (fn: () => Promise<ModelSettings>): Promise<boolean> => {
+  const apply = async (
+    fn: () => Promise<ModelSettings>,
+    change: ModelSettingsChange = "models",
+  ): Promise<boolean> => {
     setBusy(true);
     setError(null);
     try {
       const next = await fn();
       setSettings(next);
-      onChanged(next);
+      onChanged(change);
       return true;
     } catch (e) {
       setError(errorText(e));
@@ -333,6 +338,24 @@ export function ModelsView({ onChanged }: ModelsViewProps) {
               ))}
             </select>
           )}
+        </div>
+        <div className="settings-row">
+          <div>
+            <div className="settings-row-title">{tm.reuseAcrossModels}</div>
+            <div className="muted-line">{tm.reuseAcrossModelsTip}</div>
+          </div>
+          <label className="toggle-row">
+            <input
+              type="checkbox"
+              aria-label={tm.reuseAcrossModels}
+              checked={settings.reuseAcrossModels}
+              disabled={busy}
+              onChange={(e) => {
+                const enabled = e.target.checked;
+                void apply(() => api.setDigestReuse(enabled), "reuse");
+              }}
+            />
+          </label>
         </div>
       </div>
 

@@ -195,6 +195,85 @@ fn run(store: &mut Store, engine: &MockEngine, tz: &FixedOffset, o: &DailyOption
 }
 
 #[test]
+fn switching_models_reuses_valid_inputs_and_manual_refresh_tracks_content() {
+    let (mut store, tz) = fixture();
+    let mut o = opts();
+    run(&mut store, &mock(), &tz, &o);
+    let b = mock().named("second");
+    // The short slice has a validation engine but never went to a model.
+    let strict = estimate_daily(&store, &tz, &o.period, None, &ctx("second", &o.budgets)).unwrap();
+    assert_eq!((strict.digests_pending, strict.digests_other_model), (2, 1));
+    o.budgets.reuse_across_models = true;
+    let c = ctx("second", &o.budgets);
+    let estimate = estimate_daily(&store, &tz, &o.period, None, &c).unwrap();
+    assert_eq!(
+        (
+            estimate.digests_cached,
+            estimate.digests_pending,
+            estimate.digests_reused_other_model
+        ),
+        (2, 0, 1) // The other cached slice is raw passthrough.
+    );
+    assert!(material::pending_digests(&store, &tz, &o.period, &c)
+        .unwrap()
+        .is_empty());
+    let result = run(&mut store, &b, &tz, &o);
+    assert_eq!(result.stage1.digests_cached, 2);
+    assert_eq!(b.call_count(), 1);
+    let ids = store.slices_for_date(&o.period).unwrap();
+    let refresh = |store: &mut Store, i: usize, engine: &MockEngine, force| {
+        stage1::digest_single_slice(
+            store,
+            engine,
+            &tz,
+            ids[i].id,
+            stage1::SliceRequest {
+                budgets: &o.budgets,
+                now: o.now,
+                language: o.language,
+                force,
+            },
+        )
+        .unwrap()
+    };
+    refresh(&mut store, 0, &b, false);
+    assert_eq!(b.call_count(), 1);
+    assert_eq!(
+        store
+            .slice_digest(ids[0].id, o.language.tag)
+            .unwrap()
+            .unwrap()
+            .engine
+            .as_deref(),
+        Some("mock")
+    );
+    refresh(&mut store, 0, &b, true);
+    assert_eq!(b.call_count(), 2);
+    assert!(staleness_now(&store, &tz).is_none());
+    let different =
+        MockEngine::new(|_| Ok(DIGEST_REPLY.replace("added a mutex", "changed the lock")))
+            .named("second");
+    refresh(&mut store, 0, &different, true);
+    assert_eq!(staleness_now(&store, &tz).unwrap().changed_slices, 1);
+    assert!(matches!(
+        refresh(&mut store, 1, &b, true),
+        StoredDigest::Summary(_)
+    ));
+    assert_eq!(staleness_now(&store, &tz).unwrap().changed_slices, 2);
+    o.mode = ReportMode::Update;
+    let result = run(&mut store, &b, &tz, &o);
+    assert_eq!(result.stage1.digests_cached, 2);
+    assert!(staleness_now(&store, &tz).is_none());
+    o.budgets.reuse_across_models = false;
+    assert_eq!(
+        material::pending_digests(&store, &tz, &o.period, &ctx("mock", &o.budgets))
+            .unwrap()
+            .len(),
+        2
+    );
+}
+
+#[test]
 fn generates_report_caches_digests_and_verifies_anchors() {
     let (mut store, tz) = fixture();
     let engine = mock();
@@ -422,6 +501,38 @@ fn long_slice_is_digested_in_parts_and_parts_are_reused_when_it_grows() {
         (1, 1, 4)
     );
     assert_eq!(engine.call_count(), 10);
+
+    let mut budgets = options.budgets;
+    budgets.reuse_across_models = true;
+    let refresh = |store: &mut Store, e: &MockEngine| {
+        stage1::digest_single_slice(
+            store,
+            e,
+            &tz,
+            slice_id,
+            stage1::SliceRequest {
+                budgets: &budgets,
+                now: options.now,
+                language: options.language,
+                force: true,
+            },
+        )
+    };
+    let original = store.slice_digest(slice_id, ZH_HANS.tag).unwrap();
+    let parts = store.chunk_digests(slice_id, ZH_HANS.tag).unwrap();
+    let broken = MockEngine::new(|p| {
+        if p.contains("Part digests:") {
+            anyhow::bail!("merge failed")
+        }
+        Ok(DIGEST_REPLY.into())
+    })
+    .named("broken");
+    assert!(refresh(&mut store, &broken).is_err());
+    assert_eq!(broken.call_count(), 6);
+    assert_eq!(store.slice_digest(slice_id, ZH_HANS.tag).unwrap(), original);
+    assert_eq!(store.chunk_digests(slice_id, ZH_HANS.tag).unwrap(), parts);
+    refresh(&mut store, &engine).unwrap();
+    assert_eq!(engine.call_count(), 16);
 }
 
 #[test]
@@ -490,6 +601,18 @@ fn oversized_day_condenses_the_largest_project_before_the_report() {
     let r2 = run(&mut store, &engine, &tz, &options);
     assert_eq!((r2.projects_condensed, r2.briefs_cached), (1, 1));
     assert_eq!(engine.call_count() - calls_before, 1);
+
+    let mut shared = options;
+    shared.budgets.reuse_across_models = true;
+    let other = engine.named("second");
+    let before = other.call_count();
+    let r = run(&mut store, &other, &tz, &shared);
+    assert_eq!((r.stage1.digests_cached, r.briefs_cached), (3, 1));
+    assert_eq!(other.call_count() - before, 1);
+    assert_eq!(
+        store.project_briefs(&shared.period, ZH_HANS.tag).unwrap(),
+        briefs
+    );
 }
 
 #[test]
@@ -621,9 +744,12 @@ fn estimate_single_digest_and_cancellation_work() {
         &engine,
         &tz,
         long_slice_id,
-        &opts().budgets,
-        opts().now,
-        &crate::lang::ZH_HANS,
+        stage1::SliceRequest {
+            budgets: &opts().budgets,
+            now: opts().now,
+            language: opts().language,
+            force: false,
+        },
     )
     .unwrap();
     assert!(matches!(stored, StoredDigest::Summary(_)));

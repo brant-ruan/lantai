@@ -162,7 +162,9 @@ function DigestModel({
       {detail.digestOutdated ? (
         <> · {texts.digestOutdated}</>
       ) : (
-        other && <> · {texts.digestOtherModel(currentModel)}</>
+        other && <> · {detail.reuseAcrossModels
+          ? texts.digestReused(currentModel)
+          : texts.digestOtherModel(currentModel)}</>
       )}
     </div>
   );
@@ -364,13 +366,14 @@ export function SliceDrawer({
                   <button
                     type="button"
                     className="btn btn-secondary btn-xs"
+                    title={detail.digest ? td.refreshDigest(currentModel) : td.generateDigest}
                     disabled={digesting}
                     onClick={() => void onDigestSlice(detail.slice.id)}
                   >
                     {digesting
                       ? td.summarizing
                       : detail.digest
-                        ? td.refreshDigest
+                        ? td.refreshDigest(currentModel)
                         : td.generateDigest}
                   </button>
                 </div>

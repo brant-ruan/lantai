@@ -195,6 +195,7 @@ pub struct SliceDetailDto {
     /// Whether the next report writes `digest` again even with the model that wrote it (the
     /// record or the digest prompt changed since).
     pub digest_outdated: bool,
+    pub reuse_across_models: bool,
     pub shared_sources: Vec<SharedSourceDto>,
     pub turns: Vec<TurnDetailDto>,
 }
@@ -657,6 +658,7 @@ pub fn slice_detail(state: tauri::State<'_, AppState>, slice_id: i64) -> CmdResu
         digest: info.digest,
         digest_model,
         digest_outdated: info.outdated,
+        reuse_across_models: cfg.generation.reuse_across_models,
         turns,
     })
 }

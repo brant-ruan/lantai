@@ -149,7 +149,9 @@ What the code does not make obvious. The design behind each is in the spec.
   selected version, which may be older than the latest. History supplies numbering and
   the original generated sections for edit marks. The drawer uses `dehydrate_with` and
   `inspect_digest` so it reads each turn once. Keep digest identity and the quiet-period
-  refresh rule shared with generation.
+  refresh rule shared with generation. Validate cross-model hits using the stored writer.
+  New outputs always use the requested writer. Count only parsed summaries as model output. Keep manual refresh separate from pre-digest.
+  Batch previews must read current digest fingerprints even on a source hash cache hit.
 - **Report pipeline:** versions, input manifests, staleness and Update for daily, weekly, monthly
   and quarterly reports are shared in `aj-report/src/report_io.rs`, as are their run options
   (`ReportOptions<P>`, where only the period type differs); `daily/`, `weekly/`, `monthly/` and

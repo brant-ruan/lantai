@@ -54,19 +54,31 @@ pub fn is_cancelled(flag: Option<&Arc<AtomicBool>>) -> bool {
     flag.is_some_and(|f| f.load(Ordering::Relaxed))
 }
 
+pub struct SliceRequest<'a> {
+    pub budgets: &'a Budgets,
+    pub now: DateTime<Utc>,
+    pub language: &'static Language,
+    /// Only explicit user actions bypass all caches and short-record passthrough.
+    pub force: bool,
+}
+
 /// Summarize one slice on demand (for the drawer or idle pre-generation) and cache the result.
 pub fn digest_single_slice<Tz: TimeZone>(
     store: &mut Store,
     engine: &dyn Engine,
     tz: &Tz,
     slice_id: i64,
-    budgets: &Budgets,
-    now: DateTime<Utc>,
-    language: &'static Language,
+    request: SliceRequest<'_>,
 ) -> Result<StoredDigest>
 where
     Tz::Offset: std::fmt::Display,
 {
+    let SliceRequest {
+        budgets,
+        now,
+        language,
+        force,
+    } = request;
     let slice = store
         .slice(slice_id)?
         .with_context(|| format!("no slice S{slice_id}"))?;
@@ -81,16 +93,34 @@ where
         now,
         language,
     };
-    let mut m = material::build_one(store, tz, slice, session, &projects, &ctx)?
+    let m = material::build_one(store, tz, slice, session, &projects, &ctx)?
         .with_context(|| format!("slice S{slice_id} has no content to summarize"))?;
-    let mut dummy = Stage1Stats::default();
-    if let Some(cached) = m.digest.take() {
-        apply_llm_suggestion(store, m.session.id, &cached, &mut dummy)?;
-        return Ok(cached);
-    }
-    let outcome = summarize::summarize_slice(engine, &engine_name, &m.input(), budgets);
+    let mut stats = Stage1Stats::default();
+    let outcome = if force {
+        // An explicit refresh must succeed in full before replacing even one part.
+        let input = summarize::SliceInput {
+            prior: None,
+            cached_parts: &[],
+            ..m.input()
+        };
+        let limits = Budgets {
+            passthrough_chars: 0,
+            ..budgets.clone()
+        };
+        let fresh = summarize::summarize_slice(engine, &engine_name, &input, &limits);
+        if let Some(error) = &fresh.error {
+            bail!("{error}");
+        }
+        fresh
+    } else {
+        if let Some(cached) = m.digest {
+            apply_llm_suggestion(store, m.session.id, &cached, &mut stats)?;
+            return Ok(cached);
+        }
+        summarize::summarize_slice(engine, &engine_name, &m.input(), budgets)
+    };
     let err = outcome.error.clone();
-    let stored = record_outcome(store, &engine_name, &m, outcome, &mut dummy, &mut |_| {})?;
+    let stored = record_outcome(store, &engine_name, &m, outcome, &mut stats, &mut |_| {})?;
     if let Some(e) = err {
         bail!("{e}");
     }
@@ -174,7 +204,7 @@ pub fn run(
 /// Persist what stage 1 produced for one slice (written by the engine named `engine_name`) and
 /// fold it into the counters.
 pub(crate) fn record_outcome(
-    store: &mut Store,
+    store: &Store,
     engine_name: &str,
     m: &Material,
     outcome: SliceOutcome,
@@ -210,33 +240,35 @@ pub(crate) fn record_outcome(
             input_hash: p.input_hash.clone(),
             digest_json: p.digest_json.clone(),
             language: m.language.tag.to_string(),
-            engine: Some(engine_name.to_string()),
+            engine: p.engine.clone(),
         })
         .collect();
-    store.replace_chunk_digests(m.slice.id, m.language.tag, &rows)?;
-    if outcome.cacheable {
-        store.save_digest(
-            m.slice.id,
-            &SliceDigestRow {
-                digest_json: &serde_json::to_string(&outcome.stored)?,
-                input_hash: &m.hash,
-                language: m.language.tag,
-                covered_turn: m.last_turn(),
-                update_count: outcome.update_count,
-                engine: engine_name,
-            },
-        )?;
-    } else {
-        result.uncached.insert(m.slice.id);
-    }
+    store.atomic(|store| {
+        store.replace_chunk_digests(m.slice.id, m.language.tag, &rows)?;
+        if outcome.cacheable {
+            store.save_digest(
+                m.slice.id,
+                &SliceDigestRow {
+                    digest_json: &serde_json::to_string(&outcome.stored)?,
+                    input_hash: &m.hash,
+                    language: m.language.tag,
+                    covered_turn: m.last_turn(),
+                    update_count: outcome.update_count,
+                    engine: engine_name,
+                },
+            )?;
+        } else {
+            result.uncached.insert(m.slice.id);
+        }
 
+        apply_llm_suggestion(store, m.session.id, &outcome.stored, result)
+    })?;
     progress(&Progress::SliceDigested {
         slice_id: m.slice.id,
         title: m.title(),
         parts: split.then_some(outcome.parts.len()),
         incremental: outcome.incremental,
     });
-    apply_llm_suggestion(store, m.session.id, &outcome.stored, result)?;
     Ok(outcome.stored)
 }
 

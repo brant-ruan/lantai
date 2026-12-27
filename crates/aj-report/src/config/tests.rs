@@ -392,6 +392,27 @@ fn options_are_checked_against_the_provider() {
 }
 
 #[test]
+fn generation_policy_is_opt_in_and_round_trips() {
+    let dir = temp_dir("reuse");
+    let path = dir.join("config.toml");
+    let mut cfg = AppConfig::load(&path, file_store(&dir)).unwrap();
+    assert!(!cfg.budgets().reuse_across_models);
+    for enabled in [true, false] {
+        cfg.generation.reuse_across_models = enabled;
+        cfg.save(&path).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path)
+                .unwrap()
+                .contains("[generation]"),
+            enabled
+        );
+        cfg = AppConfig::load(&path, file_store(&dir)).unwrap();
+        assert_eq!(cfg.budgets().reuse_across_models, enabled);
+    }
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
 fn languages_are_chosen_once_saved_and_validated() {
     let dir = temp_dir("lang");
     let path = dir.join("config.toml");

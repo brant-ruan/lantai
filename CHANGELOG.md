@@ -16,6 +16,10 @@ stored data or exported IR is affected:
 
 ### Added
 
+- Reuse valid digests and task clusters across models in Settings → Models. The
+  drawer can force a fresh digest. Changed digest content flags affected projects
+  for Update in newly generated daily and weekly reports. Turn reuse off before
+  returning to an older build so it can read the configuration.
 - Choose square or rounded corners across themes in Settings → Appearance, or keep each theme’s default.
 - Classic 98 in Settings → Appearance brings the bevelled controls and navy selections
   of classic Windows applications to Lantai, with light and dark variants.

@@ -61,7 +61,7 @@ impl Store {
     /// Replace the cached parts of a slice in `language` with the given set (empty clears them);
     /// parts in other languages are kept. Every chunk must be in `language`.
     pub fn replace_chunk_digests(
-        &mut self,
+        &self,
         slice_id: i64,
         language: &str,
         chunks: &[ChunkDigestRow],
@@ -70,30 +70,31 @@ impl Store {
             chunks.iter().all(|c| c.language == language),
             "part digests in another language than {language}"
         );
-        let tx = self.conn.transaction()?;
-        tx.execute(
-            "DELETE FROM digest_chunks WHERE slice_id = ?1 AND language = ?2",
-            params![slice_id, language],
-        )?;
-        for c in chunks {
+        self.atomic(|store| {
+            let tx = &store.conn;
             tx.execute(
-                "INSERT INTO digest_chunks
+                "DELETE FROM digest_chunks WHERE slice_id = ?1 AND language = ?2",
+                params![slice_id, language],
+            )?;
+            for c in chunks {
+                tx.execute(
+                    "INSERT INTO digest_chunks
                    (slice_id, start_turn_index, end_turn_index, input_hash, digest_json, language,
                     engine)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                params![
-                    slice_id,
-                    c.start_turn_index,
-                    c.end_turn_index,
-                    c.input_hash,
-                    c.digest_json,
-                    c.language,
-                    c.engine
-                ],
-            )?;
-        }
-        tx.commit()?;
-        Ok(())
+                    params![
+                        slice_id,
+                        c.start_turn_index,
+                        c.end_turn_index,
+                        c.input_hash,
+                        c.digest_json,
+                        c.language,
+                        c.engine
+                    ],
+                )?;
+            }
+            Ok(())
+        })
     }
 
     /// The day's cached project briefs written in `language`.
@@ -163,7 +164,7 @@ mod tests {
 
     #[test]
     fn chunks_are_replaced_as_a_set_and_follow_their_slice() {
-        let mut store = Store::open_in_memory().unwrap();
+        let store = Store::open_in_memory().unwrap();
         let at = "2026-11-16T01:00:00Z".parse().unwrap();
         let events = vec![IrEvent::TurnStart {
             source_event_id: "u1".into(),

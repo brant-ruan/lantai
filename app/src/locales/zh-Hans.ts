@@ -653,7 +653,7 @@ export const zhHans = {
     modifiedFiles: (n: number) => `修改的文件（${n}）`,
     digest: "切片摘要",
     summarizing: "正在摘要…",
-    refreshDigest: "重新摘要",
+    refreshDigest: (model: string | null) => model ? `用 ${model} 重新摘要` : "重新摘要",
     generateDigest: "生成摘要",
     noDigest: "还没有摘要。",
     digestModel: (name: string) => `由 ${name} 生成`,
@@ -661,6 +661,7 @@ export const zhHans = {
     digestNoModel: "内容较短，直接使用原文，没有经过模型",
     digestTime: (time: string) => `生成于 ${time}`,
     digestTimeUnknown: "生成时间未记录",
+    digestReused: (current: string) => `用 ${current} 生成报告时会复用这份摘要。`,
     digestOtherModel: (current: string) => `用 ${current} 生成报告时会重新摘要这一段。`,
     digestOutdated: "下次生成报告时会重新摘要这一段：记录或摘要格式已有变化。",
     goal: "目标：",
@@ -1054,8 +1055,8 @@ export const zhHans = {
     retry: (n: number) => `${n} 个待重新摘要`,
     estimateLayered: (kind: string, parts: number, slices: number) =>
       `${parts} 份${zhPartReport(kind)} · ${slices} 个切片`,
-    estimate: (slices: number, cached: number, pending: number, otherModel: number) =>
-      `${slices} 个切片（已缓存 ${cached}，待摘要 ${pending}${otherModel > 0 ? `，其中 ${otherModel} 个此前由其他模型摘要` : ""}）`,
+    estimate: (slices: number, cached: number, pending: number, otherModel: number, reused: number) =>
+      `${slices} 个切片（已缓存 ${cached}${reused > 0 ? `，其中跨模型复用 ${reused} 个` : ""}，待摘要 ${pending}${otherModel > 0 ? `，其中 ${otherModel} 个此前由其他模型摘要` : ""}）`,
     chars: (n: string) => ` · 约 ${n} 字符`,
     unreportedParts: (kind: string, period: string) =>
       `${period} 中还没有${zhPartReport(kind)}的活跃${zhPart(kind)}：`,
@@ -1210,6 +1211,8 @@ export const zhHans = {
     loading: "正在加载模型设置…",
     dismiss: "关闭",
     defaultModel: "默认模型",
+    reuseAcrossModels: "允许跨模型复用摘要",
+    reuseAcrossModelsTip: "切换模型时复用仍然有效的会话摘要和任务聚类。可在会话详情中用当前模型重新摘要。",
     defaultModelTip: "生成切片摘要和报告时使用，除非在报告工具栏里另选了模型。",
     models: "模型",
     modelsTip: "你为某个提供方的模型及其选项起的名字。可以在下方「提供方」里用「浏览模型」快速启用。",

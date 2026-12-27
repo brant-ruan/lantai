@@ -40,6 +40,9 @@
 //! language = "auto"    # interface language: "auto" follows the system, or a language tag
 //! check_updates = false # look for a new release on GitHub on start and once a day
 //!
+//! [generation]
+//! reuse_across_models = false  # accept valid digests and clusters from other writers
+//!
 //! [budgets]            # optional
 //! chunk_chars = 40000  # longest record in one digest request (characters)
 //! stage2_chars = 60000 # most material in one report request (characters)
@@ -94,6 +97,8 @@ pub struct AppConfig {
     /// Size limits; tune them to the context window of the model in use.
     #[serde(default)]
     pub budgets: BudgetConfig,
+    #[serde(default, skip_serializing_if = "GenerationConfig::is_empty")]
+    pub generation: GenerationConfig,
     /// How activity is cut into days.
     #[serde(default)]
     pub slicing: SlicingConfig,
@@ -214,6 +219,19 @@ impl UiConfig {
     }
 }
 
+/// Shared generation policy for the app and CLI.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct GenerationConfig {
+    pub reuse_across_models: bool,
+}
+
+impl GenerationConfig {
+    fn is_empty(&self) -> bool {
+        !self.reuse_across_models
+    }
+}
+
 /// Optional overrides of the default [`Budgets`].
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -247,6 +265,7 @@ impl AppConfig {
                 models: BTreeMap::new(),
                 agents: BTreeMap::new(),
                 budgets: BudgetConfig::default(),
+                generation: GenerationConfig::default(),
                 slicing: SlicingConfig::default(),
                 report: ReportConfig::default(),
                 ui: UiConfig::default(),
@@ -436,6 +455,7 @@ impl AppConfig {
     pub fn budgets(&self) -> Budgets {
         let defaults = Budgets::default();
         Budgets {
+            reuse_across_models: self.generation.reuse_across_models,
             chunk_chars: self.budgets.chunk_chars.unwrap_or(defaults.chunk_chars),
             stage2_chars: self.budgets.stage2_chars.unwrap_or(defaults.stage2_chars),
             quiet_minutes: self.budgets.quiet_minutes.unwrap_or(defaults.quiet_minutes),

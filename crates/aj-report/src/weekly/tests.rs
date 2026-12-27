@@ -135,6 +135,73 @@ fn writes_one_section_per_project_with_program_statistics() {
 }
 
 #[test]
+fn weekly_update_and_cached_preview_follow_manual_digest_changes() {
+    use crate::batch::{InputCache, Planner};
+    use crate::rollup::Granularity;
+    use crate::stage1::{digest_single_slice, SliceRequest};
+
+    let (mut store, tz) = fixture();
+    let mut o = opts();
+    o.budgets.reuse_across_models = true;
+    generate_weekly(&mut store, &mock(), &tz, &o, &mut |_| {}).unwrap();
+    let cache = InputCache::default();
+    let planner = Planner {
+        cache: Some(&cache),
+        cancelled: &|| false,
+    };
+    let stale = |store: &Store| {
+        planner
+            .plan_batch(
+                store,
+                &tz,
+                Granularity::Weekly,
+                &["2026-W47".into()],
+                false,
+                &o.budgets,
+                o.language,
+            )
+            .unwrap()
+            .stale_count
+    };
+    assert_eq!(stale(&store), 0);
+    let digest = MockEngine::new(|_| {
+        Ok(r#"{"goal":"new","changes":[{"text":"dependency","turns":[0]}]}"#.into())
+    })
+    .named("second");
+    let lib = store.find_project("lib").unwrap().unwrap().id;
+    let slice = store
+        .slices_for_date("2026-11-17")
+        .unwrap()
+        .into_iter()
+        .find(|s| {
+            let session = store.session(s.session_id).unwrap().unwrap();
+            s.effective_project(&session) == Some(lib)
+        })
+        .unwrap();
+    digest_single_slice(
+        &mut store,
+        &digest,
+        &tz,
+        slice.id,
+        SliceRequest {
+            budgets: &o.budgets,
+            now: o.now,
+            language: o.language,
+            force: true,
+        },
+    )
+    .unwrap();
+    assert_eq!(stale(&store), 1);
+    let engine = mock().named("third");
+    o.mode = ReportMode::Update;
+    let result = generate_weekly(&mut store, &engine, &tz, &o, &mut |_| {}).unwrap();
+    assert_eq!(result.projects_written, vec!["lib"]);
+    assert_eq!(result.stage1.digests_cached, 1);
+    assert_eq!(engine.call_count(), 1);
+    assert_eq!(stale(&store), 0);
+}
+
+#[test]
 fn update_rewrites_only_projects_with_new_material() {
     let (mut store, tz) = fixture();
     let engine = mock();

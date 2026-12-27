@@ -30,6 +30,8 @@ pub struct Material {
     pub turns: Vec<DehydratedTurn>,
     /// The slice's cached digest in the report language, whether or not it is still valid.
     pub cached: Option<CachedDigest>,
+    /// Raw passthrough also records an engine for validation, but has no model writer.
+    summary_from_other_model: bool,
     pub previous_digest: Option<String>,
     pub cached_parts: Vec<PartDigest>,
     /// Existing projects passed to stage 1 when the session still needs a suggestion.
@@ -105,7 +107,7 @@ pub fn candidate_projects(store: &Store) -> Result<Vec<CandidateProject>> {
 
 fn previous_digest(store: &Store, slice: &SliceRow, lang: &str) -> Result<Option<String>> {
     Ok(match store.previous_slice(slice)? {
-        Some(p) => store.slice_digest(p.id, lang)?.map(|d| d.digest_json),
+        Some(p) => store.slice_digest_json(p.id, lang)?,
         None => None,
     })
 }
@@ -151,6 +153,7 @@ where
         .chunk_digests(slice.id, lang)?
         .into_iter()
         .map(|c| PartDigest {
+            engine: c.engine,
             start_turn: c.start_turn_index,
             end_turn: c.end_turn_index,
             input_hash: c.input_hash,
@@ -172,6 +175,7 @@ where
         project_name,
         turns,
         cached,
+        summary_from_other_model: false,
         previous_digest,
         cached_parts,
         candidate_projects,
@@ -188,7 +192,15 @@ where
         return Ok(Some(material));
     };
     let cached: Option<StoredDigest> = serde_json::from_str(&row.digest_json).ok();
-    if reusable(row, &material.hash, live) {
+    material.summary_from_other_model = matches!(cached, Some(StoredDigest::Summary(_)))
+        && row.engine.as_deref().is_some_and(|e| e != ctx.engine_name);
+    // Keep material.hash tied to the requested engine for any new write.
+    let writer = ctx
+        .budgets
+        .cache_writer(ctx.engine_name, row.engine.as_deref());
+    let other_hash =
+        (writer != ctx.engine_name).then(|| slice_hash(&material.input(), writer, ctx.budgets));
+    if reusable(row, other_hash.as_deref().unwrap_or(&material.hash), live) {
         material.digest = cached;
     } else if let (Some(StoredDigest::Summary(digest)), Some(covered)) = (cached, row.covered_turn)
     {
@@ -205,19 +217,27 @@ where
     Ok(Some(material))
 }
 
-/// How many slices waiting for a digest already have one in the report language from
-/// another engine: the ones that switching models made pending.
-pub fn pending_from_other_engine(materials: &[Material], engine_name: &str) -> usize {
-    materials
-        .iter()
-        .filter(|m| m.digest.is_none())
-        .filter(|m| {
-            m.cached
-                .as_ref()
-                .and_then(|c| c.engine.as_deref())
-                .is_some_and(|e| e != engine_name)
-        })
-        .count()
+/// The same breakdown drives both daily and weekly estimates.
+#[derive(Default)]
+pub(crate) struct DigestCounts {
+    pub cached: usize,
+    pub pending: usize,
+    pub reused_other: usize,
+    pub pending_other: usize,
+}
+
+pub(crate) fn digest_counts(materials: &[Material]) -> DigestCounts {
+    let mut counts = DigestCounts::default();
+    for m in materials {
+        if m.digest.is_some() {
+            counts.cached += 1;
+            counts.reused_other += usize::from(m.summary_from_other_model);
+        } else {
+            counts.pending += 1;
+            counts.pending_other += usize::from(m.summary_from_other_model);
+        }
+    }
+    counts
 }
 
 /// Drawer data from the same turns used for the displayed entries.

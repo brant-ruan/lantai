@@ -203,6 +203,11 @@ dehydration. Inclusion, project ownership, manifest and report status are read
 again. Digest caches, language, model and budget settings never enter a slice
 content hash. No model-dependent plan or digest state is cached.
 
+Since these measurements, daily and weekly previews also read the current digest
+body for each included slice and compare its fingerprint with the saved manifest.
+A manual refresh can change that body while the turn stamp stays the same. The
+timings above predate this extra read.
+
 Validation still reads all candidate turns. For T turns,
 the repeated check visits O(T) turns and only dehydrates slices that changed
 or missed the cache. A change to one turn may require its whole slice. This

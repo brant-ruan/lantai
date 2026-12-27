@@ -20,7 +20,7 @@ use aj_report::{
     monthly::{estimate_monthly, generate_monthly},
     quarterly::{estimate_quarterly, generate_quarterly},
     rollup::{project_rollup, Granularity},
-    stage1::digest_single_slice,
+    stage1::{digest_single_slice, SliceRequest},
     versions,
     weekly::{estimate_weekly, generate_weekly},
     Engine, ReportMode, ReportOptions, StoredDigest, DEFAULT_CONCURRENCY,
@@ -120,6 +120,7 @@ pub fn get_weekly_report_state(
                 digests_cached: est.digests_cached,
                 digests_pending: est.digests_pending,
                 digests_other_model: est.digests_other_model,
+                digests_reused_other_model: est.digests_reused_other_model,
                 // Weekly material size depends on per-day condensing; not estimated.
                 estimated_chars: 0,
                 staleness: est.staleness.map(Into::into),
@@ -188,6 +189,7 @@ fn layered_estimate(est: LayeredEstimate) -> ReportEstimateDto {
         digests_cached: est.parts_reported,
         digests_pending: est.unreported_parts.len(),
         digests_other_model: 0,
+        digests_reused_other_model: 0,
         estimated_chars: est.estimated_chars,
         staleness: est.staleness.map(Into::into),
         unreported_parts: est.unreported_parts,
@@ -253,6 +255,7 @@ pub async fn digest_slice_now(
     state: tauri::State<'_, AppState>,
     slice_id: i64,
     engine: Option<String>,
+    force: bool,
 ) -> CmdResult<StoredDigest> {
     let cfg = state.load_config()?;
     let language = state.report_language(&[])?;
@@ -267,9 +270,12 @@ pub async fn digest_slice_now(
             built_engine.as_ref(),
             &Local,
             slice_id,
-            &budgets,
-            Utc::now(),
-            language,
+            SliceRequest {
+                budgets: &budgets,
+                now: Utc::now(),
+                language,
+                force,
+            },
         )
         .map_err(CmdError::from)
     })

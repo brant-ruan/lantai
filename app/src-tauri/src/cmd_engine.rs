@@ -49,6 +49,7 @@ pub struct ModelSettingsDto {
     pub key_store: String,
     /// `None` when no model is configured.
     pub default_model: Option<String>,
+    pub reuse_across_models: bool,
     pub providers: Vec<ProviderDto>,
     pub models: Vec<ModelDto>,
 }
@@ -126,6 +127,7 @@ fn settings_dto(state: &AppState, cfg: &AppConfig) -> ModelSettingsDto {
     ModelSettingsDto {
         config_path: state.config_path().to_string_lossy().into_owned(),
         key_store: cfg.keystore().describe(),
+        reuse_across_models: cfg.generation.reuse_across_models,
         default_model: cfg.default_model_name().map(str::to_string),
         providers: cfg
             .providers
@@ -245,6 +247,17 @@ pub fn delete_model(
     alias: String,
 ) -> CmdResult<ModelSettingsDto> {
     modify(&state, |cfg| cfg.remove_model(&alias))
+}
+
+#[tauri::command(async)]
+pub fn set_digest_reuse(
+    state: tauri::State<'_, AppState>,
+    enabled: bool,
+) -> CmdResult<ModelSettingsDto> {
+    modify(&state, |cfg| {
+        cfg.generation.reuse_across_models = enabled;
+        Ok(())
+    })
 }
 
 #[tauri::command(async)]

@@ -44,6 +44,7 @@ pub struct WeeklyEstimate {
     pub digests_pending: usize,
     /// Of the pending ones, those with a digest from another model.
     pub digests_other_model: usize,
+    pub digests_reused_other_model: usize,
     /// `None` when the report is up to date or has no version to compare with.
     pub staleness: Option<Staleness>,
 }
@@ -108,13 +109,14 @@ where
     Tz::Offset: std::fmt::Display,
 {
     let c = collect_week(store, tz, week, project, ctx)?;
-    let cached = c.materials.iter().filter(|m| m.digest.is_some()).count();
+    let counts = material::digest_counts(&c.materials);
     Ok(WeeklyEstimate {
         slices_used: c.materials.len(),
         slices_ignored: c.ignored,
-        digests_cached: cached,
-        digests_pending: c.materials.len() - cached,
-        digests_other_model: material::pending_from_other_engine(&c.materials, ctx.engine_name),
+        digests_cached: counts.cached,
+        digests_pending: counts.pending,
+        digests_other_model: counts.pending_other,
+        digests_reused_other_model: counts.reused_other,
         staleness: report_io::staleness(store, KIND_WEEKLY, &week.key(), project, &c.materials)?,
     })
 }
@@ -293,7 +295,7 @@ where
     let prompt_hash = digest::hash_parts(&[&instructions]);
     let instructions = prompt_library::with_language(&instructions, lang);
     let report_pid = report_io::report_project_id(store, opts.project.as_deref())?;
-    let current = report_io::current_inputs(&materials);
+    let mut current = report_io::current_inputs(&materials);
 
     // ---- Decide what to write ------------------------------------------------
     let base: Option<Base> = match opts.mode {
@@ -331,6 +333,7 @@ where
         &mut result.stage1,
         progress,
     )?;
+    report_io::record_digests(&mut current, &targets)?;
     result.warnings.append(&mut result.stage1.warnings);
 
     // ---- Project weeks (needs the store, so on this thread) --------------------
@@ -358,6 +361,7 @@ where
             };
             cached.extend(CachedBrief::from_rows(
                 store.project_briefs(date, lang.tag)?,
+                opts.budgets.reuse_across_models,
             ));
             days.push((date.parse::<NaiveDate>()?, rendered));
         }

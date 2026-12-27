@@ -689,7 +689,7 @@ export const en = {
     modifiedFiles: (n: number) => `Modified files (${n})`,
     digest: "Slice digest",
     summarizing: "Summarizing...",
-    refreshDigest: "Refresh digest",
+    refreshDigest: (model: string | null) => model ? `Refresh with ${model}` : "Refresh digest",
     generateDigest: "Generate digest",
     noDigest: "No digest yet.",
     digestModel: (name: string) => `Written by ${name}`,
@@ -697,6 +697,7 @@ export const en = {
     digestNoModel: "Short enough to be used as it is; no model was involved",
     digestTime: (time: string) => `written ${time}`,
     digestTimeUnknown: "time not recorded",
+    digestReused: (current: string) => `Reports written with ${current} will reuse this digest.`,
     digestOtherModel: (current: string) =>
       `Generating with ${current} will digest this slice again.`,
     digestOutdated:
@@ -1104,8 +1105,8 @@ export const en = {
     retry: (n: number) => `${n} to digest again`,
     estimateLayered: (kind: string, parts: number, slices: number) =>
       `${parts} ${partOf(kind)}ly ${parts === 1 ? "report" : "reports"} \u00b7 ${slices} slices`,
-    estimate: (slices: number, cached: number, pending: number, otherModel: number) =>
-      `${slices} slices (${cached} cached, ${pending} pending${otherModel > 0 ? `, ${otherModel} of them digested by another model before` : ""})`,
+    estimate: (slices: number, cached: number, pending: number, otherModel: number, reused: number) =>
+      `${slices} slices (${cached} cached${reused > 0 ? ` including ${reused} from other models` : ""}, ${pending} pending${otherModel > 0 ? `, ${otherModel} of them digested by another model before` : ""})`,
     chars: (n: string) => ` \u00b7 ~${n} chars`,
     unreportedParts: (kind: string, period: string) =>
       `Active ${partOf(kind)}s in ${period} without a ${partOf(kind)}ly report yet:`,
@@ -1264,6 +1265,8 @@ export const en = {
     loading: "Loading model settings\u2026",
     dismiss: "Dismiss",
     defaultModel: "Default model",
+    reuseAcrossModels: "Reuse digests across models",
+    reuseAcrossModelsTip: "Keep valid session digests and task clusters when switching models. Refresh any digest with the selected model in the session drawer.",
     defaultModelTip:
       "Used for slice digests and reports unless another model is picked in the report toolbar.",
     models: "Models",

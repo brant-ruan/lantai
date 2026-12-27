@@ -99,6 +99,7 @@ impl Planner<'_> {
         store: &Store,
         tz: &Tz,
         dates: &[String],
+        language: &str,
     ) -> Result<CurrentInputs>
     where
         Tz::Offset: std::fmt::Display,
@@ -129,6 +130,9 @@ impl Planner<'_> {
                     }
                 };
                 entry.slices.insert(slice.id, hash);
+                if let Some(json) = store.slice_digest_json(slice.id, language)? {
+                    entry.record_digest(slice.id, language, &json);
+                }
             }
         }
         Ok(current)

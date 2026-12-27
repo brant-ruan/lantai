@@ -161,6 +161,8 @@ export const api = {
     invoke<ModelSettings>("save_model", { originalAlias, alias, model }),
   deleteModel: (alias: string) =>
     invoke<ModelSettings>("delete_model", { alias }),
+  setDigestReuse: (enabled: boolean) =>
+    invoke<ModelSettings>("set_digest_reuse", { enabled }),
   setDefaultModel: (alias: string) =>
     invoke<ModelSettings>("set_default_model", { alias }),
   listProviderModels: (
@@ -280,8 +282,8 @@ export const api = {
     sinceDate: string | null;
     untilDate: string | null;
   }) => invoke<ProjectRollup>("get_project_rollup", params),
-  digestSliceNow: (sliceId: number, engine: string | null) =>
-    invoke<StoredDigest>("digest_slice_now", { sliceId, engine }),
+  digestSliceNow: (sliceId: number, engine: string | null, mode: "manual" | "background") =>
+    invoke<StoredDigest>("digest_slice_now", { sliceId, engine, force: mode === "manual" }),
   /** Slices of a day with no digest `engine` would reuse, as generating would judge them. */
   predigestCandidates: (date: string, engine: string | null) =>
     invoke<PreDigestCandidate[]>("predigest_candidates", { date, engine }),

@@ -23,8 +23,9 @@ pub struct ReportEstimateDto {
     pub slices_ignored: usize,
     pub digests_cached: usize,
     pub digests_pending: usize,
-    /// Of the pending digests, those another model wrote before (a model switch redoes them).
+    /// Of the pending digests, those previously written by another model.
     pub digests_other_model: usize,
+    pub digests_reused_other_model: usize,
     pub estimated_chars: usize,
     /// Set when the current version was generated from different material than there is now.
     pub staleness: Option<StalenessDto>,
@@ -337,6 +338,7 @@ impl From<DailyEstimate> for ReportEstimateDto {
             digests_cached: est.digests_cached,
             digests_pending: est.digests_pending,
             digests_other_model: est.digests_other_model,
+            digests_reused_other_model: est.digests_reused_other_model,
             estimated_chars: est.estimated_chars,
             staleness: est.staleness.map(Into::into),
             unreported_parts: Vec::new(),

@@ -6,7 +6,6 @@ import { DENSITY_OPTIONS, type CornerStyle } from "../../themes";
 import type {
   DensityId,
   Diagnostics,
-  ModelSettings,
   ProjectsOverview,
   PromptItem,
   AgentSource,
@@ -25,7 +24,7 @@ import type { UpdateCheckApi } from "../../hooks/useUpdateCheck";
 import { DayBoundarySetting } from "./DayBoundarySetting";
 import { HealthView } from "./HealthView";
 import { InfoTip } from "../InfoTip";
-import { ModelsView } from "./models/ModelsView";
+import { ModelsView, type ModelSettingsChange } from "./models/ModelsView";
 import { ProjectsView } from "./ProjectsView";
 import { PromptsView, promptsForReportLanguage } from "./PromptsView";
 import { useLanguage } from "../../i18n";
@@ -91,7 +90,7 @@ interface SettingsModalProps {
   onSetRuleAuto: (id: number, autoApply: boolean) => Promise<void>;
   health: Diagnostics | null;
   onRefreshHealth: () => Promise<void>;
-  onModelsChanged: (settings: ModelSettings) => void;
+  onModelsChanged: (change: ModelSettingsChange) => void;
   agentSources: AgentSource[];
   agentSwitches: AgentSwitch[];
   onUpdateAgent: (agent: string, enabled: boolean, preDigest: boolean) => void;

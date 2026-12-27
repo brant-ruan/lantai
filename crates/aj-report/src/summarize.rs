@@ -21,9 +21,11 @@ use crate::digest::{
 use crate::engine::Engine;
 use crate::lang::Language;
 
-/// Size limits (in characters) and the limits on incremental work for live slices.
+/// Limits and reuse policy shared by generation and previews.
 #[derive(Debug, Clone)]
 pub struct Budgets {
+    /// Accept intermediate results whose other inputs match their original writer.
+    pub reuse_across_models: bool,
     /// Slices shorter than this skip the model entirely.
     pub passthrough_chars: usize,
     /// Largest record sent in one stage 1 request; longer slices are split into parts.
@@ -39,9 +41,20 @@ pub struct Budgets {
     pub batch_concurrency: usize,
 }
 
+impl Budgets {
+    pub(crate) fn cache_writer<'a>(&self, requested: &'a str, stored: Option<&'a str>) -> &'a str {
+        if self.reuse_across_models {
+            stored.unwrap_or(requested)
+        } else {
+            requested
+        }
+    }
+}
+
 impl Default for Budgets {
     fn default() -> Self {
         Self {
+            reuse_across_models: false,
             passthrough_chars: 800,
             chunk_chars: 40_000,
             stage2_chars: 60_000,
@@ -65,6 +78,7 @@ pub struct PriorDigest {
 /// The digest of one part of a slice, as cached.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PartDigest {
+    pub engine: Option<String>,
     pub start_turn: i64,
     pub end_turn: i64,
     pub input_hash: String,
@@ -283,32 +297,37 @@ pub fn summarize_slice(
             candidate_projects: &[],
             ..ctx
         };
-        let input_hash = hash_parts(&[
-            DIGEST_PROMPT_VERSION,
-            engine_name,
-            &record,
-            input.user_note.unwrap_or(""),
-            previous_marker(input.previous_digest),
-            &earlier,
-        ]);
+        let part_hash = |writer: &str| {
+            hash_parts(&[
+                DIGEST_PROMPT_VERSION,
+                writer,
+                &record,
+                input.user_note.unwrap_or(""),
+                previous_marker(input.previous_digest),
+                &earlier,
+            ])
+        };
 
         let cached = input
             .cached_parts
             .iter()
             .find(|c| {
-                c.start_turn == start_turn && c.end_turn == end_turn && c.input_hash == input_hash
+                c.start_turn == start_turn
+                    && c.end_turn == end_turn
+                    && c.input_hash
+                        == part_hash(budgets.cache_writer(engine_name, c.engine.as_deref()))
             })
-            .and_then(|c| serde_json::from_str::<Digest>(&c.digest_json).ok());
-        let digest = match cached {
-            Some(d) => {
+            .and_then(|c| Some((c, serde_json::from_str::<Digest>(&c.digest_json).ok()?)));
+        let (digest, writer, input_hash) = match cached {
+            Some((c, d)) => {
                 outcome.parts_cached += 1;
-                d
+                (d, c.engine.clone(), c.input_hash.clone())
             }
             None => match request_digest(engine, &build_prompt(&record, &part_ctx, input.language))
             {
                 Ok(d) => {
                     outcome.parts_generated += 1;
-                    d
+                    (d, Some(engine_name.to_owned()), part_hash(engine_name))
                 }
                 Err(e) => {
                     // Keep the parts that did succeed so the next run only redoes the rest.
@@ -332,6 +351,7 @@ pub fn summarize_slice(
         }
         earlier.push('\n');
         outcome.parts.push(PartDigest {
+            engine: writer,
             start_turn,
             end_turn,
             input_hash,
@@ -525,6 +545,22 @@ mod tests {
         assert!(!prompts[2].contains("### T0"));
         // The merge sees every part digest.
         assert!(prompts[3].contains("Part 3 (T4-T5):"));
+    }
+
+    #[test]
+    fn reused_chunks_retain_their_writer_and_original_hash() {
+        let e = engine();
+        let first = summarize_slice(&e, "a", &input(&turns(6, 100), &[]), &budgets());
+        let shared = Budgets {
+            reuse_across_models: true,
+            ..budgets()
+        };
+        let second = summarize_slice(&e, "b", &input(&turns(7, 100), &first.parts), &shared);
+        assert_eq!((second.parts_cached, second.parts_generated), (3, 1));
+        assert_eq!(second.parts[..3], first.parts);
+        assert_eq!(second.parts[3].engine.as_deref(), Some("b"));
+        let strict = summarize_slice(&e, "b", &input(&turns(7, 100), &second.parts), &budgets());
+        assert_eq!(strict.parts_generated, 3);
     }
 
     #[test]

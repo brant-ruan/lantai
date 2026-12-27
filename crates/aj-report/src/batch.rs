@@ -231,7 +231,7 @@ impl Planner<'_> {
                         } else {
                             vec![period.clone()]
                         };
-                        let current = self.inputs(store, tz, &dates)?;
+                        let current = self.inputs(store, tz, &dates, language.tag)?;
                         let stale = match json {
                             Some(json) => {
                                 report_io::staleness_from_manifest(store, &json, &current)?

@@ -53,6 +53,8 @@ pub struct ProjectClusters {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CachedBrief {
+    /// Writer to validate against when cross-model reuse is enabled.
+    reuse_writer: Option<String>,
     pub project: String,
     pub input_hash: String,
     pub clusters_json: String,
@@ -60,9 +62,10 @@ pub struct CachedBrief {
 
 impl CachedBrief {
     /// The briefs stored in `rows` (read for one language).
-    pub fn from_rows(rows: Vec<ProjectBriefRow>) -> Vec<CachedBrief> {
+    pub fn from_rows(rows: Vec<ProjectBriefRow>, reuse: bool) -> Vec<CachedBrief> {
         rows.into_iter()
             .map(|b| CachedBrief {
+                reuse_writer: b.engine.filter(|_| reuse),
                 project: b.project,
                 input_hash: b.input_hash,
                 clusters_json: b.clusters_json,
@@ -176,7 +179,15 @@ fn cluster_one(
     let input_hash = brief_hash(engine_name, material);
     let hit = cached
         .iter()
-        .find(|c| c.project == material.project && c.input_hash == input_hash)
+        .find(|c| {
+            c.project == material.project
+                && match c.reuse_writer.as_deref() {
+                    Some(writer) if writer != engine_name => {
+                        c.input_hash == brief_hash(writer, material)
+                    }
+                    _ => c.input_hash == input_hash,
+                }
+        })
         .and_then(|c| serde_json::from_str::<ProjectClusters>(&c.clusters_json).ok());
     if let Some(clusters) = hit {
         return Outcome::Cached(clusters);
@@ -236,6 +247,7 @@ fn condense_many(
                 result.to_save.push((
                     i,
                     CachedBrief {
+                        reuse_writer: None,
                         project: material.project.clone(),
                         input_hash,
                         clusters_json: serde_json::to_string(&clusters).unwrap_or_default(),

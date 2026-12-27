@@ -348,6 +348,17 @@ impl Store {
             .optional()?)
     }
 
+    /// Read just the body for report fingerprints and previous-day context.
+    pub fn slice_digest_json(&self, slice_id: i64, language: &str) -> Result<Option<String>> {
+        Ok(self
+            .conn
+            .prepare_cached(
+                "SELECT digest_json FROM slice_digests WHERE slice_id = ?1 AND language = ?2",
+            )?
+            .query_row(params![slice_id, language], |r| r.get(0))
+            .optional()?)
+    }
+
     /// Cache a slice's digest in its language, stamped with the current time; a digest in another
     /// language is kept.
     pub fn save_digest(&self, slice_id: i64, digest: &SliceDigestRow) -> Result<()> {

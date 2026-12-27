@@ -5,7 +5,7 @@ What Lantai does today, what comes next, and what was set aside. The design of w
 The [runtime performance results](PERFORMANCE.md) cover all four optimization phases,
 including the remaining costs and the limits of the measurements.
 
-## Where it stands (0.12.2)
+## Where it stands (working tree)
 
 - **Responsiveness:** The sidebar shares daily activity across periods and validates
   cached slice hashes for background checks. Navigation and search reuse unchanged
@@ -23,7 +23,8 @@ including the remaining costs and the limits of the measurements.
 - **Models:** any OpenAI-compatible endpoint (with presets, local servers included), or the Claude
   Code and Codex CLIs, found on request and run with the fewest tools each allows; no model is
   built in. Reasoning effort and temperature per alias; digests and reports record which model
-  wrote them and when. Common failures are explained.
+  wrote them and when. Cross-model reuse of digests and clusters is optional.
+  Common failures are explained.
 - **Evening review:** a day's sessions laid out by project, assignment rules and suggestions,
   ignoring sessions, batch operations across days, a configurable day boundary; agent replies in
   the session drawer rendered as Markdown or shown raw.
@@ -138,22 +139,23 @@ stale once; that is expected.
 
 ### Smaller items
 
-- **Regenerate digests.** A digest that came out wrong stays cached until the model, the turns or
-  the note change, so there is no direct way to redo it. Add "Regenerate digest" to the session
-  drawer, and an option on a daily report's Update to redo that day's digests too. It bypasses the
-  cache once and stores the new digest; the report then shows as stale and Update rewrites only
-  the affected project's section.
+- **Regenerate a day's digests.** The drawer can now redo a single digest. Consider a
+  separate option on a daily report's Update to redo all of that day's digests.
 - **Replace `chrono`.** RustSec marks it unmaintained (RUSTSEC-2026-0543, informational, no known
   vulnerability); move date handling to `jiff` or `time`. Local dates and the day boundary depend
   on it, so the slicing tests must pass unchanged.
 - A ledger of Lantai's own model calls (stage, model, tokens, time, outcome) for the dashboard's
   "Lantai itself" panel. Needs a new table.
-- A model per stage: a cheap, fast model for digests and a stronger one for reports.
 - Per-project privacy modes: `logical_projects.privacy_mode` already exists (`default`,
   `local_only`, `never_send`) but is not enforced or shown yet. `local_only` would allow only
   local engines for the project; `never_send` would show it without ever sending it to a model.
 
 ## Later
+
+- **Models by stage.** Let users choose separate models for session digests, task
+  clustering, report writing and the year in review. Clustering can inherit the digest
+  model and the year can inherit the report model. Keep these choices independent of
+  whether valid intermediate results can be reused across models.
 
 - **Category activity and year in review.** Add active time by category (union overlapping
   intervals across member projects), category statistics and a category breakdown in the

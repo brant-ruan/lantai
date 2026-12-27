@@ -41,6 +41,7 @@ pub struct DailyEstimate {
     pub digests_pending: usize,
     /// Of the pending ones, those with a digest from another model.
     pub digests_other_model: usize,
+    pub digests_reused_other_model: usize,
     pub estimated_chars: usize,
     /// `None` when the report is up to date or has no version to compare with.
     pub staleness: Option<Staleness>,
@@ -88,12 +89,7 @@ where
     Tz::Offset: std::fmt::Display,
 {
     let collected = material::collect(store, tz, date, project, ctx)?;
-    let slices_used = collected.materials.len();
-    let digests_cached = collected
-        .materials
-        .iter()
-        .filter(|m| m.digest.is_some())
-        .count();
+    let counts = material::digest_counts(&collected.materials);
     let estimated_chars: usize = collected
         .materials
         .iter()
@@ -108,14 +104,12 @@ where
         })
         .sum();
     Ok(DailyEstimate {
-        slices_used,
+        slices_used: collected.materials.len(),
         slices_ignored: collected.ignored,
-        digests_cached,
-        digests_pending: slices_used.saturating_sub(digests_cached),
-        digests_other_model: material::pending_from_other_engine(
-            &collected.materials,
-            ctx.engine_name,
-        ),
+        digests_cached: counts.cached,
+        digests_pending: counts.pending,
+        digests_other_model: counts.pending_other,
+        digests_reused_other_model: counts.reused_other,
         estimated_chars,
         staleness: report_io::staleness(store, KIND_DAILY, date, project, &collected.materials)?,
     })
@@ -167,7 +161,7 @@ where
     let prompt_hash = digest::hash_parts(&[&instructions]);
     let instructions = prompt_library::with_language(&instructions, lang);
     let report_pid = report_io::report_project_id(store, opts.project.as_deref())?;
-    let current = report_io::current_inputs(&materials);
+    let mut current = report_io::current_inputs(&materials);
 
     // ---- Decide what to write ------------------------------------------------
     let base = match opts.mode {
@@ -205,6 +199,7 @@ where
         &mut result.stage1,
         progress,
     )?;
+    report_io::record_digests(&mut current, &targets)?;
     result.warnings.append(&mut result.stage1.warnings);
 
     // ---- Stage 2: aggregate and generate ------------------------------------
@@ -331,8 +326,10 @@ fn condense(
     if total > opts.budgets.stage2_chars || sections.iter().any(brief::needs_clustering) {
         progress(&Progress::ClusteringProjects);
     }
-    let cached_briefs =
-        CachedBrief::from_rows(store.project_briefs(&opts.period, opts.language.tag)?);
+    let cached_briefs = CachedBrief::from_rows(
+        store.project_briefs(&opts.period, opts.language.tag)?,
+        opts.budgets.reuse_across_models,
+    );
     let condensed = brief::condense_if_needed(
         engine,
         engine_name,

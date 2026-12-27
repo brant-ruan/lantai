@@ -185,6 +185,8 @@ flowchart LR
 
 **添加模型。** 打开「设置 → 模型」。「查找本机工具」会在登录 shell 的 `PATH` 里找 `claude` 和 `codex`（只运行 `--version`，是否已登录用「测试」确认）。「添加提供方」需要接口地址和密钥，并能拉取它的模型列表。给常用的模型起别名，第一个添加的会成为默认模型。别名可以设置推理强度，OpenAI 兼容接口的别名还可以设置温度（0～2）；留空则用提供方的默认值。Claude Code 提供简写（`fable`、`opus`、`sonnet`、`haiku`），Codex 提供它模型选择器里的模型。密钥存进 macOS 钥匙串，服务名为 `lantai`。
 
+「设置 → 模型 → 允许跨模型复用摘要」默认关闭。开启后，切换模型仍可复用有效的会话摘要和任务聚类。桌面端和 `aj` 共用这项设置。要用当前模型重做某个切片的摘要，在会话详情中点「重新摘要」。成功后会替换该语言的旧摘要，失败则保留旧摘要。
+
 <details>
 <summary><b>Agent 命令行怎样保持封闭</b></summary>
 
@@ -342,6 +344,9 @@ enabled = true
 
 [slicing]
 day_boundary_hour = 0              # 0～12；这个时间之前的工作算作前一天
+
+[generation]
+reuse_across_models = false        # 设为 true 可跨模型复用有效摘要和任务聚类
 
 [budgets]                          # 字符数上限，按所用模型的上下文调整
 chunk_chars = 40000                # 单次摘要请求的上限

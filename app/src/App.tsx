@@ -937,8 +937,11 @@ export function App() {
           }
           onDigestSlice={async (sliceId) => {
             preDigest.setDigesting(true);
-            await mutate(() => api.digestSliceNow(sliceId, selectedEngine || null), true);
-            preDigest.setDigesting(false);
+            try {
+              await mutate(() => api.digestSliceNow(sliceId, selectedEngine || null, "manual"), true);
+            } finally {
+              preDigest.setDigesting(false);
+            }
           }}
         />
 
@@ -992,12 +995,15 @@ export function App() {
           onSetRuleAuto={(id, autoApply) => mutate(() => api.setRuleAuto(id, autoApply))}
           health={health}
           onRefreshHealth={() => runAction(refreshHealth)}
-          onModelsChanged={() =>
+          onModelsChanged={(change) =>
             runAction(async () => {
               // Re-adopt the (possibly new) default; a renamed or deleted alias must not linger.
-              selectedEngineRef.current = "";
-              setSelectedEngine("");
+              if (change === "models") {
+                selectedEngineRef.current = "";
+                setSelectedEngine("");
+              }
               await refreshCurrent();
+              await drawer.refreshIfOpen();
             })
           }
           agentSources={preDigest.agentSources}

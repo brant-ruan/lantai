@@ -273,6 +273,7 @@ export interface SliceDetail {
   digestGeneratedAt: string | null;
   /** The next report writes the digest again even with the model that wrote it. */
   digestOutdated: boolean;
+  reuseAcrossModels: boolean;
   turns: TurnDetail[];
 }
 
@@ -362,6 +363,7 @@ export interface DailyEstimate {
   digestsPending: number;
   /** Of the pending digests, those another model wrote before (a model switch redoes them). */
   digestsOtherModel: number;
+  digestsReusedOtherModel: number;
   estimatedChars: number;
   /** Set when the current version was generated from different material than there is now. */
   staleness: Staleness | null;
@@ -545,6 +547,7 @@ export interface ModelSettings {
   keyStore: string;
   /** Null when no model is configured. */
   defaultModel: string | null;
+  reuseAcrossModels: boolean;
   providers: ProviderSetting[];
   models: ModelSetting[];
 }

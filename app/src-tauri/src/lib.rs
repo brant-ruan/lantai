@@ -128,6 +128,7 @@ pub fn run() {
             cmd_engine::save_model,
             cmd_engine::delete_model,
             cmd_engine::set_default_model,
+            cmd_engine::set_digest_reuse,
             cmd_engine::list_provider_models,
             cmd_engine::test_model,
             cmd_engine::find_local_tools,

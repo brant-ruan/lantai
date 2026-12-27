@@ -260,6 +260,7 @@ export function ReportPanel({
             estimate.digestsCached,
             estimate.digestsPending,
             estimate.digestsOtherModel,
+            estimate.digestsReusedOtherModel,
           )) +
       (estimate.estimatedChars > 0 ? t.chars(estimate.estimatedChars.toLocaleString(lang)) : "")
     : "";

@@ -185,6 +185,8 @@ Lantai includes no model. Reports are written by one you add:
 
 **Setting one up.** Open **Settings → Models**. **Find tools** looks for `claude` and `codex` on your login shell's `PATH` (it runs only `--version`; **Test** checks the sign-in). **Add provider** takes a base URL and key, and fetches the provider's model list. Give the models you use an alias; the first one you add becomes the default. An alias can set a reasoning effort, and an OpenAI-compatible one a temperature (0 to 2); left blank, the provider's default applies. Claude Code offers its shorthands (`fable`, `opus`, `sonnet`, `haiku`), and Codex the models in its picker. Keys go to the macOS Keychain under the service `lantai`.
 
+**Settings → Models → Reuse digests across models** is off by default. Turn it on to keep valid session digests and task clusters when switching models. The app and `aj` share this setting. Use **Refresh** in the session drawer to redo one slice with the selected model. A successful refresh replaces the digest for that language. If it fails, the previous digest stays available.
+
 <details>
 <summary><b>How agent CLIs are kept sealed</b></summary>
 
@@ -342,6 +344,9 @@ enabled = true
 
 [slicing]
 day_boundary_hour = 0              # 0–12; work before this hour counts towards the previous day
+
+[generation]
+reuse_across_models = false        # set to true to reuse valid digests and clusters across models
 
 [budgets]                          # character budgets; tune to your model's context window
 chunk_chars = 40000                # longest record in one digest request

@@ -77,7 +77,9 @@ fn preview_matches_generation_after_edits_across_days_and_timezone_changes() {
                     .materials,
             );
         }
-        let actual = planner.inputs(store, zone, &days).unwrap();
+        let actual = planner
+            .inputs(store, zone, &days, ctx.language.tag)
+            .unwrap();
         assert_eq!(actual, report_io::current_inputs(&full));
         actual
     };
@@ -151,12 +153,19 @@ fn restored_database_can_reuse_ids_with_different_turn_text() {
             .session_id;
         reslice_session(&store, id, &Config::default(), &Utc).unwrap();
         let dates = ["2026-11-16".into()];
-        let checked = planner.inputs(&store, &Utc, &dates).unwrap();
+        let checked = planner
+            .inputs(&store, &Utc, &dates, crate::lang::ZH_HANS.tag)
+            .unwrap();
         let fresh = Planner {
             cache: None,
             cancelled: &|| false,
         };
-        assert_eq!(checked, fresh.inputs(&store, &Utc, &dates).unwrap());
+        assert_eq!(
+            checked,
+            fresh
+                .inputs(&store, &Utc, &dates, crate::lang::ZH_HANS.tag)
+                .unwrap()
+        );
         checked
     };
     let original = inputs("old");

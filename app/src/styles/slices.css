@@ -271,6 +271,12 @@ body.marquee-dragging { user-select: none; -webkit-user-select: none; }
   justify-content: space-between;
   align-items: center;
 }
+.digest-box-header .btn {
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .digest-box h4, .turns-section h4 { margin: 0 0 6px; font-size: 13px; }
 .digest-summary ul { margin: 4px 0; padding-left: 18px; }
 .raw-digest {

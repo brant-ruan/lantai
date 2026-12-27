@@ -104,8 +104,21 @@ pub fn current_inputs(materials: &[Material]) -> CurrentInputs {
                 ..ProjectEntry::default()
             });
         entry.slices.insert(m.slice.id, m.content_hash.clone());
+        if let Some(d) = &m.cached {
+            entry.record_digest(m.slice.id, m.language.tag, &d.digest_json);
+        }
     }
     out
+}
+
+/// Snapshot the exact results used by this run, including freshly generated digests.
+pub(crate) fn record_digests(inputs: &mut CurrentInputs, targets: &[Material]) -> Result<()> {
+    for m in targets {
+        if let (Some(entry), Some(d)) = (inputs.get_mut(&project_key(m.project_id)), &m.digest) {
+            entry.record_digest(m.slice.id, m.language.tag, &serde_json::to_string(d)?);
+        }
+    }
+    Ok(())
 }
 
 /// The current name of the project behind a manifest key, for headings.
@@ -402,36 +415,32 @@ pub fn new_manifest(
         prompt_hash,
         projects: Default::default(),
     };
-    for (key, entry) in current {
-        let (section_hash, engine, stand_ins) = match (base, write_keys.contains(&key)) {
-            (Some(b), false) => b
-                .manifest
-                .projects
-                .get(&key)
-                .map(|e| (e.section_hash.clone(), e.engine.clone(), e.uncached.clone()))
-                .unwrap_or_default(),
-            _ => (
-                structure::extract_project_section(markdown, &entry.name)
-                    .map(|body| manifest::section_hash(&body))
-                    .unwrap_or_default(),
-                Some(engine_name.to_string()),
-                entry
-                    .slices
-                    .keys()
-                    .filter(|id| uncached.contains(id))
-                    .copied()
-                    .collect(),
-            ),
-        };
-        out.projects.insert(
-            key,
-            ProjectEntry {
-                section_hash,
-                engine,
-                uncached: stand_ins,
-                ..entry
-            },
-        );
+    for (key, mut entry) in current {
+        if let Some(old) = base
+            .and_then(|b| b.manifest.projects.get(&key))
+            .filter(|_| !write_keys.contains(&key))
+        {
+            // Preserve the exact inputs of a retained section, even if its cache disappeared.
+            out.projects.insert(
+                key,
+                ProjectEntry {
+                    name: entry.name,
+                    ..old.clone()
+                },
+            );
+            continue;
+        }
+        entry.section_hash = structure::extract_project_section(markdown, &entry.name)
+            .map(|body| manifest::section_hash(&body))
+            .unwrap_or_default();
+        entry.engine = Some(engine_name.to_string());
+        entry.uncached = entry
+            .slices
+            .keys()
+            .filter(|id| uncached.contains(id))
+            .copied()
+            .collect();
+        out.projects.insert(key, entry);
     }
     out
 }

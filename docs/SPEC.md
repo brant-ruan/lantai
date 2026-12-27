@@ -658,7 +658,9 @@ current view or let an action apply to a different report from the one on screen
   note. When building the input manifest, previews and generation both omit
   slices with no nonblank dehydrated turns. For a day without a manifest, the
   planner only checks for an included slice. Keep the in-memory hash cache
-  bounded. Read inclusion, assignments and the selected report manifest anew.
+  bounded. Read inclusion, assignments, same-language digest fingerprints and the
+  selected report manifest anew. A manual refresh can change a fingerprint without
+  changing any turns.
   The content hash is independent of language,
   model and budgets. Never cache a generation decision or a digest validity result.
   Recheck the selection without that cache before launching a batch. Months and
@@ -976,8 +978,21 @@ bearer tokens and the like, once before storage and again before sending. It is 
   `[budgets] quiet_minutes` (default 20) ago, so suggestions and digests are ready in the evening.
   The minute timer runs only while waiting for eligible live slices to go quiet.
   Which slices still need one is judged as generation judges it, for the model pre-digest uses:
-  a digest that would not be reused (its slice changed, the digest prompt changed, or another
-  model wrote it) counts as none. The slice drawer says when the next report will redo a digest.
+  an invalid digest counts as missing. The drawer explains whether a different writer matters.
+
+**Reuse across models.** Settings → Models controls `[generation] reuse_across_models`
+(default false), shared with the CLI. When enabled, validate a complete slice or project
+cluster against its recorded writer. Preserve its attribution. Unknown writers get no
+cross-model exemption. Language, format, content, budgets and quiet-period checks still apply.
+For a growing slice, only the current writer's prefix can be extended. Unchanged chunks can
+be reused across models with their original writer and hash. Manual digest requests always
+run the selected model from scratch, including short slices and all chunks. Commit the
+replacement only on success. Automatic requests still pass short records through.
+Daily and weekly manifests track digest content per slice alongside the source hash.
+A changed digest in the same language makes its project eligible for Update. A writer change alone does not.
+Older sections without digest hashes retain source-based checks until rewritten.
+An uncached fallback remains a retry even when an earlier cache row still exists.
+Monthly, quarterly and yearly inputs remain the selected lower reports' sections.
 
 **Cache key:** the digest's input hash covers the dehydrated text, user note, whether a previous
 digest exists (in the same language), prompt version, model and chunk budget. Digests are kept per
@@ -1092,12 +1107,13 @@ are kept as they are.
 | Note changed | every slice of that session | affected projects | affected sections |
 | Assignment or ignore changed | none | both projects | both sections |
 | Prompt changed | none | none | whole report |
-| Model changed | redone when regenerated | redone | not marked stale; the user decides |
+| Model changed | reuse if enabled, otherwise redo on regeneration | same policy | remains current |
+| Digest body changed in the same language | use new digest | affected project | affected section |
 | Digest not cached last time | tried again | that project | that section |
 
 **Input manifest:** each report version records its inputs per project (key: project ID or
 `unassigned`), with a content hash per slice (dehydrated text + note, independent of model and
-prompt), the `section_hash` of the generated section, the engine that wrote it (absent in
+prompt), digest language and body hashes for days and weeks, the `section_hash` of the generated section, the engine that wrote it (absent in
 manifests from before it was recorded) and the slices whose digest was a stand-in that was not
 cached (a failed digest or a merge done without the model; absent when there are none). Edited
 versions inherit the manifest, and
@@ -1164,8 +1180,7 @@ shares versions; its manifest and Update differ (see [Year in review](#year-in-r
   that produce it (without reading keys); a name no alias produces any more (the alias was deleted
   or its options changed) is shown as it is.
   - Slice drawer: the digest box says which model wrote the digest and when. When that is not the model
-    currently selected, it says that generating with the selected model will digest the slice
-    again. A raw record (short slice, passed through) says no model was used.
+    currently selected, it explains whether generation will reuse the digest or redo it. A raw record (short slice, passed through) says no model was used.
   - Report panel: the status badge's tooltip, the version lists and the compare columns name the
     model of each version. After an Update, sections that were not rewritten keep the text an
     earlier version's model wrote, and the manifest keeps that model for them, so a version can
@@ -1173,9 +1188,8 @@ shares versions; its manifest and Update differ (see [Year in review](#year-in-r
     wrote. A version whose manifest records no engine falls back to the version's engine;
     sections an Update kept from such a version are named as an earlier, unrecorded model.
     Hand-edited versions name the models of the text they keep.
-  - Estimate: when some slices waiting for a digest already have one from another model (in the
-    report language), the estimate says how many, since switching models is what makes them
-    pending.
+  - Estimates count other writers' reused and pending summaries separately.
+    Raw passthrough records and unreadable cache rows have no summary writer.
   - `aj digest <S12>` prints the engine of the cached digest (in the report language, or the one
     given with `--lang`) and when it was written.
 - **Export is one way** (app → Markdown files), with anchors kept, turned into footnotes, or
@@ -2103,8 +2117,8 @@ No agent CLI has a temperature option, so the field only exists for OpenAI-compa
 `codex debug models` is a debugging command and may change; when it fails, the model ID can still
 be typed. An engine's name is part of cache keys. For agent CLIs it includes effort only when it is set;
 an OpenAI-compatible engine always has an effort slot (`default` when unset) and includes the
-temperature only when it is set. Adding an effort or temperature to an alias therefore redoes
-its digests.
+temperature only when it is set. Changes to these options follow the same reuse policy
+as switching models. They never make the report itself stale.
 
 ### Finding local tools
 

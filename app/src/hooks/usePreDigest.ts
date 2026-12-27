@@ -98,7 +98,7 @@ export function usePreDigest({ allowed, inspectAgents, workbench, engine, refres
         setDigesting(true);
         setIdleStatus(t.running(pending.sliceId));
         try {
-          await api.digestSliceNow(pending.sliceId, engine || null);
+          await api.digestSliceNow(pending.sliceId, engine || null, "background");
           await refreshDailyView(workbench.date);
           setIdleStatus(t.cached(pending.sliceId));
         } catch (err) {
